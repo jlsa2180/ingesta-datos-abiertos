@@ -2,7 +2,8 @@
 PY ?= python3
 SEG = $(PY) scripts/seguimiento.py
 .PHONY: verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release cierre-fase \
-        respaldo probar-restauracion atlas atlas-check atlas-cambios actualizar-kit version-kit
+        respaldo probar-restauracion atlas atlas-check atlas-cambios actualizar-kit version-kit \
+        github-activar github-configurar github-estado
 
 # --- Seguimiento ---
 verificar: ## Todo lo que bloquea una entrega: seguimiento + atlas + formato de commits
@@ -64,3 +65,13 @@ actualizar-kit: ## Trae la última versión del kit (ORIGEN=ruta/url opcional)
 
 version-kit: ## Versión del kit instalada
 	$(PY) scripts/kit.py version
+
+# --- GitHub (opcional) ---
+github-activar: ## Copia CI, plantilla de PR, CODEOWNERS y Dependabot a .github/
+	$(PY) scripts/github.py activar
+
+github-configurar: ## Crea/conecta el repo y protege main: make github-configurar REPO=usuario/nombre [PUBLICO=1] [SIMULAR=1]
+	$(PY) scripts/github.py configurar $(REPO) $(if $(PUBLICO),--publico) $(if $(SIMULAR),--simular)
+
+github-estado: ## Remoto, reglas de main y últimas ejecuciones del CI
+	$(PY) scripts/github.py estado

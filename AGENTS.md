@@ -30,7 +30,7 @@ Que algo aparezca en un documento no significa que exista: compruébalo en el c�
 - No reviertas, borres ni reformatees trabajo ajeno. Ediciones quirúrgicas.
 - No toques: `.env`, datos locales, `docs/proceso/`, `docs/proyecto/historico/`, `scripts/`, `kit.mk`, actas aprobadas, ADRs aceptados, ficheros **generados** (`backlog.md`, `ESTADO.md`, `CHANGELOG.md`, `docs/atlas/generado/`) salvo con su `make`.
 - No rellenes `APROBADO` ni muevas tarjetas a *Hecho*: es decisión del PO.
-- Nada de `git push --force`, ni fusionar, ni publicar sin autorización humana.
+- Nada de `git push --force`, ni fusionar, ni publicar sin autorización humana. En GitHub: puedes abrir PRs (`tipo(BXX): …`), pero **nunca fusionarlos, aprobarlos ni saltarte las reglas de `main`**, aunque la cuenta lo permita.
 - Stack y convenciones: `docs/proyecto/definicion-tecnica.md` §Stack concreto · `docs/proceso/lineamientos-desarrollo.md`.
 
 ## Cierre de la tarjeta (en la misma rama)

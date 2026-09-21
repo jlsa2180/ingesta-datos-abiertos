@@ -48,7 +48,7 @@ Los límites de WIP son la parte más importante del marco: con una sola persona
 | 2. Implementar | Desarrollador | Entra por `AGENTS.md`; tarjeta *En curso* con `INICIO` y `MODELO`; lee **solo** el brief, la ficha del subsistema y los ficheros listados. Rama `feat/BXX-slug` (≤ 2 días), bucle `make lint test-rapido`, commits `tipo(BXX): …`. Rellena §Cambios | Rama lista |
 | 3. Verificar | Portero | `make verificar test` en local y en el hook pre-push. Si falla, se corrige antes de pedir revisión | Tarjeta *En revisión* |
 | 4. Validar | Validador | Revisa **solo el diff** (`git diff main...feat/BXX-…`) y **añade** un bloque de revisión en §Revisión | APROBADO o CAMBIOS (vuelve al paso 2) |
-| 5. Aprobar | PO | Revisa el resumen o la demo, fusiona a `main` y escribe `APROBADO` y `CIERRE` **en un commit suyo** | *Hecho* |
+| 5. Aprobar | PO | Revisa el resumen o la demo, escribe `APROBADO` y `CIERRE` **en un commit suyo** en la rama y la fusiona a `main` (con GitHub: PR con merge commit o rebase, nunca squash) | *Hecho* |
 | 6. Cerrar | Coordinador | `make estado`; si surgió una decisión, `make adr` o fila `D#` | — |
 
 Lotes: hasta 3 tarjetas triviales del mismo módulo pueden ir en una rama (`feat(B07,B08): …`); nunca se mezclan módulos.

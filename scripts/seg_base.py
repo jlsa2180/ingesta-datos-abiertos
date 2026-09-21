@@ -33,7 +33,7 @@ TIPOS_TARJETA = ["funcionalidad", "defecto", "tecnica", "docs"]
 TIPOS_COMMIT = "feat|fix|docs|refactor|test|chore|perf|build|ci|style|revert"
 ID_COMMIT = r"(?:B\d{2,}|F\d{2}|ADR-\d{4}|v\d+\.\d+\.\d+)"
 RX_COMMIT = re.compile(rf"^(?:{TIPOS_COMMIT})\({ID_COMMIT}(?:,\s*{ID_COMMIT})*\)!?: \S.*")
-RX_COMMIT_LIBRE = re.compile(r"^(Merge |Revert |fixup! |squash! )")
+RX_COMMIT_LIBRE = re.compile(r"^(Merge |Revert |fixup! |squash! |chore\(deps\): )")  # deps: Dependabot
 
 
 def cfg() -> dict:

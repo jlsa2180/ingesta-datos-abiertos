@@ -1,0 +1,9 @@
+# El PO revisa todo lo que afecta a decisiones, aprobaciones y proceso.
+# `make github-configurar` sustituye @PO por tu usuario de GitHub.
+/docs/proyecto/charter.md        @PO
+/docs/proyecto/roadmap.md        @PO
+/docs/proyecto/adr/              @PO
+/docs/proyecto/fases/            @PO
+/docs/proyecto/tarjetas/         @PO
+/seguimiento.config.json         @PO
+/atlas.config.json               @PO

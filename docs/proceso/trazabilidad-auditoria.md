@@ -72,6 +72,21 @@ O / NFR  ──►  CE  ──►  P (caso de prueba)  ──►  F (criterio de
 - **Respaldo:** al menos un remoto fuera de este equipo en `respaldo_remotos` (NAS, otro disco, servidor). `make respaldo` al final del día; `make verificar` avisa de commits sin respaldar; `make probar-restauracion` en cada cierre de fase (queda registrado en `respaldo.md`).
 - **Ramas cortas:** ninguna rama vive más de `dias_max_rama` (2) días sin integrarse; `make verificar` avisa.
 
+### Con GitHub (opcional)
+
+`make github-configurar REPO=usuario/nombre` deja el repositorio así:
+
+| Pieza | Efecto |
+|---|---|
+| CI `verificar` (`.github/workflows/verificar.yml`) | Repite `make verificar` y `make test` en cada push y PR, con historial completo (formato de commits y autoría de aprobaciones) |
+| Regla `main-intocable` | Nadie, ni el administrador, puede hacer force-push ni borrar `main` |
+| Regla `main-por-pr` | A `main` se llega por PR con el check `verificar` en verde. El PO (administrador) puede saltarla para los commits de diario y release |
+| Sin *squash merge* | Solo *merge commit* o *rebase*: el squash reescribiría la autoría y rompería la verificación de `APROBADO` |
+| Revisiones requeridas: 0 | La aprobación válida es el commit `APROBADO` del PO, que el CI verifica. GitHub no deja aprobar tus propios PR, y las IAs suelen abrirlos con tu cuenta |
+| `origin` como respaldo | Se añade a `respaldo_remotos`: `make respaldo` también empuja a GitHub |
+
+Las reglas de `main` en repos **privados** requieren GitHub Pro/Team. En el plan Free, el script avisa y la protección sigue siendo el hook pre-push local (o se usa un repo público).
+
 ## Auditoría rápida (comandos)
 
 ```bash

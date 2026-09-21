@@ -1,6 +1,7 @@
 # Verificaciones del seguimiento: DoR/DoD, WIP, IDs, cobertura, aprobaciones, commits, ramas y respaldo.
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -183,6 +184,9 @@ def respaldo_pendiente() -> list[str]:
 
 def rango_commits() -> str:
     c = cfg()
+    base_pr = os.environ.get("GITHUB_BASE_REF")  # CI de un PR en GitHub: solo los commits del PR
+    if base_pr and git("rev-parse", "--verify", f"origin/{base_pr}"):
+        return f"origin/{base_pr}..HEAD"
     rama = git("rev-parse", "--abbrev-ref", "HEAD").strip()
     principal = c["rama_principal"]
     if rama and rama != principal and git("rev-parse", "--verify", principal):

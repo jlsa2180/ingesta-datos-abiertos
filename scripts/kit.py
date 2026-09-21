@@ -122,6 +122,10 @@ def actualizar(destino: Path, origen: str | None) -> int:
             else:
                 continue
             copiar(src, dst)
+        wf, wf_kit = destino / ".github/workflows/verificar.yml", kit / "plantillas/github/workflows/verificar.yml"
+        if wf.exists() and wf_kit.exists() and not filecmp.cmp(wf_kit, wf, shallow=False):  # GitHub activado
+            copiar(wf_kit, wf)
+            cambiados.append(wf)
         for src, dst in pares(kit, destino, "iniciales"):  # ficheros iniciales nuevos en esta versión
             if not dst.exists():
                 copiar(src, dst)
