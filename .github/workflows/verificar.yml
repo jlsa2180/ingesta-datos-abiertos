@@ -1,0 +1,33 @@
+# Portero en GitHub: repite `make verificar` y `make test` (lo mismo que el hook pre-push).
+# Gestionado por el kit (make actualizar-kit). El nombre del job "verificar" es el check obligatorio de la regla de main.
+name: verificar
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # historial completo: formato de commits y autoría de aprobaciones
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: uv (si el proyecto usa pyproject.toml)
+        if: hashFiles('pyproject.toml') != ''
+        uses: astral-sh/setup-uv@v3
+      - name: Dependencias del proyecto
+        if: hashFiles('pyproject.toml') != ''
+        run: uv sync
+      - name: Seguimiento, atlas y formato de commits
+        run: make verificar
+      - name: Pruebas del proyecto
+        run: make test

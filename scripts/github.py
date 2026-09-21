@@ -122,9 +122,13 @@ def configurar(repo: str, publico: bool, simular: bool) -> int:
     run("gh", "api", "-X", "PATCH", f"repos/{repo}", *[a for k, v in AJUSTES_REPO.items() for a in ("-F", f"{k}={v}")])
 
     print("\n5) Reglas de main")
-    existentes = set() if simular else {r["name"] for r in json.loads(
-        run("gh", "api", f"repos/{repo}/rulesets", puede_fallar=True).stdout or "[]")}
-    for regla in (REGLA_INTOCABLE, REGLA_PR):
+    respuesta = [] if simular else json.loads(run("gh", "api", f"repos/{repo}/rulesets", puede_fallar=True).stdout or "[]")
+    if not isinstance(respuesta, list):  # p. ej. 403 en repos privados del plan Free
+        print(f"   ⚠️  GitHub: {respuesta.get('message', 'reglas no disponibles')}\n"
+              "      En el plan Free las reglas solo existen en repos públicos. El CI se ejecuta igual y la\n"
+              "      protección sigue siendo el hook pre-push local. Para activarlas: PUBLICO=1 o GitHub Pro.")
+    existentes = {r["name"] for r in respuesta} if isinstance(respuesta, list) else None
+    for regla in (REGLA_INTOCABLE, REGLA_PR) if existentes is not None else ():
         if regla["name"] in existentes:
             print(f"   = {regla['name']} ya existe")
             continue

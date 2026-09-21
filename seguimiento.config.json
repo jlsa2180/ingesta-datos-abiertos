@@ -16,7 +16,9 @@
   ],
   "exigir_firma_po": false,
   "_respaldo_remotos": "remotos git fuera de este equipo (NAS, otro disco, servidor). Vacío = aviso.",
-  "respaldo_remotos": [],
+  "respaldo_remotos": [
+    "origin"
+  ],
   "dias_max_rama": 2,
   "dias_aviso_bloqueo": 3,
   "dias_aviso_adr_propuesta": 14,

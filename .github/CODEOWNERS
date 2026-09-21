@@ -1,0 +1,9 @@
+# El PO revisa todo lo que afecta a decisiones, aprobaciones y proceso.
+# `make github-configurar` sustituye @jlsa2180 por tu usuario de GitHub.
+/docs/proyecto/charter.md        @jlsa2180
+/docs/proyecto/roadmap.md        @jlsa2180
+/docs/proyecto/adr/              @jlsa2180
+/docs/proyecto/fases/            @jlsa2180
+/docs/proyecto/tarjetas/         @jlsa2180
+/seguimiento.config.json         @jlsa2180
+/atlas.config.json               @jlsa2180

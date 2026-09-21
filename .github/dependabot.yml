@@ -1,0 +1,13 @@
+# Actualizaciones de dependencias como PRs mensuales (lineamientos §Dependencias).
+# Cada PR de Dependabot necesita tarjeta: el Coordinador la crea con `make tarjeta T="chore: actualizar …"`.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule: { interval: "monthly" }
+    commit-message: { prefix: "chore(deps)" }   # única excepción al ID de tarjeta que acepta make verificar
+  # Añade el ecosistema del stack, p. ej.:
+  # - package-ecosystem: "pip"   # uv usa pyproject.toml
+  #   directory: "/"
+  #   schedule: { interval: "monthly" }
+  #   commit-message: { prefix: "chore(deps)" }
