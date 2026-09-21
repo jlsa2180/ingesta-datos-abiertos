@@ -1,0 +1,68 @@
+# Roadmap — Ingesta de datos abiertos
+
+> **Fecha:** 2026-09-21 · **Estado:** aprobado (fechas de F00–F01 propuestas, pendientes de confirmar por el PO) · **Ámbito:** proyecto
+> Estimaciones orientativas (1 persona + agentes IA, ≥ 10 h/semana del PO) que se re-planifican al cerrar cada fase con el throughput real (`make metricas`). Una fase termina cuando se cumple su criterio de salida y se aprueba su acta.
+
+## Resumen
+
+| Fase | Nombre | Estado | Inicio | Fin previsto | Cierra CE | Versión | Acta |
+|---|---|---|---|---|---|---|---|
+| F00 | Definición y decisiones | en curso | 2026-09-16 | 2026-09-23 | — | — | (en [fases/](fases/)) |
+| F01 | MVP núcleo de ingesta | pendiente | 2026-09-24 | 2026-11-04 | CE2 (parcial) | v0.1.0 | — |
+| F02 | Robustez y salud | pendiente | — | — | CE2 | v0.2.0 | — |
+| F03 | Escala y base de conocimiento | pendiente | — | — | CE1 | v0.3.0 | — |
+| F04 | Interfaz para no técnicos | pendiente | — | — | CE3 | v0.4.0 | — |
+| F05 | Agente interno | pendiente | — | — | — | v0.5.0 | — |
+| F06 | Edición empresarial y comercialización (opcional) | pendiente | — | — | — | v1.x | — |
+
+Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores a la actual son hipótesis: sus fechas se fijan al planificarlas.
+
+## F00 — Definición y decisiones (sin código de producto)
+
+**Objetivo:** empezar a construir sobre decisiones tomadas, no sobre supuestos.
+**Hecho en el portafolio (v1.0):** inventario de 17 fuentes (B01), ADR-0001 a 0004, modelo de datos (B07), boceto de UI (B08) y definición técnica (B11).
+**Pendiente:** ratificación por el PO de la migración al kit; PoC B02 (en rama `poc/B02-nucleo`, nunca se fusiona) para confirmar los ADRs antes del primer commit de producto.
+**Criterio de salida:** ADRs aceptados (o re-abiertos según B02), documentos del kit aprobados, `make verificar` sin errores y acta F00 aprobada.
+**Tarjetas:** B01, B02, B04–B08, B11.
+
+## F01 — MVP núcleo de ingesta (~4–6 semanas)
+
+**Objetivo:** datos fluyendo solos, por las tres vías.
+**Alcance:** esqueleto del repo y helpers de prueba (B19); almacenamiento SQLite + exportación CSV (B21); ejecución y detección de cambios por hash (B20); scheduler por origen (B22); seguridad local (B25) y portabilidad (B26); conectores API JSON (B09), CKAN (B10), ficheros CSV/Excel (B13) y tablas HTML (B12); web local mínima (B23) e historial de ejecuciones (B24); carpetas (B16); exportación/importación de configuración (B15); plan de la interfaz final (B18).
+**Cierra:** CE2 (parte de detección de cambios; la alerta es de F02) · NFR2, NFR4, NFR6, NFR7.
+**Pruebas:** criterios de entrada/salida y casos obligatorios en [plan-pruebas.md](plan-pruebas.md) §5.
+**Criterio de salida:** 3–5 fuentes reales de tipos distintos (al menos una API, un fichero y una tabla web) ingiriéndose en programación con detección de cambios funcionando.
+
+## F02 — Robustez y salud (~2–4 semanas)
+
+**Objetivo:** poder confiar sin mirar.
+**Alcance:** monitor de salud + alertas (tras B14); rate limiting, backoff y `robots.txt`; reintentos y gestión de errores; detección de cambios de estructura en scraping.
+**Criterio de salida:** 10+ fuentes estables durante 2 semanas; un fallo de fuente se notifica sin revisar logs.
+
+## F03 — Escala y base de conocimiento (~2–4 semanas)
+
+**Objetivo:** cientos de fuentes sin degradación.
+**Alcance:** cola de trabajos concurrente; conector a BD externa; catálogo consultable (orígenes, campos, historial de cambios). Plan B del scheduler si hace falta (B03).
+**Criterio de salida:** prueba de carga con ~200 orígenes simulados sin degradación; el catálogo responde "¿qué contiene esta fuente y cuándo cambió?".
+
+## F04 — Interfaz para no técnicos (~4–6 semanas)
+
+**Objetivo:** la promesa central del producto.
+**Alcance:** wizard de registro (pegar URL → descubrir recursos → proponer mapeo → previsualizar → confirmar); gestión visual de orígenes y su salud.
+**Criterio de salida:** una persona no técnica registra una fuente nueva sin ayuda en ≤ 15 minutos (CE3).
+
+## F05 — Agente interno (~2–4 semanas)
+
+**Objetivo:** asistencia local con LLM (MiniCPM, tras interfaz intercambiable — DM4).
+**Alcance:** lenguaje natural → configuración de origen; diagnóstico de fallos en lenguaje claro; preguntas sobre el catálogo.
+**Criterio de salida:** el agente configura un origen sencillo y explica un fallo real, en local y sin conexión.
+
+## F06 — Edición empresarial y comercialización (opcional, sin fecha)
+
+**Objetivo:** licenciamiento por escala de uso ([ADR-0004](adr/0004-modelo-de-comercializacion.md)): personal (≤ 20 fuentes) y empresarial (> 20, con usuarios, roles y permisos — B17).
+
+<!-- Reglas para las fases:
+- Cada fase termina en algo usable (y versión etiquetada) o en una decisión tomada.
+- Máximo 6 semanas por fase; si no cabe, se parte.
+- Todo CE del charter debe quedar asignado a alguna fase.
+- La columna Estado usa "en curso" para la fase actual (lo leen make estado y make metricas). -->

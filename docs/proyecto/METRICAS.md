@@ -1,0 +1,60 @@
+# Indicadores del proyecto (GENERADO 2026-09-21 — no editar)
+
+> `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
+
+## Avance y retraso por fase
+
+| Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
+|---|---|---|---|---|---|---|---|---|---|
+| F00 Definición y decisiones | en curso | 7/8 | 88 % | 71 % | 1.22 | 2026-09-23 | 2026-09-25 | +2 d | 🟢 |
+| F01 MVP núcleo de ingesta | pendiente | 0/15 | 0 % | 0 % | — | 2026-11-04 | 2026-11-20 | +16 d | ⚪ sin datos |
+| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-09-25 | — | ⚪ sin datos |
+| F03 Escala y base de conocimiento | pendiente | 0/1 | 0 % | — | — | — | 2026-09-25 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
+| F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-09-25 | — | ⚪ sin datos |
+
+## Flujo
+
+| Indicador | p50 | p85 |
+|---|---|---|
+| Lead time (creada → cierre) | 0 d | 2 d |
+| Cycle time (inicio → cierre) | 0 d | 2 d |
+
+WIP medio (según diarios): — · Tarjetas cerradas en total: 7
+
+| Semana (lunes) | Cerradas |
+|---|---|
+| 2026-08-24 |  0 |
+| 2026-08-31 |  0 |
+| 2026-09-07 |  0 |
+| 2026-09-14 | ███████ 7 |
+
+## Bloqueos
+
+| Tarjeta | Días bloqueada (diarios) | Ahora |
+|---|---|---|
+| — | — | — |
+
+## Plan diario
+
+Cumplimiento (últimos 10 diarios): 0/0 = — · Días registrados: 0
+
+## Calidad
+
+| Indicador | Valor |
+|---|---|
+| Retrabajo (tarjetas con >1 ronda de revisión) | 0 % |
+| Rondas de revisión por tarjeta (media) | 1 |
+| Defectos abiertos / cerrados | 0 / 0 |
+| Casos de prueba por estado | pendiente: 12 |
+
+## Por implementador (persona / modelo de IA)
+
+| MODELO | Tarjetas | Rondas medias | Retrabajo | Cycle p50 |
+|---|---|---|---|---|
+| no registrado (migrado del portafolio v1.0) | 7 | 1 | 0 % | 0 d |
+
+## Riesgos
+
+Abiertos: 7 · Altos (P×I ≥ 6): 4 · Exposición total: 40

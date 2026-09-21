@@ -1,0 +1,31 @@
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencias y builds
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+target/
+coverage/
+.coverage
+htmlcov/
+
+# Datos locales (nunca en el repo)
+data/
+*.sqlite
+*.db
+
+# Sistema / editores
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

@@ -1,0 +1,84 @@
+# Plan de pruebas — Ingesta de datos abiertos
+
+> **Fecha:** 2026-09-21 · **Estado:** vivo · **Ámbito:** proyecto
+> Instancia las reglas comunes de [lineamientos-desarrollo.md](../proceso/lineamientos-desarrollo.md) §Tests. Migrado de `definicion-tecnica.md` §Bucle local y pruebas (v1.0, 2026-09-18) + casos `P` nuevos ligados a CE/NFR.
+
+## 1. Alcance
+
+| Dentro | Fuera (y por qué) |
+|---|---|
+| Núcleo, conectores, almacenamiento, catálogo, web local, configuración e i18n | Contenido JavaScript/headless (fuera del MVP) |
+| Fuentes reales, solo vía fixtures grabadas y aceptación manual | Pruebas contra servidores reales en `make test` (prohibido) |
+
+## 2. Herramientas y comandos
+
+| Nivel | Herramienta | Comando | Tiempo objetivo | Dónde corre |
+|---|---|---|---|---|
+| Unitarios | `pytest` + `hypothesis` (invariantes del hash) + reloj inyectado | `make test-rapido` | < 30 s | local, pre-commit, pre-push |
+| Integración | `pytest` + `respx` (HTTP) + SQLite temporal + TestClient de FastAPI | `make test` | < 3 min | antes de revisión |
+| E2E | flujo registrar origen → ingesta → cambio → historial | `make test` | < 1 min | antes de revisión |
+| Seguridad estática | gitleaks (pre-commit), auditoría de dependencias | `make test` | — | pre-commit |
+| Carga / rendimiento | script de ~200 orígenes simulados | `make carga` | — | manual, F03 |
+| Aceptación manual | guion §6 | — | — | cierre de fase |
+
+**Módulos núcleo** (cobertura ≥ 80 %): `nucleo`, `almacenamiento`, `fuentes`.
+**Fixtures base:** muestras de las 5 fuentes MVP en `tests/fixtures/` (`make grabar-fixture FUENTE=<id>`).
+
+## 3. Entornos y datos de prueba
+
+| Entorno | Para qué | Cómo se crea | Datos |
+|---|---|---|---|
+| local | desarrollo | `make setup` | fixtures en `tests/fixtures/` |
+| portero | verificación | `make verificar test` (local + pre-push) | fixtures versionadas; **sin red externa** |
+| aceptación | guion del PO | instalación limpia en macOS (y Windows/Linux para P04) | fuentes reales abiertas (sin datos personales) |
+
+## 4. Casos de prueba
+
+| ID | Qué verifica | Verifica | Nivel | Tipo | Automatizado en / guion | Fase | Estado |
+|---|---|---|---|---|---|---|---|
+| P01 | Un cambio en la fuente produce una ejecución `ok_con_cambios` con filas nuevas/cambiadas/eliminadas correctas | CE2 | e2e | funcional | `tests/e2e/test_cambio_detectado.py` | F01 | pendiente |
+| P02 | 10 fuentes reales de los 3 tipos ingiriéndose 4 semanas sin intervención | CE1 | aceptación | funcional | guion §6 (paso 3) + historial | F03 | pendiente |
+| P03 | Persona no técnica registra un origen en ≤ 15 min solo con la documentación | CE3 | aceptación | usabilidad | guion §6 (paso 4) | F04 | pendiente |
+| P04 | Instala y ejecuta una ingesta en macOS, Windows y Linux | NFR1 | aceptación | portabilidad | guion §6 (paso 2) | F01 | pendiente |
+| P05 | Ningún texto de UI en duro; es/en completos | NFR2 | unitario | i18n | `tests/unit/test_i18n.py` (claves de plantilla vs catálogos) | F01 | pendiente |
+| P06 | Ingesta de 50 MB ≤ 5 min; web ≤ 200 ms con 100 orígenes; ingesta en segundo plano | NFR3 | carga | rendimiento | `make carga` | F03 | pendiente |
+| P07 | Corte a mitad de ingesta deja la versión anterior intacta; el fallo de una fuente no afecta a otras | NFR4 | integración | fiabilidad | `tests/integracion/test_transaccion.py` | F01 | pendiente |
+| P08 | Credenciales cifradas en reposo; ninguna petición saliente salvo a las fuentes | NFR5 | integración | seguridad | `tests/integracion/test_seguridad.py` | F01 | pendiente |
+| P09 | Límites de producto leídos de `Configuracion`; cambiar un valor cambia el comportamiento | NFR6 | unitario | configuración | `tests/unit/test_configuracion.py` | F01 | pendiente |
+| P10 | Cada ejecución queda consultable (inicio, fin, resultado, cambios, error) desde la web | NFR7 | e2e | observabilidad | `tests/e2e/test_historial.py` | F01 | pendiente |
+| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pendiente |
+| P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pendiente |
+
+Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de regresión; las tarjetas citan en `PRUEBAS:` los casos que crean o deben pasar.
+
+## 5. Criterios de entrada y salida por fase
+
+| Fase | Entrada | Salida | Casos obligatorios |
+|---|---|---|---|
+| F00 | — | PoC B02 con veredicto; esqueleto B19 con `make lint test` verde | — |
+| F01 | helpers listos (reloj inyectable, respx, fixtures de las 5 fuentes) | casos obligatorios en *pasa*; 0 defectos bloqueantes; cobertura núcleo ≥ 80 % | P01, P04, P05, P07, P08, P09, P10, P11, P12 |
+| F02 | F01 cerrada | caos ligero: fixture de HTML cambiado → se detecta la rotura y se avisa | + casos de salud (a definir) |
+| F03 | F02 cerrada | carga de ~200 orígenes sin degradación | P02, P06 |
+| F04 | F03 cerrada | e2e de UI con Playwright + guion del PO | P03 |
+| F05 | F04 cerrada | dataset de evaluación del agente (frase → configuración JSON esperada) | a definir |
+
+## 6. Guion de aceptación manual (PO)
+
+| Paso | Acción | Resultado esperado | Caso |
+|---|---|---|---|
+| 1 | Registrar World Bank API, OWID CSV y Wikipedia tabla (+ HDX CKAN si está B10) y dejarlos programados 1 semana | todas con ejecuciones periódicas y cambios detectados cuando los hay | P11 |
+| 2 | Instalar desde cero en macOS, Windows y Linux y ejecutar una ingesta | funciona igual en los tres | P04 |
+| 3 | Mantener 10 fuentes 4 semanas | sin intervención manual | P02 |
+| 4 | Pedir a una persona no técnica que registre un origen con la documentación | ≤ 15 min, sin ayuda | P03 |
+
+## 7. Gestión de defectos
+
+Todo defecto es una tarjeta (`make tarjeta T="bug: …"`, queda con `TIPO: defecto`) con pasos para reproducir, esperado vs obtenido, versión y severidad. Un defecto bloqueante abierto impide cerrar la fase. La tarjeta del arreglo cita su caso de regresión en `PRUEBAS:`.
+
+## 8. Riesgos de las pruebas
+
+| Riesgo | Mitigación |
+|---|---|
+| Fixtures desactualizadas respecto a la fuente real | regrabar las de las 5 fuentes MVP al inicio de cada fase |
+| APScheduler difícil de probar en tiempo real | reloj inyectado; nada de `sleep` en tests |
+| Tests lentos que rompen el bucle | separar `test-rapido`; vigilar el tiempo objetivo |

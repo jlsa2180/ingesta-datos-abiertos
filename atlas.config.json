@@ -1,0 +1,114 @@
+{
+  "_ayuda": "Configuración del atlas de código (scripts/atlas.py). Ver docs/atlas/INDEX.md §Mantenimiento.",
+  "atlas": "docs/atlas",
+  "salida": "docs/atlas/generado",
+  "max_lineas_fichero": 400,
+  "codigo": [
+    "src/**"
+  ],
+  "pruebas": [
+    "tests/**",
+    "test/**",
+    "**/*_test.*",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/test_*.py"
+  ],
+  "excluir": [
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/__pycache__/**",
+    "**/*.min.js",
+    "docs/**"
+  ],
+  "subsistemas": [
+    {
+      "nombre": "fuentes",
+      "globs": [
+        "src/ingesta/fuentes/**"
+      ]
+    },
+    {
+      "nombre": "nucleo",
+      "globs": [
+        "src/ingesta/nucleo/**"
+      ]
+    },
+    {
+      "nombre": "almacenamiento",
+      "globs": [
+        "src/ingesta/almacenamiento/**"
+      ]
+    },
+    {
+      "nombre": "catalogo",
+      "globs": [
+        "src/ingesta/catalogo/**"
+      ]
+    },
+    {
+      "nombre": "web",
+      "globs": [
+        "src/ingesta/web/**"
+      ]
+    },
+    {
+      "nombre": "config",
+      "globs": [
+        "src/ingesta/config/**"
+      ]
+    },
+    {
+      "nombre": "paquete",
+      "globs": [
+        "src/ingesta/*.py"
+      ]
+    },
+    {
+      "nombre": "pruebas",
+      "globs": [
+        "tests/**"
+      ]
+    }
+  ],
+  "dependencias_prohibidas": [
+    {
+      "de": "nucleo",
+      "a": "web"
+    },
+    {
+      "de": "fuentes",
+      "a": "almacenamiento"
+    },
+    {
+      "de": "fuentes",
+      "a": "web"
+    },
+    {
+      "de": "fuentes",
+      "a": "catalogo"
+    },
+    {
+      "de": "web",
+      "a": "fuentes"
+    },
+    {
+      "de": "web",
+      "a": "almacenamiento"
+    },
+    {
+      "de": "almacenamiento",
+      "a": "web"
+    },
+    {
+      "de": "almacenamiento",
+      "a": "nucleo"
+    },
+    {
+      "de": "catalogo",
+      "a": "web"
+    }
+  ]
+}

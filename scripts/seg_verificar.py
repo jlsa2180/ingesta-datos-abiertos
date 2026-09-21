@@ -1,0 +1,202 @@
+# Verificaciones del seguimiento: DoR/DoD, WIP, IDs, cobertura, aprobaciones, commits, ramas y respaldo.
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from seg_base import (ESTADOS, HOY, RAIZ, RX_COMMIT, RX_COMMIT_LIBRE, TIPOS_TARJETA, Tarjeta, cfg, diarios, fecha,
+                      git, ids_en, rel, ruta, tarjetas, vacio)
+
+
+def comprobar(tablero_esperado: str) -> tuple[list[str], list[str]]:
+    c, p = cfg(), ruta("proyecto")
+    err, av = [], []
+    ts, todos = tarjetas(), tarjetas(True)
+
+    tablero = p / "backlog.md"
+    if not tablero.exists() or tablero.read_text(encoding="utf-8") != tablero_esperado:
+        err.append("backlog.md desactualizado: ejecuta `make tablero`")
+
+    vistos: dict[str, Path] = {}
+    for t in todos:
+        if t.id in vistos:
+            err.append(f"ID de tarjeta duplicado {t.id}: {rel(t.fichero)} y {rel(vistos[t.id])}")
+        vistos[t.id] = t.fichero
+        if not t.fichero.name.startswith(t.id):
+            err.append(f"{t.fichero.name}: el nombre no empieza por su ID {t.id}")
+
+    for est, lim in c["wip"].items():
+        n = sum(1 for t in ts if t.estado == est)
+        if n > lim:
+            err.append(f"WIP excedido en '{est}': {n} > {lim}")
+    for t in ts:
+        err += dor_dod(t)
+        if t.estado == "Bloqueada":
+            desde = fecha(t["BLOQUEO"])
+            if desde and (HOY - desde).days >= c["dias_aviso_bloqueo"]:
+                av.append(f"{t.id}: bloqueada hace {(HOY - desde).days} días — {t['BLOQUEO']}")
+        if t.estado == "Hecho" and not t.cambios() and "sin cambios visibles" not in t.seccion("Cambios"):
+            av.append(f"{t.id}: Hecho sin línea de changelog en §Cambios (o 'sin cambios visibles')")
+
+    e, a = referencias_y_cobertura(ts, todos)
+    err, av = err + e, av + a
+    e, a = aprobaciones(ts)
+    err, av = err + e, av + a
+    av += avisos_documentos()
+    av += ramas_largas()
+    av += respaldo_pendiente()
+    err += comprobar_commits()
+    return err, av
+
+
+def dor_dod(t: Tarjeta) -> list[str]:
+    err = []
+    if t.estado not in ESTADOS:
+        err.append(f"{t.id}: ESTADO '{t.estado}' no válido ({', '.join(ESTADOS)})")
+    if t.tipo not in TIPOS_TARJETA:
+        err.append(f"{t.id}: TIPO '{t.tipo}' no válido ({', '.join(TIPOS_TARJETA)})")
+    if t.estado in {"Listo", "En curso", "En revisión", "Hecho"}:
+        brief = t.seccion("Brief")
+        for campo in ["Objetivo", "Criterios de aceptación", "Cómo probar"]:
+            m = re.search(rf"\*\*{campo}:\*\*(.*?)(?=\n- \*\*|\Z)", brief, re.S)
+            if not m or vacio(m.group(1).strip()):
+                err.append(f"{t.id}: en '{t.estado}' sin '{campo}' (Definición de Listo)")
+        if vacio(t["CUBRE"]) and t["CUBRE"].strip() != "—":
+            err.append(f"{t.id}: CUBRE vacío (pon IDs o '—' si es técnica)")
+    if t.estado in {"En curso", "En revisión", "Hecho"} and vacio(t["INICIO"]):
+        err.append(f"{t.id}: en '{t.estado}' sin fecha de INICIO")
+    if t.estado in {"En revisión", "Hecho"} and vacio(t["MODELO"]):
+        err.append(f"{t.id}: sin MODELO (quién implementó: persona o IA + versión)")
+    if t.estado == "Hecho":
+        if vacio(t["APROBADO"]):
+            err.append(f"{t.id}: Hecho sin APROBADO (PO · fecha · commit)")
+        if vacio(t["CIERRE"]):
+            err.append(f"{t.id}: Hecho sin fecha de CIERRE")
+        if not t.veredictos or t.veredictos[-1] != "APROBADO":
+            err.append(f"{t.id}: Hecho sin veredicto final APROBADO en §Revisión")
+    if t.estado == "Bloqueada" and vacio(t["BLOQUEO"]):
+        err.append(f"{t.id}: Bloqueada sin motivo en BLOQUEO")
+    return err
+
+
+def referencias_y_cobertura(ts: list[Tarjeta], todos: list[Tarjeta]) -> tuple[list[str], list[str]]:
+    p = ruta("proyecto")
+    err, av = [], []
+    definidos = set(ids_en(p / "charter.md", "O") + ids_en(p / "charter.md", "CE")
+                    + ids_en(p / "charter.md", "NFR") + ids_en(p / "riesgos.md", "R"))
+    casos = set(ids_en(p / "plan-pruebas.md", "P"))
+    for t in ts:
+        for ref in re.findall(r"\b(?:O|CE|NFR|R)\d+\b", t["CUBRE"]):
+            if ref not in definidos:
+                err.append(f"{t.id}: CUBRE cita {ref}, que no existe en charter/riesgos")
+        for ref in re.findall(r"\bP\d+\b", t["PRUEBAS"]):
+            if ref not in casos:
+                err.append(f"{t.id}: PRUEBAS cita {ref}, que no existe en plan-pruebas.md")
+    cubiertos = {r for t in todos for r in re.findall(r"\b(?:O|CE|NFR)\d+\b", t["CUBRE"])}
+    plan = (p / "plan-pruebas.md").read_text(encoding="utf-8") if (p / "plan-pruebas.md").exists() else ""
+    verificados = set(re.findall(r"\b(?:CE|NFR)\d+\b", plan))
+    for x in sorted(definidos):
+        if x.startswith(("O", "CE", "NFR")) and x not in cubiertos:
+            av.append(f"{x}: ninguna tarjeta lo cubre")
+        if x.startswith(("CE", "NFR")) and x not in verificados:
+            av.append(f"{x}: ningún caso del plan de pruebas lo verifica")
+    return err, av
+
+
+def aprobaciones(ts: list[Tarjeta]) -> tuple[list[str], list[str]]:
+    """La línea APROBADO debe haberla introducido un commit de un autor PO (y firmado, si se exige)."""
+    c = cfg()
+    err, av = [], []
+    autores = [a.lower() for a in c["po_autores"]]
+    for t in ts:
+        valor = t["APROBADO"]
+        if vacio(valor):
+            continue
+        if not autores:
+            av.append("po_autores vacío en seguimiento.config.json: las aprobaciones no se pueden verificar")
+            break
+        linea = f"APROBADO: {valor}"
+        commits = git("log", "--format=%H %ae %G?", "-S", linea, "--", str(t.fichero.relative_to(RAIZ))).splitlines()
+        if not commits:
+            av.append(f"{t.id}: aprobación todavía sin commit")
+            continue
+        _, email, firma = commits[-1].split(" ")  # el más antiguo es el que la introdujo
+        if email.lower() not in autores:
+            err.append(f"{t.id}: APROBADO escrito por {email}, que no está en po_autores")
+        elif c["exigir_firma_po"] and firma != "G":
+            err.append(f"{t.id}: el commit de aprobación no tiene firma válida (git commit -S)")
+    return err, sorted(set(av), key=av.index)
+
+
+def avisos_documentos() -> list[str]:
+    c, p = cfg(), ruta("proyecto")
+    av = []
+    for f in sorted((p / "adr").glob("*.md")):
+        txt = f.read_text(encoding="utf-8")
+        if re.search(r"\*\*Estado:\*\*\s*propuesta\b", txt) and "**Fecha:**" in txt:
+            d = fecha(re.search(r"\*\*Fecha:\*\*([^·\n]*)", txt).group(1))
+            if d and (HOY - d).days >= c["dias_aviso_adr_propuesta"]:
+                av.append(f"{f.name}: en 'propuesta' desde hace {(HOY - d).days} días")
+    for f in sorted(p.glob("*.md")):
+        txt = f.read_text(encoding="utf-8")[:400]
+        if "**Estado:** vivo" in txt and "**Fecha:**" in txt:
+            d = fecha(txt.split("**Fecha:**", 1)[-1][:20])
+            if d and (HOY - d).days >= c["dias_aviso_doc_vivo"]:
+                av.append(f"{f.name}: documento vivo sin actualizar desde hace {(HOY - d).days} días")
+    for f in diarios():
+        if f.stem < HOY.isoformat() and "<!-- foto-fin" not in f.read_text(encoding="utf-8"):
+            av.append(f"diario {f.stem}: día abierto sin `make fin-dia`")
+    return av
+
+
+def ramas_largas() -> list[str]:
+    c = cfg()
+    principal, av = c["rama_principal"], []
+    if not git("rev-parse", "--verify", principal):
+        return av
+    for rama in git("for-each-ref", "--format=%(refname:short)", "refs/heads").split():
+        if rama == principal:
+            continue
+        primero = git("log", f"{principal}..{rama}", "--reverse", "--format=%cs").split()
+        if primero and (HOY - fecha(primero[0])).days > c["dias_max_rama"]:
+            av.append(f"rama {rama}: {(HOY - fecha(primero[0])).days} días sin integrar "
+                      f"(máx. {c['dias_max_rama']}); parte la tarjeta o intégrala")
+    return av
+
+
+def respaldo_pendiente() -> list[str]:
+    c = cfg()
+    remotos = c["respaldo_remotos"]
+    if not remotos:
+        return ["respaldo_remotos vacío: el repo no tiene copia fuera de este equipo (`make respaldo`)"]
+    av = []
+    principal = c["rama_principal"]
+    for r in remotos:
+        if not git("rev-parse", "--verify", f"{r}/{principal}"):
+            av.append(f"remoto de respaldo '{r}' sin {principal}: ejecuta `make respaldo`")
+            continue
+        n = git("rev-list", "--count", f"{r}/{principal}..{principal}").strip()
+        if n and n != "0":
+            av.append(f"{n} commit(s) de {principal} sin respaldar en '{r}': `make respaldo`")
+    return av
+
+
+def rango_commits() -> str:
+    c = cfg()
+    rama = git("rev-parse", "--abbrev-ref", "HEAD").strip()
+    principal = c["rama_principal"]
+    if rama and rama != principal and git("rev-parse", "--verify", principal):
+        return f"{principal}..HEAD"
+    desde = c["verificar_commits_desde"]
+    return f"{desde}..HEAD" if desde else "HEAD"
+
+
+def comprobar_commits() -> list[str]:
+    if not git("rev-parse", "--verify", "HEAD"):
+        return []
+    err = []
+    for ln in git("log", "--format=%h %s", rango_commits()).splitlines():
+        h, _, asunto = ln.partition(" ")
+        if not (RX_COMMIT.match(asunto) or RX_COMMIT_LIBRE.match(asunto)):
+            err.append(f"commit {h} sin formato 'tipo(ID): descripción': {asunto[:70]}")
+    return err

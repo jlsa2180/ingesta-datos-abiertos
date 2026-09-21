@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Seguimiento del proyecto. Solo Python estándar y git; no depende de ninguna plataforma.
+
+Uso (normalmente vía make; `make help` lista todo):
+    tablero | estado | metricas | verificar | ids
+    nueva-tarjeta "Título" | nuevo-adr "Título"
+    inicio-dia | fin-dia
+    release X.Y.Z | cierre-fase FNN
+    respaldo | probar-restauracion
+    commit-msg FICHERO        (hook de git)
+
+Configuración: seguimiento.config.json en la raíz del repo.
+"""
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from seg_base import (ESTADOS, HOY, RAIZ, RX_COMMIT, RX_COMMIT_LIBRE, TIPOS_COMMIT, cfg, fase_actual, git,
+                      ids_libres, rel, ruta, slug, tarjetas, vacio)
+import seg_diario
+import seg_metricas
+from seg_verificar import comprobar as _comprobar
+
+SECCIONES_CAMBIO = ["Añadido", "Cambiado", "Corregido", "Eliminado", "Seguridad"]
+
+
+def comprobar() -> tuple[list[str], list[str]]:
+    return _comprobar(generar_tablero())
+
+
+# ---------------------------------------------------------------- tablero y estado
+def generar_tablero() -> str:
+    ts = tarjetas()
+    L = ["# Tablero Kanban (GENERADO — no editar)", "",
+         "> Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.",
+         "> Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: "
+         + " · ".join(f"{k} ≤ {v}" for k, v in cfg()["wip"].items()) + ".", ""]
+    for est in ESTADOS:
+        grupo = [t for t in ts if t.estado == est]
+        if not grupo and est in {"Bloqueada", "Descartada"}:
+            continue
+        limite = cfg()["wip"].get(est)
+        L += [f"## {est} ({len(grupo)}{'/' + str(limite) if limite else ''})", ""]
+        if not grupo:
+            L += ["—", ""]
+            continue
+        L += ["| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |",
+              "|---|---|---|---|---|---|---|---|---|---|---|"]
+        for t in grupo:
+            L.append(f"| [{t.id}]({rel(t.fichero)}) | {t.titulo} | {t.tipo} | {t['FASE']} | {t['CUBRE']} | "
+                     f"{t['PRUEBAS']} | {t['MODELO']} | {t['CREADA']} | {t['INICIO']} | {t['CIERRE']} | "
+                     f"{'✓' if not vacio(t['APROBADO']) else ''} |")
+        L.append("")
+    hist = ruta("proyecto") / "historico"
+    fases = sorted(d.name for d in hist.iterdir() if d.is_dir()) if hist.exists() else []
+    L += ["## Histórico", ""] + ([f"- [{f}](historico/{f}/)" for f in fases] or ["—"]) + [""]
+    return "\n".join(L)
+
+
+def generar_estado(err: list[str], av: list[str], m: dict) -> str:
+    ts = tarjetas()
+    fase = next((f"{f['fase']} — {f['nombre']}" for f in m["fases"] if f["estado"].lower() == "en curso"), fase_actual())
+    dias = sorted((ruta("proyecto") / "diario").glob("????-??-??.md"))
+    diario = f"[{dias[-1].stem}](diario/{dias[-1].name})" if dias else "—"
+
+    def lista(estado: str, extra) -> list[str]:
+        return [f"- **{t.id}** — {t.titulo} · {extra(t)}" for t in ts if t.estado == estado] or ["- —"]
+
+    L = [f"# Estado del proyecto (GENERADO {HOY} — no editar)", "",
+         "> `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).", "",
+         f"**Fase actual:** {fase} · **Última versión:** {git('describe', '--tags', '--abbrev=0').strip() or '—'}"
+         f" · **Último diario:** {diario}", "",
+         "## Tarea autorizada actual (En curso)", "",
+         *lista("En curso", lambda t: f"{t['MODELO'] or t['RESPONSABLE']} · desde {t['INICIO']} · [tarjeta]({rel(t.fichero)})"),
+         "", "## En revisión", "", *lista("En revisión", lambda t: f"ronda {t.rondas + 1}"),
+         "", "## Bloqueadas", "", *lista("Bloqueada", lambda t: t["BLOQUEO"]),
+         "", "## Siguientes en Listo", "", *lista("Listo", lambda t: f"prioridad {t['PRIORIDAD']}"),
+         "", "## Hecho pendiente de publicar (`make release V=X.Y.Z`)", "",
+         *([f"- **{t.id}** — {t.titulo}" for t in ts if t.estado == "Hecho" and vacio(t["VERSION"])] or ["- —"]),
+         "", "## Indicadores clave", "", *seg_metricas.resumen(m),
+         "", "## Errores (bloquean `make verificar`)", "", *([f"- ❌ {e}" for e in err] or ["- ninguno"]),
+         "", "## Avisos", "", *([f"- ⚠️ {a}" for a in av] or ["- ninguno"]),
+         "", "## Siguientes IDs libres", "", "| Tipo | ID |", "|---|---|",
+         *[f"| {k} | {v} |" for k, v in ids_libres().items()], ""]
+    return "\n".join(L)
+
+
+def regenerar() -> tuple[list[str], list[str]]:
+    p = ruta("proyecto")
+    (p / "backlog.md").write_text(generar_tablero(), encoding="utf-8")
+    err, av = comprobar()
+    m = seg_metricas.calcular()
+    (p / "METRICAS.md").write_text(seg_metricas.informe(m), encoding="utf-8")
+    (p / "ESTADO.md").write_text(generar_estado(err, av, m), encoding="utf-8")
+    return err, av
+
+
+# ---------------------------------------------------------------- creación
+def desde_plantilla(nombre: str) -> str:
+    txt = (ruta("plantillas") / nombre).read_text(encoding="utf-8")
+    return re.sub(r"\A<!--.*?-->\n", "", txt, flags=re.S)
+
+
+def nueva_tarjeta(titulo: str) -> Path:
+    nid = ids_libres()["Tarjeta"]
+    txt = desde_plantilla("tarjeta.md").replace("BNN", nid).replace("[Título]", titulo)
+    txt = txt.replace("CREADA: AAAA-MM-DD", f"CREADA: {HOY}").replace("FASE: F01", f"FASE: {fase_actual()}")
+    if titulo.lower().startswith(("bug", "defecto")):
+        txt = txt.replace("TIPO: funcionalidad", "TIPO: defecto")
+    f = ruta("proyecto") / "tarjetas" / f"{nid}-{slug(titulo)}.md"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(txt, encoding="utf-8")
+    return f
+
+
+def nuevo_adr(titulo: str) -> Path:
+    n = ids_libres()["ADR"].split("-")[1]
+    txt = desde_plantilla("adr.md").replace("ADR-NNNN", f"ADR-{n}").replace("[Título de la decisión]", titulo)
+    txt = txt.replace("**Fecha:** AAAA-MM-DD", f"**Fecha:** {HOY}", 1)
+    txt = txt.replace("propuesta / aceptada / rechazada / sustituida por ADR-XXXX", "propuesta", 1)
+    f = ruta("proyecto") / "adr" / f"{n}-{slug(titulo)}.md"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(txt, encoding="utf-8")
+    return f
+
+
+# ---------------------------------------------------------------- release y cierre de fase
+def release(version: str) -> None:
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        sys.exit("Versión inválida: usa X.Y.Z")
+    pend = [t for t in tarjetas() if t.estado == "Hecho" and vacio(t["VERSION"])]
+    if not pend:
+        sys.exit("No hay tarjetas Hecho pendientes de publicar.")
+    grupos: dict[str, list[str]] = {s: [] for s in SECCIONES_CAMBIO}
+    for t in pend:
+        for sec, texto in t.cambios():
+            grupos[sec].append(f"- {texto} ({t.id})")
+    bloque = [f"## [{version}] — {HOY}", ""]
+    for sec, lineas in grupos.items():
+        if lineas:
+            bloque += [f"### {sec}", "", *lineas, ""]
+    cl = ruta("proyecto") / "CHANGELOG.md"
+    txt, marca = cl.read_text(encoding="utf-8"), "<!-- RELEASES -->"
+    if marca not in txt:
+        sys.exit(f"Falta el marcador {marca} en CHANGELOG.md")
+    cl.write_text(txt.replace(marca, marca + "\n\n" + "\n".join(bloque).rstrip() + "\n", 1), encoding="utf-8")
+    for t in pend:
+        t.poner("VERSION", f"v{version}")
+    print(f"CHANGELOG actualizado con {len(pend)} tarjeta(s). Después: commit 'chore(v{version}): release' "
+          f"y `git tag -a v{version} -m v{version}`")
+
+
+def cierre_fase(fase: str) -> None:
+    """Mueve lo cerrado de la fase a historico/FNN/ (no se lee por defecto) y genera evidencias."""
+    p = ruta("proyecto")
+    todas = [t for t in tarjetas() if t["FASE"] == fase]
+    cerradas = [t for t in todas if t.estado in {"Hecho", "Descartada"}]
+    abiertas = [t.id for t in todas if t not in cerradas]
+    hist = p / "historico" / fase
+    (hist / "tarjetas").mkdir(parents=True, exist_ok=True)
+    (hist / "diario").mkdir(parents=True, exist_ok=True)
+
+    mapa = [f"# Mapa de cambios — {fase} (GENERADO {HOY})", "",
+            "> Commits y ficheros tocados por cada tarjeta de la fase (`git log --grep`).", ""]
+    for t in cerradas:
+        salida = git("log", "--name-status", "--format=%h %ad %s", "--date=short",
+                     "--extended-regexp", f"--grep=\\([^)]*{t.id}[^)0-9]*\\)")
+        mapa += [f"## {t.id} — {t.titulo}", "", "```", salida.strip() or "(sin commits con este ID)", "```", ""]
+        shutil.move(str(t.fichero), hist / "tarjetas" / t.fichero.name)
+    (hist / "cambios.md").write_text("\n".join(mapa), encoding="utf-8")
+    for d in (p / "diario").glob("????-??-??.md"):
+        if d.stem < HOY.isoformat():
+            shutil.move(str(d), hist / "diario" / d.name)
+    (hist / "metricas.md").write_text(seg_metricas.informe(seg_metricas.calcular()), encoding="utf-8")
+
+    acta = p / "fases" / f"{fase}-acta.md"
+    acta.parent.mkdir(parents=True, exist_ok=True)
+    if not acta.exists():
+        txt = desde_plantilla("acta-cierre-fase.md").replace("FNN", fase)
+        txt = txt.replace("- Hecho: B01, B02 …", "- Hecho: " + (", ".join(t.id for t in cerradas if t.estado == "Hecho") or "ninguna"))
+        txt = txt.replace("- Pasan a la siguiente fase: B…", "- Pasan a la siguiente fase: " + (", ".join(abiertas) or "ninguna"))
+        acta.write_text(txt, encoding="utf-8")
+    regenerar()
+    print(f"{len(cerradas)} tarjeta(s), diarios anteriores, mapa de cambios y métricas en {hist.relative_to(RAIZ)}/; "
+          f"borrador de acta en {acta.relative_to(RAIZ)}")
+    if abiertas:
+        print(f"Aviso: siguen abiertas en {fase}: {', '.join(abiertas)} (cámbialas de FASE o ciérralas)")
+
+
+# ---------------------------------------------------------------- respaldo
+def respaldo() -> int:
+    remotos = cfg()["respaldo_remotos"]
+    if not remotos:
+        print("Configura respaldo_remotos en seguimiento.config.json (p. ej. un bare repo en otro disco/NAS):\n"
+              "  git init --bare /Volumes/NAS/proyecto.git && git remote add respaldo /Volumes/NAS/proyecto.git")
+        return 1
+    fallos = 0
+    for r in remotos:
+        ok = all(subprocess.run(["git", "push", "--quiet", *a, r], cwd=RAIZ).returncode == 0
+                 for a in (["--all"], ["--tags"]))
+        print(f"{'✓' if ok else '✗'} respaldo en '{r}'")
+        fallos += not ok
+    return 1 if fallos else 0
+
+
+def probar_restauracion() -> int:
+    remotos = cfg()["respaldo_remotos"]
+    if not remotos:
+        print("Sin respaldo_remotos configurados.")
+        return 1
+    registro = ruta("proyecto") / "respaldo.md"
+    if not registro.exists():
+        registro.write_text("# Pruebas de restauración (GENERADO)\n\n| Fecha | Remoto | Commit | Resultado |\n"
+                            "|---|---|---|---|\n", encoding="utf-8")
+    res = 0
+    for r in remotos:
+        url = git("remote", "get-url", r).strip() or r
+        with tempfile.TemporaryDirectory() as tmp:
+            clon = subprocess.run(["git", "clone", "--quiet", url, tmp], capture_output=True, text=True)
+            ok = clon.returncode == 0 and (Path(tmp) / "scripts" / "seguimiento.py").exists()
+            if ok:
+                ok = subprocess.run([sys.executable, "scripts/seguimiento.py", "ids"], cwd=tmp,
+                                    capture_output=True).returncode == 0
+            commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=tmp, capture_output=True,
+                                    text=True).stdout.strip() if clon.returncode == 0 else "—"
+        with registro.open("a", encoding="utf-8") as fh:
+            fh.write(f"| {HOY} | {r} | {commit} | {'✓ restaurado y operativo' if ok else '✗ FALLO'} |\n")
+        print(f"{'✓' if ok else '✗'} restauración desde '{r}' ({commit})")
+        res |= not ok
+    return res
+
+
+# ---------------------------------------------------------------- CLI
+def main() -> int:
+    a = sys.argv[1:]
+    orden = a[0] if a else "estado"
+    p = ruta("proyecto")
+    if orden in {"tablero", "estado", "metricas"}:
+        if orden == "tablero":
+            (p / "backlog.md").write_text(generar_tablero(), encoding="utf-8")
+        else:
+            regenerar()
+        print(f"{orden} generado en {cfg()['proyecto']}/")
+    elif orden == "verificar":
+        err, av = comprobar()
+        for x in av:
+            print(f"AVISO: {x}")
+        for x in err:
+            print(f"ERROR: {x}", file=sys.stderr)
+        print(f"Seguimiento: {len(err)} error(es), {len(av)} aviso(s)")
+        return 1 if err else 0
+    elif orden == "ids":
+        for k, v in ids_libres().items():
+            print(f"{k:18} {v}")
+    elif orden == "nueva-tarjeta" and len(a) > 1:
+        f = nueva_tarjeta(" ".join(a[1:]))
+        (p / "backlog.md").write_text(generar_tablero(), encoding="utf-8")
+        print(f"Creada {f.relative_to(RAIZ)}")
+    elif orden == "nuevo-adr" and len(a) > 1:
+        print(f"Creado {nuevo_adr(' '.join(a[1:])).relative_to(RAIZ)}")
+    elif orden in {"inicio-dia", "fin-dia"}:
+        (p / "backlog.md").write_text(generar_tablero(), encoding="utf-8")
+        err, av = comprobar()
+        if orden == "inicio-dia":
+            f = seg_diario.inicio_dia(err, av, seg_metricas.resumen(seg_metricas.calcular()))
+        else:
+            f = seg_diario.fin_dia(err, av)
+        regenerar()
+        print(f"{f.relative_to(RAIZ)} listo. Completa las líneas ✍️ y registra con:\n"
+              f"  git add {cfg()['proyecto']} && git commit -m \"docs({fase_actual()}): diario {HOY} "
+              f"{'inicio' if orden == 'inicio-dia' else 'fin'}\"" + ("" if orden == "inicio-dia" else " && make respaldo"))
+    elif orden == "commit-msg" and len(a) > 1:
+        asunto = Path(a[1]).read_text(encoding="utf-8").splitlines()[0] if Path(a[1]).exists() else ""
+        if RX_COMMIT.match(asunto) or RX_COMMIT_LIBRE.match(asunto):
+            return 0
+        print("Commit rechazado: el asunto debe ser 'tipo(ID): descripción'\n"
+              f"  tipos: {TIPOS_COMMIT.replace('|', ', ')}\n"
+              "  ID: tarjeta B07 · fase F01 · ADR-0003 · versión v0.1.0 (varios: B07,B08)\n"
+              "  ejemplo: feat(B07): calcular total del pedido", file=sys.stderr)
+        return 1
+    elif orden == "release" and len(a) > 1:
+        release(a[1])
+    elif orden == "cierre-fase" and len(a) > 1:
+        cierre_fase(a[1])
+    elif orden == "respaldo":
+        return respaldo()
+    elif orden == "probar-restauracion":
+        return probar_restauracion()
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

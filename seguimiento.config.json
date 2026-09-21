@@ -1,0 +1,29 @@
+{
+  "_ayuda": "Configuración de scripts/seguimiento.py. Definiciones en docs/proceso/indicadores.md.",
+  "proyecto": "docs/proyecto",
+  "atlas": "docs/atlas",
+  "plantillas": "docs/plantillas",
+  "rama_principal": "main",
+  "verificar_commits_desde": "",
+  "wip": {
+    "Listo": 5,
+    "En curso": 2,
+    "En revisión": 2
+  },
+  "_po_autores": "emails git del PO: solo ellos pueden escribir APROBADO. Vacío = aviso.",
+  "po_autores": [
+    "xiaomismartv791@gmail.com"
+  ],
+  "exigir_firma_po": false,
+  "_respaldo_remotos": "remotos git fuera de este equipo (NAS, otro disco, servidor). Vacío = aviso.",
+  "respaldo_remotos": [],
+  "dias_max_rama": 2,
+  "dias_aviso_bloqueo": 3,
+  "dias_aviso_adr_propuesta": 14,
+  "dias_aviso_doc_vivo": 30,
+  "semaforo_spi": [
+    0.95,
+    0.8
+  ],
+  "semanas_throughput": 4
+}

@@ -1,0 +1,66 @@
+# Comandos del KIT (gestionado: `make actualizar-kit` lo sobrescribe; no lo edites aquí).
+PY ?= python3
+SEG = $(PY) scripts/seguimiento.py
+.PHONY: verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release cierre-fase \
+        respaldo probar-restauracion atlas atlas-check atlas-cambios actualizar-kit version-kit
+
+# --- Seguimiento ---
+verificar: ## Todo lo que bloquea una entrega: seguimiento + atlas + formato de commits
+	$(SEG) verificar
+	$(PY) scripts/atlas.py --check
+
+tablero: ## Regenera docs/proyecto/backlog.md desde las tarjetas
+	$(SEG) tablero
+
+estado: ## Regenera ESTADO.md (qué toca ahora) y METRICAS.md (indicadores)
+	$(SEG) estado
+
+metricas: ## Regenera METRICAS.md: avance/retraso, flujo, bloqueos, calidad, IA, riesgos
+	$(SEG) metricas
+
+ids: ## Siguientes IDs libres (B, ADR, D, O, CE, NFR, R, P)
+	$(SEG) ids
+
+tarjeta: ## Nueva tarjeta: make tarjeta T="Título"  (T="bug: …" crea un defecto)
+	$(SEG) nueva-tarjeta "$(T)"
+
+adr: ## Nuevo ADR: make adr T="Título"
+	$(SEG) nuevo-adr "$(T)"
+
+# --- Daily ---
+inicio-dia: ## Daily de inicio: foto, cambios desde el último cierre, indicadores y plan del día
+	$(SEG) inicio-dia
+
+fin-dia: ## Daily de cierre: movimientos, commits, plan vs realizado y mañana
+	$(SEG) fin-dia
+
+# --- Entregas ---
+release: ## Publica: make release V=0.1.0 (CHANGELOG desde tarjetas Hecho)
+	$(SEG) release $(V)
+
+cierre-fase: ## Cierra fase: make cierre-fase F=F01 (histórico, mapa de cambios, métricas, borrador de acta)
+	$(SEG) cierre-fase $(F)
+
+# --- Respaldo ---
+respaldo: ## Empuja todas las ramas y tags a los remotos de respaldo
+	$(SEG) respaldo
+
+probar-restauracion: ## Clona desde el respaldo, comprueba que funciona y lo registra
+	$(SEG) probar-restauracion
+
+# --- Atlas de código ---
+atlas: ## Regenera el inventario del atlas (docs/atlas/generado/)
+	$(PY) scripts/atlas.py
+
+atlas-check: ## Comprobaciones del atlas (incluidas en verificar)
+	$(PY) scripts/atlas.py --check
+
+atlas-cambios: ## Rutas cambiadas respecto a main, agrupadas por subsistema
+	$(PY) scripts/atlas.py --cambios $(or $(REF),origin/main)
+
+# --- Kit ---
+actualizar-kit: ## Trae la última versión del kit (ORIGEN=ruta/url opcional)
+	$(PY) scripts/kit.py actualizar $(ORIGEN)
+
+version-kit: ## Versión del kit instalada
+	$(PY) scripts/kit.py version
