@@ -3,7 +3,8 @@
 
     make github-activar                          copia CI, plantilla de PR, CODEOWNERS y Dependabot a .github/
     make github-configurar REPO=usuario/nombre   crea o conecta el repo, sube el código, protege main y lo usa como respaldo
-    make github-configurar REPO=… PUBLICO=1      igual, creando el repo público (las reglas de main son gratis en públicos)
+    (por defecto el repo se crea PRIVADO)
+    make github-configurar REPO=… PUBLICO=1      solo si se quiere expresamente un repo público
     make github-configurar REPO=… SIMULAR=1      muestra lo que haría, sin tocar nada
     make github-estado                           remoto, reglas de main y últimas ejecuciones del CI
 
