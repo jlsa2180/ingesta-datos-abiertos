@@ -73,7 +73,8 @@ def activar(login: str | None = None, simular: bool = False) -> list[str]:
             shutil.copy2(src, dst)
         hechos.append(f".github/{rel}")
     co = DESTINO / "CODEOWNERS"
-    if simular and login:
+    plantilla_co = not co.exists() or "@PO" in co.read_text(encoding="utf-8")
+    if simular and login and plantilla_co:
         hechos.append(f".github/CODEOWNERS → @{login}")
     elif login and co.exists() and "@PO" in co.read_text(encoding="utf-8"):
         co.write_text(co.read_text(encoding="utf-8").replace("@PO", f"@{login}"), encoding="utf-8")
@@ -94,6 +95,10 @@ def añadir_respaldo(remoto: str) -> bool:
 def configurar(repo: str, publico: bool, simular: bool) -> int:
     if "/" not in repo:
         sys.exit("Indica REPO=usuario/nombre")
+    origin = subprocess.run(["git", "remote", "get-url", "origin"], cwd=RAIZ, capture_output=True, text=True).stdout.strip()
+    if origin and not origin.rstrip("/").removesuffix(".git").lower().endswith(repo.lower()):
+        sys.exit(f"'origin' ya apunta a {origin} y pediste REPO={repo}.\n"
+                 "Para reconfigurar el mismo repo usa su nombre; para cambiar de repo: git remote remove origin.")
     run = Ejecutor(simular)
     if not simular and not shutil.which("gh"):
         sys.exit("Falta la CLI de GitHub: brew install gh && gh auth login")
