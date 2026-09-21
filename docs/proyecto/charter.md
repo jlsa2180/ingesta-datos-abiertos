@@ -107,4 +107,4 @@ Registro vivo en [riesgos.md](riesgos.md).
 |---|---|---|---|
 | 2026-09-16 | Versión inicial | — | PO |
 | 2026-09-18 | NFRs, carpetas, exportación/importación, ediciones | Decisiones del PO (b2–b7) | PO |
-| 2026-09-21 | Migración al kit 1.6.0: IDs O/CE/NFR, riesgos a `riesgos.md`, la capacidad pasa a restricción | Piloto del kit | pendiente de ratificar por el PO |
+| 2026-09-21 | Migración al kit 1.6.0: IDs O/CE/NFR, riesgos a `riesgos.md`, la capacidad pasa a restricción | Piloto del kit | PO (2026-09-21) |

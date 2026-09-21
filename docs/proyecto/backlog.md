@@ -44,13 +44,13 @@
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B01](tarjetas/B01-inventario-de-fuentes-abiertas-prioritarias.md) | Inventario de fuentes abiertas prioritarias | docs | F00 | O1 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-18 |  |
-| [B04](tarjetas/B04-adr-0001-enfoque-de-herramientas.md) | ADR-0001: enfoque de herramientas | docs | F00 | R4 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 |  |
-| [B05](tarjetas/B05-adr-0002-stack-lenguaje.md) | ADR-0002: stack/lenguaje | docs | F00 | — | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 |  |
-| [B06](tarjetas/B06-adr-0003-abstraccion-de-almacenamiento.md) | ADR-0003: abstracción de almacenamiento | docs | F00 | NFR4 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 |  |
-| [B07](tarjetas/B07-modelo-de-datos-del-catalogo.md) | Modelo de datos del catálogo | docs | F00 | O3 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-18 |  |
-| [B08](tarjetas/B08-boceto-del-flujo-registrar-origen-en-la-web-local.md) | Boceto del flujo 'registrar origen' en la web local | docs | F00 | O2 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-17 | 2026-09-18 |  |
-| [B11](tarjetas/B11-definicion-tecnica-completa.md) | Definición técnica completa | docs | F00 | — | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 |  |
+| [B01](tarjetas/B01-inventario-de-fuentes-abiertas-prioritarias.md) | Inventario de fuentes abiertas prioritarias | docs | F00 | O1 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-18 | ✓ |
+| [B04](tarjetas/B04-adr-0001-enfoque-de-herramientas.md) | ADR-0001: enfoque de herramientas | docs | F00 | R4 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 | ✓ |
+| [B05](tarjetas/B05-adr-0002-stack-lenguaje.md) | ADR-0002: stack/lenguaje | docs | F00 | — | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 | ✓ |
+| [B06](tarjetas/B06-adr-0003-abstraccion-de-almacenamiento.md) | ADR-0003: abstracción de almacenamiento | docs | F00 | NFR4 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 | ✓ |
+| [B07](tarjetas/B07-modelo-de-datos-del-catalogo.md) | Modelo de datos del catálogo | docs | F00 | O3 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-18 | ✓ |
+| [B08](tarjetas/B08-boceto-del-flujo-registrar-origen-en-la-web-local.md) | Boceto del flujo 'registrar origen' en la web local | docs | F00 | O2 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-17 | 2026-09-18 | ✓ |
+| [B11](tarjetas/B11-definicion-tecnica-completa.md) | Definición técnica completa | docs | F00 | — | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 | ✓ |
 
 ## Histórico
 

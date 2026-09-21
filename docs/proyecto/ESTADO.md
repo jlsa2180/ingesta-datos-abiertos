@@ -51,20 +51,20 @@
 
 ## Errores (bloquean `make verificar`)
 
-- ❌ B01: Hecho sin APROBADO (PO · fecha · commit)
-- ❌ B04: Hecho sin APROBADO (PO · fecha · commit)
-- ❌ B05: Hecho sin APROBADO (PO · fecha · commit)
-- ❌ B06: Hecho sin APROBADO (PO · fecha · commit)
-- ❌ B07: Hecho sin APROBADO (PO · fecha · commit)
-- ❌ B08: Hecho sin APROBADO (PO · fecha · commit)
-- ❌ B11: Hecho sin APROBADO (PO · fecha · commit)
+- ninguno
 
 ## Avisos
 
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ respaldo_remotos vacío: el repo no tiene copia fuera de este equipo (`make respaldo`)
+- ⚠️ B01: aprobación todavía sin commit
+- ⚠️ B04: aprobación todavía sin commit
+- ⚠️ B05: aprobación todavía sin commit
+- ⚠️ B06: aprobación todavía sin commit
+- ⚠️ B07: aprobación todavía sin commit
+- ⚠️ B08: aprobación todavía sin commit
+- ⚠️ B11: aprobación todavía sin commit
 
 ## Siguientes IDs libres
 
