@@ -97,6 +97,36 @@ Hallazgos:
 Veredicto: CAMBIOS (hallazgo 1; los menores 3, 7 y 8 son de texto y conviene resolverlos en la misma ronda; 4-6 pasan como notas a B20/B21; 2 lo decide el PO)
 ```
 
+```text
+Ronda 2 · Revisor: Claude (Validador) · Modo: completa (solo lo corregido) · Commit revisado: 49a6b24 (rama poc/B02-nucleo; diff e522df1..49a6b24)
+Verificación: make verificar → verde (0 errores, los 3 avisos ajenos de siempre; ATLAS OK). Reproducidos desde limpio E1, E2 y E4;
+  E3 y verificar_fuentes_mvp siguen sin relanzarse (red real). Árbol limpio, local y remoto alineados, sin force-push.
+Criterios de la tarjeta: los 5 cumplidos; el 4 ya sin la reserva de la ronda 1 (la evidencia de ADR-0003 existe).
+Checklist de lineamientos: ✓ 1-8 en lo tocado (1 y 6 resueltos; el resto sin cambios respecto a la ronda 1).
+Hallazgos:
+  1. (RESUELTO, era BLOQUEANTE) Lectura concurrente demostrada y reproducida por mí: escenario1_httpx.py abre un hilo lector con conexión
+     propia de solo lectura (l. 85-100) y el job deja una ventana de 0,3 s dentro de la transacción, después de escribir y antes del commit
+     (l. 133-135). Mi ejecución: 2 504 consultas, 362 con la transacción de escritura abierta, 0 `database is locked`, y el lector solo ve
+     las 8 filas tras el commit. Los tres asserts (l. 194-201) hacen que el escenario falle si no se da la concurrencia, así que la prueba
+     no puede pasar en vacío. Los textos de README, §Notas y el veredicto de ADR-0003 ahora dicen exactamente lo que el escenario mide.
+  2. (menor · nueva, no bloquea · nota para B21) La prueba demuestra lo que pedí (lecturas con escritura sin confirmar y 0 locked), pero no
+     aísla el mérito de WAL: comprobé aparte que con `journal_mode=DELETE` el lector también lee sin bloquearse mientras la transacción está
+     abierta (el escritor solo toma el lock exclusivo al confirmar). Lo que WAL evita de verdad es el bloqueo durante el commit. Con 3 commits
+     y 2 504 lecturas sin un solo locked, la evidencia basta para una PoC y el veredicto de ADR-0003 se sostiene; para B21 conviene una prueba
+     que lea justo durante el commit (o un escritor concurrente) si se quiere un contraste WAL vs rollback journal.
+  3. (RESUELTO) README §Reproducir distingue E1/E2 (simulador), E4 (fixtures) y E3 + fuentes (red).
+  7. (RESUELTO) escenario3_hdx.py imprime la cadena de `respuesta.history` y su mensaje final ya avisa de `follow_redirects=True`;
+     verificar_fuentes_mvp.py acumula fallos y devuelve 1 si alguna comprobación sale ✗ (l. 30, 50, 55-57). Revisado por lectura: ambos
+     tocan red y no los reejecuté; el Desarrollador reporta 3×✓ y salida 0.
+  8. (RESUELTO) Comparativa, conclusión y §Notas dicen «merge por defecto» y citan `hard_delete`/`scd2`; la conclusión (httpx) no cambia.
+  4, 5 y 6: no se tocaron, como estaba previsto, y siguen registrados en la ronda 1. Pendiente: el Coordinador aún no los ha anotado en
+     B20 ni en B21 (no aparecen en esas tarjetas en esta rama); que se pierdan es el único riesgo, porque esta rama no se fusiona.
+  2 de la ronda 1 (llevar docs/ a main desde una rama que no se fusiona): sigue abierto, es decisión del PO.
+Nada de lo aprobado en la ronda 1 se ha roto: E2 y E4 dan los mismos resultados (8→9 filas con Venezuela viva; 1/1/1/6 en ambos destinos,
+  16 filas en estado_fila, 4 ejecuciones `ok`) y el resto del diff es solo texto.
+Veredicto: APROBADO (queda para el PO la decisión 2 de la ronda 1 y para el Coordinador anotar 4-6 en B20/B21 antes de cerrar la tarjeta)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
