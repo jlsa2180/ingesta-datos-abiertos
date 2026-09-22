@@ -28,6 +28,8 @@ Plataforma local para que personas no técnicas registren fuentes de datos abier
 | [inventario-fuentes.md](inventario-fuentes.md) | 17 fuentes; 5 MVP validadas | las fuentes |
 | [analisis-mercado.md](analisis-mercado.md) | Competencia y decisiones DM1–DM6 | `DM` |
 | [prompt-esqueleto-ui.md](prompt-esqueleto-ui.md) | Boceto de pantallas + prompt del esqueleto estático | diseño de interfaz |
+| [operativa-agentes.md](operativa-agentes.md) | Guion del día con los agentes IA y los mensajes que darles | — |
+| [prompts/](prompts/) | Prompt de arranque de sesión por rol | — |
 | [piloto.md](piloto.md) | Piloto del kit 1.6.0 (2026-09-22 → 2026-10-05) | — |
 
 ## Mapa de contexto por tarea — leer SOLO esto

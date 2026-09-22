@@ -1,0 +1,132 @@
+# Operativa con los agentes IA — guion del día
+
+> **Fecha:** 2026-09-22 · **Estado:** vivo · **Ámbito:** proyecto
+> Qué le dices a cada IA y cuándo. Los prompts largos (§Prompts de arranque de sesión) se pegan **una vez por sesión nueva**; los cortos (§Mensajes del día a día) son los del uso diario. El proceso está en [marco-trabajo.md](../proceso/marco-trabajo.md); esto es solo su aplicación práctica.
+
+## Reparto
+
+| Rol | Quién | Sesiones |
+|---|---|---|
+| PO | José Luis (tú) | Decide, aprueba, fusiona y ejecuta los `make` |
+| Coordinador | GPT | Una sesión por jornada |
+| Desarrollador | GLM 5.3 Flash | **Una sesión por tarjeta** (si se alarga, se corta y se abre otra) |
+| Validador | Claude | Una sesión por revisión |
+
+Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=…`). Ninguna escribe `APROBADO`, mueve tarjetas a *Hecho* ni fusiona.
+
+## Flujo de un día
+
+| Momento | Tú | Coordinador (GPT) | Desarrollador (GLM) | Validador (Claude) |
+|---|---|---|---|---|
+| **Inicio** | `git pull` · `make inicio-dia` · ajustas el plan ✍️ · commit y push | Mensaje 1: revisa estado, propone plan y prepara tarjetas | — | — |
+| | Apruebas el plan y asignas la tarjeta | | | |
+| **Desarrollo** | Disponible para dudas | Mensaje 2 si hace falta una tarjeta nueva o un brief | Mensaje 3: implementa la tarjeta asignada | — |
+| **Revisión** | Compruebas que la tarjeta está *En revisión* | — | Mensaje 5 si vuelve con CAMBIOS | Mensaje 4 (ronda 1) / Mensaje 6 (ronda N) |
+| **Aprobación** | Escribes `APROBADO` y `CIERRE` con **tu** commit y fusionas | — | — | — |
+| **Cierre** | `make fin-dia` · notas ✍️ (⏱ 📖 ⚠️) · commit, push y `make respaldo` | Mensaje 7: cierre y preparación de mañana | — | — |
+
+## Tus comandos
+
+```bash
+# inicio
+cd ~/Proyectos/ingesta-datos-abiertos && git pull && make inicio-dia
+git add -A && git commit -m "docs(FNN): diario $(date +%F) inicio" && git push
+
+# aprobar una tarjeta BNN (tras veredicto APROBADO)
+git checkout feat/BNN-…            # o la rama que indique la tarjeta
+#   editar la tarjeta: ESTADO: Hecho · CIERRE: fecha · APROBADO: PO · fecha
+make tablero && git commit -am "docs(BNN): PO aprueba" && git checkout main
+git merge --no-ff feat/BNN-… -m "feat(BNN): fusionar" && make verificar && git push
+
+# cierre
+make fin-dia
+git add -A && git commit -m "docs(FNN): diario $(date +%F) fin" && git push && make respaldo
+```
+
+## Mensajes del día a día
+
+### 1. Inicio — a GPT (Coordinador)
+
+```
+Buenos días. Arranca la jornada: git pull y lee docs/proyecto/ESTADO.md y el diario de
+hoy (docs/proyecto/diario/AAAA-MM-DD.md).
+1) Resume el estado en 5 líneas. 2) Di si el plan del día es realista y qué cambiarías.
+3) Comprueba WIP, bloqueos y tarjetas en Listo que no cumplan la DoR. 4) Propón qué
+tarjeta entra En curso hoy y por qué. 5) Señala riesgos para la fecha de fin de la fase.
+No toques código ni ficheros generados.
+```
+
+### 2. Durante el día — a GPT (tarjeta o brief nuevo)
+
+```
+Prepara la tarjeta <BNN o "nueva: título"> para que cumpla la DoR: Objetivo, Contexto
+(SUB/ADR/secciones), Ficheros, Criterios numerados y verificables, No-objetivos, Cómo
+probar, y las cabeceras TIPO, CUBRE, PRUEBAS, FASE y PRIORIDAD propuesta.
+Si es nueva, usa el siguiente ID libre de ESTADO.md. Trabaja en rama docs/BNN-…,
+commits docs(BNN): … con tu identidad, make tablero verificar, y súbela.
+```
+
+### 3. Desarrollo — a GLM (Desarrollador)
+
+```
+Tu tarjeta de hoy es BNN (docs/proyecto/tarjetas/BNN-*.md). Sigue AGENTS.md y
+AGENTS.proyecto.md. Pon ESTADO: En curso, INICIO y MODELO; rama feat/BNN-slug;
+commits tipo(BNN): … con tu identidad. Al terminar: make atlas, rellena §Cambios,
+ESTADO: En revisión, make tablero, `make verificar test` en verde y git push.
+Reporta en 5 líneas: ficheros, decisiones, pruebas, riesgos, dudas.
+Si la tarjeta no está clara, NO adivines: dilo y paramos.
+```
+
+### 4. Revisión — a Claude (Validador), ronda 1
+
+```
+Revisa la tarjeta BNN, que está En revisión. Rama <rama>. Revisa SOLO el diff
+(git diff main...<rama>) contra los criterios de la tarjeta y
+docs/proceso/lineamientos-desarrollo.md §Revisión (checklist 1-8).
+Modo completa si toca nucleo/almacenamiento/fuentes/destinos; ligera si es texto o UI.
+Ejecuta `make verificar test` para confirmar el portero, pero no repitas su trabajo.
+AÑADE un bloque "Ronda 1 · Revisor: Claude (Validador) …" en §Revisión con hallazgos
+numerados (BLOQUEANTE | menor) y veredicto APROBADO | CAMBIOS.
+Commit docs(BNN): revisión ronda 1 con tu identidad y git push.
+```
+
+### 5. Corrección — a GLM, cuando el veredicto es CAMBIOS
+
+```
+BNN vuelve con CAMBIOS. Lee la última ronda en §Revisión de la tarjeta.
+Trabaja en la misma rama, ESTADO: En curso.
+Corrige los BLOQUEANTES y los menores que sean de esta tarjeta; los marcados como
+"nota para BXX" NO se tocan (los pasa el Coordinador).
+Si crees que un hallazgo no procede, arguméntalo en §Notas; decide el PO.
+Al terminar: ESTADO: En revisión, make tablero verificar, git push y avisa.
+```
+
+### 6. Revisión — a Claude, rondas siguientes
+
+```
+BNN vuelve a revisión: ronda N. Lee tus rondas anteriores y revisa SOLO lo corregido,
+más que no se haya roto nada de lo ya aprobado. AÑADE "Ronda N · …" debajo, sin borrar
+las anteriores, con el veredicto final. Commit docs(BNN): revisión ronda N y push.
+```
+
+### 7. Cierre — a GPT
+
+```
+Cerramos el día. git pull y mira ESTADO.md y el diario de hoy.
+1) Qué se movió hoy y qué quedó a medias. 2) Tarjetas que incumplen DoR/DoD o WIP.
+3) Bloqueos y su antigüedad. 4) Propón el plan de mañana (máx. 2 En curso).
+5) Una línea para ⚠️ fricción del piloto, si la hubo.
+No edites ficheros generados: yo ejecuto make fin-dia.
+```
+
+## Reglas que no cambian
+
+- **Una tarjeta = una rama = una sesión de IA.** Si la sesión se alarga, se cierra y se abre otra con la misma tarjeta.
+- **El portero manda:** sin `make verificar test` en verde no hay revisión.
+- **Nadie valida su propio trabajo** y **nadie aprueba salvo el PO**.
+- **Lo generado no se edita a mano:** `backlog.md`, `ESTADO.md`, `METRICAS.md`, `CHANGELOG.md`, `docs/atlas/generado/`.
+- **Durante el piloto**, cada IA cierra su sesión con: `⏱ proceso: N min · 📖 leídos: … · ⚠️ fricción: …`.
+
+## Prompts de arranque de sesión
+
+Los prompts largos de rol (Coordinador, Desarrollador, Validador) se pegan **al abrir una sesión nueva** con cada IA. Se conservan en `docs/proyecto/prompts/` (uno por rol). Los mensajes de arriba asumen que la sesión ya tiene su prompt de rol.
