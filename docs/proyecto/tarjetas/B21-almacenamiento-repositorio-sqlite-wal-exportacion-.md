@@ -72,3 +72,4 @@ Veredicto: pendiente
 
 - 2026-09-21 · Nueva en la migración.
 - 2026-09-22 · Hallazgo 6 de la revisión de B02: la PoC interpolaba el nombre del origen en identificadores SQL y construía `NOT IN` con un parámetro por clave; B21 debe normalizar identificadores y usar una estrategia que no dependa del límite de variables de SQLite.
+- 2026-09-22 · Hallazgo menor de la ronda 2 de B02: la lectura concurrente sin bloqueos sostiene la elección para la PoC, pero la ventana medida no aísla el efecto de WAL frente a `journal_mode=DELETE`; si B21 compara ambos modos, debe medir específicamente el bloqueo durante el commit.
