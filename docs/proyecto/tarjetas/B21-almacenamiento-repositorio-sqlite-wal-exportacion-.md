@@ -1,11 +1,11 @@
-# B21 — Almacenamiento: repositorio SQLite (WAL) + exportación CSV
+# B21 — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV)
 
 ESTADO: Listo
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 3
 CUBRE: O3, NFR4
-PRUEBAS: P07
+PRUEBAS: P07, P13
 RESPONSABLE: Desarrollador
 MODELO: —
 CREADA: 2026-09-21
@@ -30,15 +30,17 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Persistir el catálogo y los datos tras una interfaz `Repositorio`, con SQLite y exportación CSV
-- **Contexto:** SUB-almacenamiento · D3 · ADR-0003 · definicion-tecnica.md §Modelo de datos
-- **Ficheros:** src/ingesta/almacenamiento/, tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py
+- **Objetivo:** Persistir el catálogo y el estado de filas en la SQLite interna, y escribir los datos de cada origen en su destino (`sqlite_interna` o `csv`) tras la interfaz `Destino`
+- **Contexto:** SUB-almacenamiento · D3, D11 · ADR-0003, ADR-0005 · definicion-tecnica.md §Modelo de datos (Destino, EstadoFila, VersionDatos)
+- **Ficheros:** src/ingesta/almacenamiento/, tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py, tests/integracion/test_destinos.py
 - **Criterios de aceptación:**
-  1. interfaz `Repositorio` + implementación SQLite (WAL) con migraciones versionadas
-  2. escritura de una versión transaccional: un corte a mitad deja la anterior intacta (P07)
-  3. exportación CSV de la versión vigente
-- **No-objetivos:** no BD externa (F03)
-- **Cómo probar:** make test (P07)
+  1. plano de control: `Repositorio` SQLite (WAL) con migraciones versionadas, incluidas las entidades `Destino` y `EstadoFila`
+  2. interfaz `Destino` con dos implementaciones: `sqlite_interna` (tabla `datos_<origen>` con columnas reales + `_clave`, `_hash`, `_version`) y `csv` (`<carpeta>/<origen>/vigente.csv` y `versiones/` si la política es historico)
+  3. escritura transaccional en ambos destinos: SQLite con transacción y CSV con fichero temporal + renombrado atómico; `EstadoFila` solo se confirma si el destino confirmó (P07, P13)
+  4. columnas nuevas o desaparecidas se gestionan sin romper (NULL + aviso) y se respeta `versiones_max`
+  5. exportación CSV de la versión vigente de cualquier origen, sea cual sea su destino
+- **No-objetivos:** no destino `bd_externa` (B27, F03)
+- **Cómo probar:** make test (P07, P13)
 
 ## Revisión
 

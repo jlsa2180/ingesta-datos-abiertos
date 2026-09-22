@@ -31,12 +31,12 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Ejecutar la ingesta de un origen y calcular qué filas son nuevas, cambiadas o eliminadas por hash
-- **Contexto:** SUB-nucleo · D5 · entidades Ejecucion, VersionDatos · regla: nucleo no toca SQL ni HTTP
+- **Contexto:** SUB-nucleo · D5, D11 · ADR-0005 · entidades Ejecucion, VersionDatos, EstadoFila · regla: nucleo no toca SQL ni HTTP
 - **Ficheros:** src/ingesta/nucleo/ejecutor.py, src/ingesta/nucleo/cambios.py, tests/unit/test_hash.py, tests/e2e/test_cambio_detectado.py
 - **Criterios de aceptación:**
-  1. hash de archivo y de fila; invariantes con hypothesis (P12)
+  1. clave de fila configurable por origen (sin clave: el hash es la clave y solo se detectan nuevas/eliminadas); hash de archivo y de fila; invariantes con hypothesis (P12)
   2. una ejecución produce resultado ok_sin_cambios / ok_con_cambios / error con conteo de filas
-  3. respeta la política de versiones del origen
+  3. compara contra `EstadoFila` (plano de control), sea cual sea el destino del origen; respeta la política de versiones
   4. la ingesta es transaccional junto con B21
 - **No-objetivos:** no scheduler (B22); no conectores reales (usa uno falso)
 - **Cómo probar:** make test (P01, P12)

@@ -13,6 +13,8 @@
 | Versión | Estado de los datos de un origen tras una ingesta con cambios | snapshot (solo para el fichero físico) | `VersionDatos` |
 | Política de versiones | Si un origen guarda solo la última versión o el histórico | retención | `politica_versiones` |
 | Cortesía | Límites para no molestar a la fuente: rate limit, timeout, reintentos | throttling | `cortesia` |
+| Destino | Dónde se escriben los datos de un origen: `sqlite_interna`, `csv` o `bd_externa` (ADR-0005) | almacén, salida, sink | `Destino` |
+| Estado de fila | Clave + hash de cada fila vigente, en la SQLite interna, para detectar cambios | caché de hashes | `EstadoFila` |
 | Carpeta | Agrupación jerárquica de orígenes | grupo, categoría | `Carpeta` |
 | Bundle | Fichero JSON de exportación/importación de configuración | backup, dump | `bundle` |
 | Estado de salud | Situación derivada de un origen: `ok`, `ok_con_cambios`, `error`, `pausado`, `nunca_ejecutado` | status | `estado_salud` |

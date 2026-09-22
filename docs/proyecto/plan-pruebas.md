@@ -48,6 +48,7 @@
 | P10 | Cada ejecución queda consultable (inicio, fin, resultado, cambios, error) desde la web | NFR7 | e2e | observabilidad | `tests/e2e/test_historial.py` | F01 | pendiente |
 | P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pendiente |
 | P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pendiente |
+| P13 | Dos orígenes iguales, uno con destino `sqlite_interna` y otro `csv`: mismos conteos de filas nuevas/cambiadas/eliminadas; un corte a mitad deja el CSV anterior intacto | CE2 | integración | funcional | `tests/integracion/test_destinos.py` | F01 | pendiente |
 
 Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de regresión; las tarjetas citan en `PRUEBAS:` los casos que crean o deben pasar.
 
@@ -56,7 +57,7 @@ Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de
 | Fase | Entrada | Salida | Casos obligatorios |
 |---|---|---|---|
 | F00 | — | PoC B02 con veredicto; esqueleto B19 con `make lint test` verde | — |
-| F01 | helpers listos (reloj inyectable, respx, fixtures de las 5 fuentes) | casos obligatorios en *pasa*; 0 defectos bloqueantes; cobertura núcleo ≥ 80 % | P01, P04, P05, P07, P08, P09, P10, P11, P12 |
+| F01 | helpers listos (reloj inyectable, respx, fixtures de las 5 fuentes) | casos obligatorios en *pasa*; 0 defectos bloqueantes; cobertura núcleo ≥ 80 % | P01, P04, P05, P07, P08, P09, P10, P11, P12, P13 |
 | F02 | F01 cerrada | caos ligero: fixture de HTML cambiado → se detecta la rotura y se avisa | + casos de salud (a definir) |
 | F03 | F02 cerrada | carga de ~200 orígenes sin degradación | P02, P06 |
 | F04 | F03 cerrada | e2e de UI con Playwright + guion del PO | P03 |

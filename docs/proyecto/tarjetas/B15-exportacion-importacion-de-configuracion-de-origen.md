@@ -34,7 +34,7 @@ VERSION: la rellena `make release`
 - **Contexto:** SUB-catalogo · definicion-tecnica.md §Modelo de datos (Reglas: bundle)
 - **Ficheros:** src/ingesta/catalogo/bundle.py, tests/integracion/test_bundle.py
 - **Criterios de aceptación:**
-  1. exportar: orígenes elegidos → bundle JSON con schema_version, carpetas, orígenes, campos, programación, política de versiones y cortesía; sin datos ingeridos
+  1. exportar: orígenes elegidos → bundle JSON con schema_version, destinos (sin credenciales), carpetas, orígenes, campos, programación, política de versiones y cortesía; sin datos ingeridos
   2. importar: vista previa con detección de duplicados → confirmar
   3. la estructura de carpetas se conserva
   4. probado exportando de una instalación e importando en otra limpia

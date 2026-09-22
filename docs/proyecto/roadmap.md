@@ -28,7 +28,7 @@ Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores
 ## F01 — MVP núcleo de ingesta (~4–6 semanas)
 
 **Objetivo:** datos fluyendo solos, por las tres vías.
-**Alcance:** esqueleto del repo y helpers de prueba (B19); almacenamiento SQLite + exportación CSV (B21); ejecución y detección de cambios por hash (B20); scheduler por origen (B22); seguridad local (B25) y portabilidad (B26); conectores API JSON (B09), CKAN (B10), ficheros CSV/Excel (B13) y tablas HTML (B12); web local mínima (B23) e historial de ejecuciones (B24); carpetas (B16); exportación/importación de configuración (B15); plan de la interfaz final (B18).
+**Alcance:** esqueleto del repo y helpers de prueba (B19); plano de control SQLite + destinos por origen `sqlite_interna` y `csv` + exportación CSV (B21, ADR-0005); ejecución y detección de cambios por hash (B20); scheduler por origen (B22); seguridad local (B25) y portabilidad (B26); conectores API JSON (B09), CKAN (B10), ficheros CSV/Excel (B13) y tablas HTML (B12); web local mínima (B23) e historial de ejecuciones (B24); carpetas (B16); exportación/importación de configuración (B15); plan de la interfaz final (B18).
 **Cierra:** CE2 (parte de detección de cambios; la alerta es de F02) · NFR2, NFR4, NFR6, NFR7.
 **Pruebas:** criterios de entrada/salida y casos obligatorios en [plan-pruebas.md](plan-pruebas.md) §5.
 **Criterio de salida:** 3–5 fuentes reales de tipos distintos (al menos una API, un fichero y una tabla web) ingiriéndose en programación con detección de cambios funcionando.
@@ -42,7 +42,7 @@ Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores
 ## F03 — Escala y base de conocimiento (~2–4 semanas)
 
 **Objetivo:** cientos de fuentes sin degradación.
-**Alcance:** cola de trabajos concurrente; conector a BD externa; catálogo consultable (orígenes, campos, historial de cambios). Plan B del scheduler si hace falta (B03).
+**Alcance:** cola de trabajos concurrente; destino `bd_externa` por origen (B27, ADR-0005); catálogo consultable (orígenes, campos, historial de cambios). Plan B del scheduler si hace falta (B03).
 **Criterio de salida:** prueba de carga con ~200 orígenes simulados sin degradación; el catálogo responde "¿qué contiene esta fuente y cuándo cambió?".
 
 ## F04 — Interfaz para no técnicos (~4–6 semanas)
