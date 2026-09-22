@@ -31,10 +31,10 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Registrar (manual básico) y listar orígenes desde la web local, con i18n desde el principio
-- **Contexto:** SUB-web · D4 · prompt-esqueleto-ui.md · regla: web solo habla con nucleo y catalogo
+- **Contexto:** SUB-web · D4, D11 · prompt-esqueleto-ui.md · regla: web solo habla con nucleo y catalogo
 - **Ficheros:** src/ingesta/web/, src/ingesta/config/i18n/, tests/e2e/
 - **Criterios de aceptación:**
-  1. alta manual de origen (formulario) y listado con estado de salud
+  1. alta manual de origen (formulario), con elección de destino (SQLite interna por defecto o carpeta CSV) y de clave de fila; listado con estado de salud y destino
   2. ningún texto en duro: catálogos es/en (P05)
   3. la ingesta corre en segundo plano y no bloquea la UI
 - **No-objetivos:** no wizard (F04); no carpetas (B16)

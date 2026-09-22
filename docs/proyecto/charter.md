@@ -38,7 +38,7 @@ Y el núcleo que las sostiene:
 
 - Ejecución programada por origen
 - Detección de cambios por hash (archivo → fila)
-- Almacenamiento SQLite + exportación CSV
+- Destino por origen, elegido por el usuario: SQLite interna (por defecto) o carpeta CSV; la base de datos externa, local o remota, llega en F03 (ADR-0005). Exportación CSV siempre disponible
 - Monitor de salud básico (última ejecución, estado, error)
 - Web local sencilla (FastAPI + HTML mínimo) para registrar y gestionar orígenes
 - Organización de orígenes en carpetas y subcarpetas
@@ -107,4 +107,5 @@ Registro vivo en [riesgos.md](riesgos.md).
 |---|---|---|---|
 | 2026-09-16 | Versión inicial | — | PO |
 | 2026-09-18 | NFRs, carpetas, exportación/importación, ediciones | Decisiones del PO (b2–b7) | PO |
+| 2026-09-22 | Cada origen elige su destino de datos (SQLite interna, CSV; BD externa en F03) | Decisión del PO | PO (pendiente de aceptar ADR-0005) |
 | 2026-09-21 | Migración al kit 1.6.0: IDs O/CE/NFR, riesgos a `riesgos.md`, la capacidad pasa a restricción | Piloto del kit | PO (2026-09-21) |

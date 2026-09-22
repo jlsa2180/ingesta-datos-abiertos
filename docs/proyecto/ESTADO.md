@@ -1,4 +1,4 @@
-# Estado del proyecto (GENERADO 2026-09-21 — no editar)
+# Estado del proyecto (GENERADO 2026-09-22 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
@@ -20,7 +20,7 @@
 
 - **B02** — PoC del núcleo: httpx + APScheduler + SQLite (y dlt) · prioridad 1
 - **B19** — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba · prioridad 2
-- **B21** — Almacenamiento: repositorio SQLite (WAL) + exportación CSV · prioridad 3
+- **B21** — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) · prioridad 3
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 
@@ -38,9 +38,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F00 (trabajo / tiempo) | 88 % / 71 % |
-| Semáforo (SPI) | 🟢 1.22 |
-| Fin previsto → previsión | 2026-09-23 → 2026-09-25 (+2 d) |
+| Avance F00 (trabajo / tiempo) | 88 % / 86 % |
+| Semáforo (SPI) | 🟢 1.02 |
+| Fin previsto → previsión | 2026-09-23 → 2026-09-26 (+3 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
@@ -58,23 +58,16 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ B01: aprobación todavía sin commit
-- ⚠️ B04: aprobación todavía sin commit
-- ⚠️ B05: aprobación todavía sin commit
-- ⚠️ B06: aprobación todavía sin commit
-- ⚠️ B07: aprobación todavía sin commit
-- ⚠️ B08: aprobación todavía sin commit
-- ⚠️ B11: aprobación todavía sin commit
 
 ## Siguientes IDs libres
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B27 |
-| ADR | ADR-0005 |
-| Decisión | D11 |
+| Tarjeta | B28 |
+| ADR | ADR-0006 |
+| Decisión | D12 |
 | Objetivo | O4 |
 | Criterio de éxito | CE4 |
 | NFR | NFR8 |
 | Riesgo | R8 |
-| Caso de prueba | P13 |
+| Caso de prueba | P14 |
