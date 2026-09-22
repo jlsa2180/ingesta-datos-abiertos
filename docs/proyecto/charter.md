@@ -107,5 +107,5 @@ Registro vivo en [riesgos.md](riesgos.md).
 |---|---|---|---|
 | 2026-09-16 | Versión inicial | — | PO |
 | 2026-09-18 | NFRs, carpetas, exportación/importación, ediciones | Decisiones del PO (b2–b7) | PO |
-| 2026-09-22 | Cada origen elige su destino de datos (SQLite interna, CSV; BD externa en F03) | Decisión del PO | PO (pendiente de aceptar ADR-0005) |
+| 2026-09-22 | Cada origen elige su destino de datos (SQLite interna, CSV; BD externa en F03) | Decisión del PO | PO (2026-09-22) |
 | 2026-09-21 | Migración al kit 1.6.0: IDs O/CE/NFR, riesgos a `riesgos.md`, la capacidad pasa a restricción | Piloto del kit | PO (2026-09-21) |

@@ -17,7 +17,7 @@
 | D8 | Ediciones | Personal (monousuario) es el desarrollo inicial (F01–F05); Empresarial añade usuarios/roles/permisos (F06) | [ADR-0004](adr/0004-modelo-de-comercializacion.md) | 2026-09-18 |
 | D9 | Portero de calidad | `make verificar test` en local + hook pre-push (sin depender de GitHub Actions; se puede añadir después) | kit 1.6.0 | 2026-09-21 |
 | D10 | LLM (F05) | MiniCPM local tras una interfaz abstracta e intercambiable (Ollama / llama.cpp / LM Studio) | [analisis-mercado.md](analisis-mercado.md) DM4 | 2026-09-18 |
-| D11 | Destino de datos | Cada origen elige su destino (`sqlite_interna` por defecto, `csv`; `bd_externa` en F03). La SQLite interna es siempre el plano de control (catálogo, ejecuciones, estado de filas) | [ADR-0005](adr/0005-destino-de-datos-por-origen.md) (propuesta) | 2026-09-22 |
+| D11 | Destino de datos | Cada origen elige su destino (`sqlite_interna` por defecto, `csv`; `bd_externa` en F03). La SQLite interna es siempre el plano de control (catálogo, ejecuciones, estado de filas) | [ADR-0005](adr/0005-destino-de-datos-por-origen.md) | 2026-09-22 |
 
 ## Stack concreto
 

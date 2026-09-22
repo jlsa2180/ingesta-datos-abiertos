@@ -1,6 +1,6 @@
 # ADR-0005 — Destino de datos por origen
 
-> **Fecha:** 2026-09-22 · **Estado:** propuesta · **Ámbito:** proyecto
+> **Fecha:** 2026-09-22 · **Estado:** aceptada · **Ámbito:** proyecto
 > **Decide:** PO · **Propone:** Claude (asistente), a partir de la decisión del PO del 2026-09-22 · **Relacionado:** ADR-0003 (la amplía), D3, D11, NFR4, NFR5, NFR6, CE2, B02, B20, B21, B23, B15, B27
 
 ## Contexto
@@ -60,3 +60,4 @@ Detalles propuestos:
 | Fecha | Estado | Nota |
 |---|---|---|
 | 2026-09-22 | propuesta | Decisión de fondo del PO ("cada origen va a su destino"); detalles propuestos por el asistente, pendientes de aceptación |
+| 2026-09-22 | aceptada | Aceptada por el PO ("los cambios futuros irán en nuevos ADR") |
