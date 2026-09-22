@@ -44,7 +44,7 @@ VERSION: la rellena `make release`
 <!-- Plantilla C (la rellena el Validador). Una ronda = un bloque; si hay CAMBIOS, la siguiente ronda AÑADE otro bloque
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
-```
+```text
 Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
 Verificación: make verificar test → verde | rojo
 Criterios de la tarjeta: cumplidos | falta X

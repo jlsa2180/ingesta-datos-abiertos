@@ -74,6 +74,7 @@ for e in (".tsx", ".js", ".jsx", ".mjs"):
 for e in (".h", ".c", ".cpp", ".cc"):
     IMPORTS[e] = IMPORTS[".hpp"]
 SIMBOLOS.setdefault(".cpp", [])
+C_FAMILIA = {".c", ".h", ".cc", ".cpp", ".hpp"}
 
 
 def cargar_config() -> dict:
@@ -135,6 +136,7 @@ def generar(cfg: dict) -> dict[str, str]:
     rutas = [p for p in archivos_git() if not coincide(p, excluir)]
     fuentes = [p for p in rutas if coincide(p, codigo) or coincide(p, pruebas)]
     stems = {Path(p).stem: p for p in fuentes if coincide(p, codigo)}
+    rutas_codigo = [p for p in fuentes if coincide(p, codigo)]
 
     archivos = [["ruta", "subsistema", "tipo", "lineas", "responsabilidad"]]
     simbolos = [["simbolo", "tipo", "ruta", "linea", "subsistema"]]
@@ -164,7 +166,7 @@ def generar(cfg: dict) -> dict[str, str]:
                 m = re.search(rx, ln)
                 if not m:
                     continue
-                destino = resolver_import(ruta, m.group(1), stems)
+                destino = resolver_import(ruta, m.group(1), stems, rutas_codigo)
                 if destino and destino != ruta and destino not in vistos:
                     vistos.add(destino)
                     if es_test:
@@ -188,7 +190,7 @@ def generar(cfg: dict) -> dict[str, str]:
     }
 
 
-def resolver_import(origen: str, destino: str, stems: dict[str, str]) -> str | None:
+def resolver_import(origen: str, destino: str, stems: dict[str, str], rutas: list[str] | None = None) -> str | None:
     """Devuelve la ruta interna a la que apunta un import, o None si es externo."""
     if destino.startswith("."):  # relativo (JS/TS)
         base = os.path.normpath(os.path.join(os.path.dirname(origen), destino))
@@ -196,8 +198,14 @@ def resolver_import(origen: str, destino: str, stems: dict[str, str]) -> str | N
             if os.path.splitext(cand)[0] == base or os.path.splitext(cand)[0] == base + "/index":
                 return cand
         return None
-    ultimo = re.split(r"[./:\\]", destino.rstrip("/"))[-1]
-    ultimo = os.path.splitext(ultimo)[0] if "." in Path(destino).name else ultimo
+    base = destino.rstrip("/")
+    if Path(origen).suffix.lower() in C_FAMILIA and Path(base).suffix.lower() in C_FAMILIA:
+        # #include "a/b/c.hpp": primero por sufijo de ruta (evita colisiones de nombre), después por nombre
+        cands = [p for p in (rutas or []) if p == base or p.endswith("/" + base)]
+        if len(cands) == 1:
+            return cands[0]
+        base = base[: -len(Path(base).suffix)]  # quitar la extensión ANTES de partir por puntos
+    ultimo = re.split(r"[./:\\]", base)[-1]
     return stems.get(ultimo)
 
 

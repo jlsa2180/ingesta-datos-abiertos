@@ -5,6 +5,7 @@ Uso (normalmente vía make; `make help` lista todo):
     tablero | estado | metricas | verificar | ids
     nueva-tarjeta "Título" | nuevo-adr "Título"
     inicio-dia | fin-dia
+    aprobar BNN [--fusionar]   (solo el PO) | commit-diario inicio|fin
     release X.Y.Z | cierre-fase FNN
     respaldo | probar-restauracion
     commit-msg FICHERO        (hook de git)
@@ -194,6 +195,55 @@ def cierre_fase(fase: str) -> None:
         print(f"Aviso: siguen abiertas en {fase}: {', '.join(abiertas)} (cámbialas de FASE o ciérralas)")
 
 
+# ---------------------------------------------------------------- aprobar (PO)
+def aprobar(tid: str, fusionar: bool) -> int:
+    """Cierra una tarjeta: APROBADO/CIERRE/Hecho, tablero, commit del PO y (opcional) fusión."""
+    ts = {t.id: t for t in tarjetas()}
+    t = ts.get(tid.upper())
+    if not t:
+        sys.exit(f"No encuentro la tarjeta {tid} (¿ya está en el histórico?)")
+    if not t.veredictos or t.veredictos[-1] != "APROBADO":
+        sys.exit(f"{t.id}: la última ronda de §Revisión no es APROBADO. El PO aprueba después del Validador.")
+    autor = git("config", "user.email").strip()
+    if autor.lower() not in [a.lower() for a in cfg()["po_autores"]]:
+        sys.exit(f"Tu identidad de git ({autor or 'sin configurar'}) no está en po_autores: la aprobación no valdría.")
+    rama = git("rev-parse", "--abbrev-ref", "HEAD").strip()
+    t.poner("ESTADO", "Hecho")
+    t.poner("CIERRE", str(HOY))
+    t.poner("APROBADO", f"PO · {HOY}")
+    (ruta("proyecto") / "backlog.md").write_text(generar_tablero(), encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=RAIZ, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", f"docs({t.id}): PO aprueba"], cwd=RAIZ, check=True)
+    print(f"{t.id} aprobada en la rama {rama}.")
+    if not fusionar:
+        print(f"Para fusionar: git checkout {cfg()['rama_principal']} && "
+              f"git merge --no-ff {rama} -m \"feat({t.id}): fusionar\" && make verificar && git push")
+        return 0
+    principal = cfg()["rama_principal"]
+    subprocess.run(["git", "checkout", "-q", principal], cwd=RAIZ, check=True)
+    if subprocess.run(["git", "merge", "--no-ff", rama, "-m", f"feat({t.id}): fusionar"],
+                      cwd=RAIZ, capture_output=True).returncode != 0:
+        sys.exit("Conflicto al fusionar: resuélvelo a mano.")
+    err, _ = regenerar()
+    if err:
+        sys.exit("`make verificar` falla tras la fusión: revísalo antes de subir.")
+    print(f"Fusionada en {principal}. Sube con: git push && make respaldo")
+    return 0
+
+
+def commit_diario(momento: str) -> int:
+    """Registra el diario del día con el mensaje correcto y lo sube."""
+    subprocess.run(["git", "add", cfg()["proyecto"]], cwd=RAIZ, check=True)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=RAIZ).returncode == 0:
+        print("Nada que registrar.")
+        return 0
+    subprocess.run(["git", "commit", "-q", "-m", f"docs({fase_actual()}): diario {HOY} {momento}"], cwd=RAIZ, check=True)
+    if cfg()["respaldo_remotos"]:
+        respaldo()
+    print(f"Diario de {HOY} ({momento}) registrado y respaldado.")
+    return 0
+
+
 # ---------------------------------------------------------------- respaldo
 def respaldo() -> int:
     remotos = cfg()["respaldo_remotos"]
@@ -289,6 +339,10 @@ def main() -> int:
         release(a[1])
     elif orden == "cierre-fase" and len(a) > 1:
         cierre_fase(a[1])
+    elif orden == "aprobar" and len(a) > 1:
+        return aprobar(a[1], "--fusionar" in a)
+    elif orden == "commit-diario" and len(a) > 1:
+        return commit_diario(a[1])
     elif orden == "respaldo":
         return respaldo()
     elif orden == "probar-restauracion":

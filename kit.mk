@@ -35,6 +35,12 @@ inicio-dia: ## Daily de inicio: foto, cambios desde el último cierre, indicador
 fin-dia: ## Daily de cierre: movimientos, commits, plan vs realizado y mañana
 	$(SEG) fin-dia
 
+registrar-dia: ## Registra y respalda el diario: make registrar-dia M=inicio|fin
+	$(SEG) commit-diario $(M)
+
+aprobar: ## Solo el PO: cierra una tarjeta aprobada: make aprobar B=B02 [FUSIONAR=1]
+	$(SEG) aprobar $(B) $(if $(FUSIONAR),--fusionar)
+
 # --- Entregas ---
 release: ## Publica: make release V=0.1.0 (CHANGELOG desde tarjetas Hecho)
 	$(SEG) release $(V)
