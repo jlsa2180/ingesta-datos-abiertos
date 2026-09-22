@@ -119,6 +119,39 @@ Cerramos el día. git pull y mira ESTADO.md y el diario de hoy.
 No edites ficheros generados: yo ejecuto make fin-dia.
 ```
 
+## Relevo entre agentes (handoff)
+
+Cada IA termina su turno con un **bloque de relevo**: el mensaje listo para copiar y pegar al
+siguiente rol. Tú solo lo revisas y lo pegas.
+
+Reglas del relevo:
+
+- Es una **plantilla fija con huecos** (tarjeta, rama, ronda). Ninguna IA añade instrucciones,
+  alcance ni criterios nuevos dentro del bloque: eso sería decidir por ti.
+- Lo que una IA quiera proponer va **fuera del bloque**, como `NOTA PARA EL PO:`.
+- Los pasos que decides tú (asignar tarjeta, aprobar, fusionar, cerrar fase) **nunca** vienen en
+  un relevo: el bloque dice "PARA EL PO" y describe la acción, pero la decisión es tuya.
+- Antes de pegar un relevo, comprueba que el ID de tarjeta y la rama son los que esperas.
+
+Formato:
+
+```
+=== RELEVO → <COORDINADOR | DESARROLLADOR | VALIDADOR | PO> ===
+<mensaje corto de §Mensajes del día a día, con los huecos rellenos>
+=== FIN RELEVO ===
+```
+
+Quién releva a quién:
+
+| Termina | Bloque que emite |
+|---|---|
+| Coordinador (inicio) | → PO: qué tarjeta propone poner En curso · → DESARROLLADOR: mensaje 3 con la tarjeta |
+| Desarrollador (tarjeta lista) | → VALIDADOR: mensaje 4 con tarjeta y rama |
+| Validador APROBADO | → PO: aprobar y fusionar (comandos de §Tus comandos) |
+| Validador CAMBIOS | → DESARROLLADOR: mensaje 5 · → COORDINADOR: solo si hay "nota para BXX" |
+| Desarrollador (corregido) | → VALIDADOR: mensaje 6 con el número de ronda |
+| Coordinador (cierre) | → PO: make fin-dia y el plan de mañana |
+
 ## Reglas que no cambian
 
 - **Una tarjeta = una rama = una sesión de IA.** Si la sesión se alarga, se cierra y se abre otra con la misma tarjeta.
