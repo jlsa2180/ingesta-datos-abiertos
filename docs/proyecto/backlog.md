@@ -7,15 +7,16 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (5/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B02](tarjetas/B02-poc-del-nucleo-httpx-apscheduler-sqlite-y-dlt.md) | PoC del núcleo: httpx + APScheduler + SQLite (y dlt) | tecnica | F00 | R4 | — | — | 2026-09-16 | — | — |  |
+| [B02](tarjetas/B02-poc-del-nucleo-httpx-apscheduler-sqlite-y-dlt.md) | PoC del núcleo: httpx + APScheduler + SQLite (y dlt) | tecnica | F00 | R4 | — | GLM 5.3 Flash | 2026-09-16 | 2026-09-22 | 2026-09-22 |  |
+
+## Listo (4/5)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B19](tarjetas/B19-esqueleto-del-repo-pyproject-modulos-vacios-y-help.md) | Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba | tecnica | F01 | — | — | — | 2026-09-21 | — | — |  |
 | [B21](tarjetas/B21-almacenamiento-repositorio-sqlite-wal-exportacion-.md) | Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) | funcionalidad | F01 | O3, NFR4 | P07, P13 | — | 2026-09-21 | — | — |  |
 | [B20](tarjetas/B20-nucleo-ejecucion-de-una-ingesta-y-deteccion-de-cam.md) | Núcleo: ejecución de una ingesta y detección de cambios por hash | funcionalidad | F01 | CE2, NFR4 | P01, P12, P13 | — | 2026-09-21 | — | — |  |

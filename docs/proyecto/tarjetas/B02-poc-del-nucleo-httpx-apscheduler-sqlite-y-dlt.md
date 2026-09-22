@@ -1,17 +1,17 @@
 # B02 — PoC del núcleo: httpx + APScheduler + SQLite (y dlt)
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: tecnica
 FASE: F00
 PRIORIDAD: 1
 CUBRE: R4
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-09-22
+CIERRE: 2026-09-22
+RAMA: poc/B02-nucleo
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -61,10 +61,25 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: PoC del núcleo en `poc/` (rama `poc/B02-nucleo`, no se fusiona): simulador de API JSON, cuatro escenarios reproducibles y verificación en vivo de las fuentes MVP; celdas «por verificar» del inventario completadas
+- Impacto en comportamiento: ninguno (no hay producto todavía; la PoC no se fusiona)
+- Atlas actualizado: ninguno (`poc/` está fuera de los globs del atlas; `make atlas` sin cambios)
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-09-22 · PoC ejecutada en `poc/` (rama `poc/B02-nucleo`, nunca se fusiona). Comandos y duraciones reproducibles en `poc/README.md`; salida resumida:
+  - **E1 · httpx+APScheduler+SQLite** (6,0 s): 3 ingestas cada 3 s contra la API simulada; 1.ª ingesta 0,21 s (incluye reintento ante el 503 inicial), 2.ª y 3.ª 0,006 s y 0 filas nuevas (idempotente por clave); `journal_mode=wal` y una segunda conexión leyendo durante las escrituras del scheduler.
+  - **E2 · dlt** (≈2,5 s): carga append 8 filas con esquema inferido; carga merge (clave `pais`+`anio`) 9 filas: inserta la nueva y actualiza la cambiada, **no detecta la eliminada** (Venezuela sobrevive).
+  - **E3 · HDX real** (≈2,8 s): `package_search q=health` → 200 con 7 583 datasets (0,8 s); lectura Range 1 KiB del primer recurso CSV → `206 text/csv` (1,9 s). Hallazgo para el conector: las URLs de recursos redirigen (302) → hace falta `follow_redirects=True`.
+  - **E4 · EstadoFila**: misma entrada en dos orígenes con distinto destino; carga 2 = **nuevas 1 · cambiadas 1 · eliminadas 1 · iguales 6 en ambos** (`sqlite_interna` y `csv`); vigente final de 8 filas idéntico entre la tabla `datos_indicadores_a` y `csv/indicadores_b/vigente.csv`; 4 ejecuciones `ok`.
+- **Comparativa httpx vs dlt** (misma entrada, criterio 2): httpx puro = 9 paquetes y ~30 líneas propias de paginación+cortesía; dlt = 47 paquetes (+38, añade `requests` como segundo stack HTTP), paginación declarativa y normalización automáticas, pero fragmenta la BD en un fichero por dataset, su `merge` no ve eliminadas y su modelo de pipelines duplica el modelo de orígenes propio. **Conclusión: se adopta httpx puro; dlt queda documentado como plan B de F03** (si la deuda de conectores propios crece).
+- **Veredicto por ADR** (criterio 4; ningún rechazo ni cambio material → no hacen falta ADR sustitutorios):
+  - **ADR-0001 (librerías ligeras, sin plataformas): aguanta.** httpx+APScheduler+sqlite3 cubren la ingesta programada sin servicios; la vía de «envolver» (dlt) pesa +38 paquetes y choca con la UI propia.
+  - **ADR-0002 (Python 3.12+ / uv): aguanta.** uv creó y sincronizó el entorno sin fricción; stack completo operativo (la PoC corrió con Python 3.14.7).
+  - **ADR-0003 (SQLite WAL + export CSV): aguanta.** WAL permitió lectura concurrente durante escrituras; transacciones/upsert triviales; CSV con renombrado atómico funcionó como destino. DuckDB no hizo falta en la PoC (sigue como capa de consulta/export).
+  - **ADR-0005 (destino por origen + EstadoFila): aguanta.** Mismos conteos con `sqlite_interna` y `csv`; el plano de control detecta igual sea cual sea el destino; orden destino→control implementado (NFR4). El contraejemplo de dlt (sin eliminadas) refuerza el diseño propio.
+- **Fuentes MVP** (criterio 5): #3 NYC (SODA `erm2-nwe9`), #4 OWID (`owid-co2-data.csv`) y #5 Wikipedia (2 wikitables) verificadas en vivo el 2026-09-22; celdas actualizadas con URL y fecha en `inventario-fuentes.md`. HDX (#2) re-confirmada en E3.
+- Fricción detectada para tarjetas siguientes: redirecciones en recursos HDX (B10), `sqlite3` exige una conexión por hilo en jobs de APScheduler (B20/B22), descartar dlt evita 38 paquetes (B19 define el esqueleto sin ellos).
+- ⏱ proceso: 80 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, tarjeta B02, `docs/atlas/INDEX.md`, diario 2026-09-22, ADR-0001/0002/0003/0005, glosario, inventario-fuentes.md, tarjeta B01 (convención de cierre) · ⚠️ fricción: Python 3.14 es estricto con conexiones `sqlite3` entre hilos; la validación de config de dlt 1.30 rechazó `client.timeout` y su destino sqlite fragmenta por dataset.
