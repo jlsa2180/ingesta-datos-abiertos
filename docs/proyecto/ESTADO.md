@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F00 — Definición y decisiones · **Última versión:** — · **Último diario:** —
+**Fase actual:** F00 — Definición y decisiones · **Última versión:** — · **Último diario:** [2026-09-22](diario/2026-09-22.md)
 
 ## Tarea autorizada actual (En curso)
 
