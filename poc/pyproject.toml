@@ -1,0 +1,10 @@
+[project]
+name = "poc-b02-nucleo"
+version = "0.1.0"
+description = "PoC B02: httpx + APScheduler + SQLite (y dlt). Rama poc/B02-nucleo, no se fusiona."
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+    "apscheduler>=3.10,<4",
+    "dlt[sqlalchemy]>=1.0",
+]

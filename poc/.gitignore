@@ -1,0 +1,4 @@
+# Salidas de la PoC (BDs, CSVs generados) y entornos: se regeneran con los comandos del README
+datos/salida/
+.venv/
+__pycache__/

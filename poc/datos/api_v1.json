@@ -1,0 +1,10 @@
+[
+  {"pais": "Argentina", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 46},
+  {"pais": "Brasil", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 216},
+  {"pais": "Chile", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 19},
+  {"pais": "Colombia", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 52},
+  {"pais": "Ecuador", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 18},
+  {"pais": "Perú", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 34},
+  {"pais": "Uruguay", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 3},
+  {"pais": "Venezuela", "anio": 2024, "indicador": "SP.POP.TOTL", "valor": 28}
+]

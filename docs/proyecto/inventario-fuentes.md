@@ -11,9 +11,9 @@
 |---|---|---|---|---|---|---|---|---|
 | 1 | [World Bank Open Data — Indicators API](https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?format=json&per_page=1) | Banco Mundial, global | API JSON genérica (sin clave) | JSON | trimestral | grande (17k+ series) | ✅ | ⭐ |
 | 2 | [Humanitarian Data Exchange (HDX)](https://data.humdata.org/api/3/action/package_search?q=health&rows=1) | ONU OCHA, global | API CKAN (7.5k+ datasets, recursos CSV/XLSX/SHP) | JSON/CSV/XLSX | continua | grande | ✅ | ⭐ |
-| 3 | [NYC Open Data](https://data.cityofnewyork.us) | Ciudad de Nueva York | API Socrata | JSON/CSV | continua | muy grande | por verificar | ⭐ |
-| 4 | [Our World in Data (GitHub)](https://github.com/owid) | OWID, global | Ficheros CSV publicados | CSV | continua | grande | por verificar | ⭐ |
-| 5 | [Wikipedia — tablas de listas](https://en.wikipedia.org/wiki/List_of_countries_by_GDP_(nominal)) (p. ej. PIB por país) | Wikimedia, global | Tabla HTML (scraping) | HTML | esporádica | pequeña | por verificar | ⭐ |
+| 3 | [NYC Open Data](https://data.cityofnewyork.us) | Ciudad de Nueva York | API Socrata | JSON/CSV | continua | muy grande | ✅ B02 2026-09-22 ([SODA erm2-nwe9](https://data.cityofnewyork.us/resource/erm2-nwe9.json?$limit=2)) | ⭐ |
+| 4 | [Our World in Data (GitHub)](https://github.com/owid) | OWID, global | Ficheros CSV publicados | CSV | continua | grande | ✅ B02 2026-09-22 ([owid-co2-data.csv](https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv)) | ⭐ |
+| 5 | [Wikipedia — tablas de listas](https://en.wikipedia.org/wiki/List_of_countries_by_GDP_(nominal)) (p. ej. PIB por país) | Wikimedia, global | Tabla HTML (scraping) | HTML | esporádica | pequeña | ✅ B02 2026-09-22 (2 wikitables en la página enlazada) | ⭐ |
 | 6 | [Open-Meteo](https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m) | Clima, global | API JSON genérica (sin clave) | JSON | horaria | media | ✅ | |
 | 7 | [USGS Earthquakes Feed](https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson) | Sismología, global | API GeoJSON (sin clave) | GeoJSON | continua | media | ✅ | |
 | 8 | [data.gov (catalog.data.gov)](https://catalog.data.gov) | EE. UU. federal | API CKAN | JSON/CSV | continua | muy grande | endpoint respondió 404 en la comprobación — revisar ruta en PoC | |
