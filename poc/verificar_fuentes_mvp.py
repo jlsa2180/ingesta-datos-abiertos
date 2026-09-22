@@ -29,6 +29,7 @@ COMPROBACIONES = [
 
 
 def main() -> int:
+    fallos = 0
     with httpx.Client(timeout=30, follow_redirects=True, headers=UA) as cliente:
         for nombre, url, tipo_esperado in COMPROBACIONES:
             t0 = time.perf_counter()
@@ -46,9 +47,13 @@ def main() -> int:
                 tablas = respuesta.text.count('class="wikitable')
                 evidencia = f"· {tablas} tablas wikitables en la página"
             ok = respuesta.status_code == 200 and tipo == tipo_esperado
+            fallos += 0 if ok else 1
             print(
                 f"{'✓' if ok else '✗'} {nombre}: {respuesta.status_code} {tipo} en {duracion:.2f} s {evidencia}"
             )
+    if fallos:
+        print(f"fuentes MVP: {fallos} comprobación(es) en ✗")
+        return 1
     return 0
 
 

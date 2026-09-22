@@ -53,13 +53,21 @@ def main() -> int:
         parcial = cliente.get(recurso["url"], headers={"Range": "bytes=0-1023"})
         t_recurso = time.perf_counter() - t0
         tipo = parcial.headers.get("Content-Type", "?")
+        if parcial.history:
+            cadena = " → ".join(
+                f"{salto.status_code}" for salto in [*parcial.history, parcial]
+            )
+            print(
+                f"  redirecciones seguidas (respuesta.history): {cadena} · destino final {parcial.url}"
+            )
         print(
             f"  lectura parcial (Range 1 KiB) → {parcial.status_code} {tipo} en {t_recurso:.2f} s"
         )
         primeras = parcial.text[:120].replace("\n", "⏎")
         print(f"  comienzo del fichero: {primeras!r}")
     print(
-        "escenario 3 ✓  (catálogo y recurso accesibles por httpx sin configuración especial)"
+        "escenario 3 ✓  (catálogo accesible; los recursos redirigen 302: el conector"
+        " necesitará follow_redirects=True)"
     )
     return 0
 

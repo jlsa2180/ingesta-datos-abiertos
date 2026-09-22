@@ -47,7 +47,7 @@ VERSION: la rellena `make release`
 <!-- Plantilla C (la rellena el Validador). Una ronda = un bloque; si hay CAMBIOS, la siguiente ronda AÑADE otro bloque
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
-```
+```text
 Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
 Verificación: make verificar test → verde | rojo
 Criterios de la tarjeta: cumplidos | falta X
@@ -56,7 +56,7 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
-```
+```text
 Ronda 1 · Revisor: Claude (Validador) · Modo: completa (núcleo, almacenamiento, fuentes y destinos · ADR-0005) · Commit revisado: b7924e6 (rama poc/B02-nucleo; diff propio e7dafd6..b7924e6)
 Verificación: make verificar test → verde (0 errores, 3 avisos de cobertura CE1/CE3/NFR3 ajenos; ATLAS OK; sin pyproject de producto hasta B19).
   Reproducido desde limpio en poc/: uv sync (47 paquetes, coincide), E1 6,0 s · 3 ingestas 8/0/0 · WAL; E2 8→9 filas, Venezuela sobrevive;
@@ -111,16 +111,18 @@ Veredicto: CAMBIOS (hallazgo 1; los menores 3, 7 y 8 son de texto y conviene res
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-09-22 · PoC ejecutada en `poc/` (rama `poc/B02-nucleo`, nunca se fusiona). Comandos y duraciones reproducibles en `poc/README.md`; salida resumida:
-  - **E1 · httpx+APScheduler+SQLite** (6,0 s): 3 ingestas cada 3 s contra la API simulada; 1.ª ingesta 0,21 s (incluye reintento ante el 503 inicial), 2.ª y 3.ª 0,006 s y 0 filas nuevas (idempotente por clave); `journal_mode=wal` y una segunda conexión leyendo durante las escrituras del scheduler.
-  - **E2 · dlt** (≈2,5 s): carga append 8 filas con esquema inferido; carga merge (clave `pais`+`anio`) 9 filas: inserta la nueva y actualiza la cambiada, **no detecta la eliminada** (Venezuela sobrevive).
-  - **E3 · HDX real** (≈2,8 s): `package_search q=health` → 200 con 7 583 datasets (0,8 s); lectura Range 1 KiB del primer recurso CSV → `206 text/csv` (1,9 s). Hallazgo para el conector: las URLs de recursos redirigen (302) → hace falta `follow_redirects=True`.
+  - **E1 · httpx+APScheduler+SQLite** (6,3 s): 3 ingestas cada 3 s contra la API simulada; 1.ª ingesta 0,21 s (incluye reintento ante el 503 inicial), 2.ª y 3.ª 0,004 s y 0 filas nuevas (idempotente por clave); `journal_mode=wal`. **Lectura concurrente demostrada (ronda 1, hallazgo 1):** un hilo lector con conexión propia consulta en bucle mientras el job mantiene la transacción de escritura abierta (ventana de 0,3 s dentro de la transacción, antes del commit): 2 457 consultas, 352 con la transacción abierta, **0 `database is locked`** (el escenario falla con assert si no se dan las tres condiciones).
+  - **E2 · dlt** (≈2,5 s): carga append 8 filas con esquema inferido; carga merge (clave `pais`+`anio`) 9 filas: inserta la nueva y actualiza la cambiada, **no detecta la eliminada en el merge por defecto** (Venezuela sobrevive; dlt ofrece `hard_delete`/`scd2`, con más esquema y estado).
+  - **E3 · HDX real** (≈2,8 s): `package_search q=health` → 200 con 7 583 datasets (0,8 s); lectura Range 1 KiB del primer recurso CSV → `302 → 206 text/csv` (cadena de redirecciones visible en `respuesta.history`). Hallazgo para el conector: las URLs de recursos redirigen (302) → hace falta `follow_redirects=True`.
   - **E4 · EstadoFila**: misma entrada en dos orígenes con distinto destino; carga 2 = **nuevas 1 · cambiadas 1 · eliminadas 1 · iguales 6 en ambos** (`sqlite_interna` y `csv`); vigente final de 8 filas idéntico entre la tabla `datos_indicadores_a` y `csv/indicadores_b/vigente.csv`; 4 ejecuciones `ok`.
-- **Comparativa httpx vs dlt** (misma entrada, criterio 2): httpx puro = 9 paquetes y ~30 líneas propias de paginación+cortesía; dlt = 47 paquetes (+38, añade `requests` como segundo stack HTTP), paginación declarativa y normalización automáticas, pero fragmenta la BD en un fichero por dataset, su `merge` no ve eliminadas y su modelo de pipelines duplica el modelo de orígenes propio. **Conclusión: se adopta httpx puro; dlt queda documentado como plan B de F03** (si la deuda de conectores propios crece).
+- **Comparativa httpx vs dlt** (misma entrada, criterio 2): httpx puro = 9 paquetes y ~30 líneas propias de paginación+cortesía; dlt = 47 paquetes (+38, añade `requests` como segundo stack HTTP), paginación declarativa y normalización automáticas, pero fragmenta la BD en un fichero por dataset, su `merge` por defecto no ve eliminadas (completable con `hard_delete`/`scd2`) y su modelo de pipelines duplica el modelo de orígenes propio. **Conclusión: se adopta httpx puro; dlt queda documentado como plan B de F03** (si la deuda de conectores propios crece).
 - **Veredicto por ADR** (criterio 4; ningún rechazo ni cambio material → no hacen falta ADR sustitutorios):
   - **ADR-0001 (librerías ligeras, sin plataformas): aguanta.** httpx+APScheduler+sqlite3 cubren la ingesta programada sin servicios; la vía de «envolver» (dlt) pesa +38 paquetes y choca con la UI propia.
   - **ADR-0002 (Python 3.12+ / uv): aguanta.** uv creó y sincronizó el entorno sin fricción; stack completo operativo (la PoC corrió con Python 3.14.7).
-  - **ADR-0003 (SQLite WAL + export CSV): aguanta.** WAL permitió lectura concurrente durante escrituras; transacciones/upsert triviales; CSV con renombrado atómico funcionó como destino. DuckDB no hizo falta en la PoC (sigue como capa de consulta/export).
+  - **ADR-0003 (SQLite WAL + export CSV): aguanta.** WAL probado bajo concurrencia real (ronda 1, hallazgo 1): 352 lecturas del hilo lector con la transacción de escritura abierta y 0 `database is locked`; transacciones/upsert triviales; CSV con renombrado atómico funcionó como destino. DuckDB no hizo falta en la PoC (sigue como capa de consulta/export).
   - **ADR-0005 (destino por origen + EstadoFila): aguanta.** Mismos conteos con `sqlite_interna` y `csv`; el plano de control detecta igual sea cual sea el destino; orden destino→control implementado (NFR4). El contraejemplo de dlt (sin eliminadas) refuerza el diseño propio.
 - **Fuentes MVP** (criterio 5): #3 NYC (SODA `erm2-nwe9`), #4 OWID (`owid-co2-data.csv`) y #5 Wikipedia (2 wikitables) verificadas en vivo el 2026-09-22; celdas actualizadas con URL y fecha en `inventario-fuentes.md`. HDX (#2) re-confirmada en E3.
 - Fricción detectada para tarjetas siguientes: redirecciones en recursos HDX (B10), `sqlite3` exige una conexión por hilo en jobs de APScheduler (B20/B22), descartar dlt evita 38 paquetes (B19 define el esqueleto sin ellos).
 - ⏱ proceso: 80 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, tarjeta B02, `docs/atlas/INDEX.md`, diario 2026-09-22, ADR-0001/0002/0003/0005, glosario, inventario-fuentes.md, tarjeta B01 (convención de cierre) · ⚠️ fricción: Python 3.14 es estricto con conexiones `sqlite3` entre hilos; la validación de config de dlt 1.30 rechazó `client.timeout` y su destino sqlite fragmenta por dataset.
+- 2026-09-22 · Ronda 1 (veredicto CAMBIOS) resuelta en la misma rama: **hallazgo 1 (bloqueante)** — la lectura concurrente con WAL ahora se demuestra en E1 (hilo lector en bucle + ventana de transacción abierta dentro del job, asserts de lecturas en ventana, 0 locked y estado final; sin esa prueba el veredicto de ADR-0003 se habría rebajado); **hallazgo 3** — README §Reproducir ya dice que E1/E2 van contra el simulador y E4 contra los fixtures; **hallazgo 7** — E3 imprime `respuesta.history` (302 → 206) y su mensaje final pide `follow_redirects=True`, y `verificar_fuentes_mvp.py` devuelve 1 si alguna comprobación sale ✗ (Reejecutado: 3×✓, exit 0); **hallazgo 8** — comparativa y §Notas matizan que el merge por defecto es lo que no ve eliminadas y que dlt ofrece `hard_delete`/`scd2`; la conclusión (httpx) no cambia. Los hallazgos 4-6 quedan en manos del Coordinador (B20/B21) y el 2 lo decide el PO. El veredicto de ADR-0003 se mantiene «aguanta», ahora con prueba.
+- ⏱ proceso (ronda 2): 23 min · 📖 leídos: §Revisión de B02 (ronda 1 completa) · ⚠️ fricción: el working tree estaba en `docs/B02-preparar-semana-1` (commits B20/B21 del Coordinador) y la tarjeta parecía revertida; bastó volver a `poc/B02-nucleo` (e522df1), sin force-push: local y remoto coinciden.
