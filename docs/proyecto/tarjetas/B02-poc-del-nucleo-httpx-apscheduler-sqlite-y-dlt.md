@@ -56,6 +56,47 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Claude (Validador) · Modo: completa (núcleo, almacenamiento, fuentes y destinos · ADR-0005) · Commit revisado: b7924e6 (rama poc/B02-nucleo; diff propio e7dafd6..b7924e6)
+Verificación: make verificar test → verde (0 errores, 3 avisos de cobertura CE1/CE3/NFR3 ajenos; ATLAS OK; sin pyproject de producto hasta B19).
+  Reproducido desde limpio en poc/: uv sync (47 paquetes, coincide), E1 6,0 s · 3 ingestas 8/0/0 · WAL; E2 8→9 filas, Venezuela sobrevive;
+  E4 1/1/1/6 en ambos destinos. E3 y verificar_fuentes_mvp no se relanzaron (red real). Sonda propia de NFR4 sobre E4 (fallo simulado del
+  destino CSV): ejecución en `error`, EstadoFila intacto → orden destino→control correcto.
+Criterios de la tarjeta:
+  1 cumplido (tres escenarios con comando, duración y resultado; E4 extra) · 2 cumplido (tabla comparativa y conclusión httpx) ·
+  3 cumplido (reproducido) · 4 cumplido en forma, pero la evidencia de ADR-0003 está sobredimensionada (hallazgo 1) ·
+  5 cumplido (tres celdas con URL/enlace de la fila y fecha).
+Checklist de lineamientos: 1 hallazgo 1 · 2 n/a (PoC; no-objetivo convertirla en tests; E4 se autoverifica con asserts) · 3 ✓ (sin secretos; solo UA) ·
+  4 ✓ (poc/ fuera de src/, reglas de módulos n/a) · 5 ✓ (dlt y demás solo en poc/pyproject.toml, no llegan al producto) ·
+  6 hallazgos 1 y 3 · 7 n/a (PoC) · 8 ✓ (poc/ fuera de los globs; atlas sin cambios)
+Hallazgos:
+  1. (BLOQUEANTE) La lectura concurrente con WAL no está demostrada. README, §Notas (E1) y el veredicto de ADR-0003 afirman que «una segunda
+     conexión leyó durante las escrituras del scheduler», pero en poc/escenario1_httpx.py:118-151 el `lector` solo se consulta después de que
+     `planificador.start()` retorna, con todas las escrituras ya terminadas. Es la única prueba de WAL que sostiene ADR-0003. Arreglo: hacer
+     que el lector lea mientras la transacción de escritura está abierta (p. ej., un hilo lector en bucle o una lectura dentro del job antes
+     del commit) y comprobar que no recibe `database is locked`; o retirar la afirmación y rebajar el veredicto de ADR-0003 a «aguanta, WAL
+     sin probar bajo concurrencia».
+  2. (menor · decisión PO/Coordinador) Hay trabajo que debe llegar a main desde una rama que nunca se fusiona: veredicto por ADR (§Notas),
+     inventario-fuentes.md, backlog.md y esta §Revisión. Además, la rama parte de e7dafd6 (docs/B02-preparar-semana-1, sin fusionar).
+     Propuesta: llevar solo docs/ a main mediante una PR de docs (cherry-pick sin poc/) después de fusionar docs/B02-preparar-semana-1.
+  3. (menor) El README (§Reproducir) dice que «los escenarios 1, 2 y 4 [van] contra simulador_api.py», pero E4 lee los fixtures directamente
+     (escenario4_estado_fila.py:249). No afecta al criterio 3 (mismas filas); hay que corregir la frase.
+  4. (menor · nota para B20) E4 guarda `origen.clave` pero detecta con la constante global CAMPOS_CLAVE (l. 46-47). En producto, la clave
+     debe leerse del Origen.
+  5. (menor · nota para B20) Casos límite comprobados con la sonda: (a) una carga vacía revienta con IndexError en `filas[0]` (l. 127)
+     antes de registrar la ejecución; en producto debe terminar en `error` registrado o tratarse como «todas eliminadas» según la política.
+     (b) Las claves duplicadas en la entrada se colapsan en silencio (gana la última, l. 128); B20 debería detectarlas y registrarlas.
+  6. (menor · nota para B21) En escribir_sqlite_interna, `nombre` se interpola en identificadores SQL (l. 78-90): hay que validar o
+     normalizar el nombre del origen. Además, `DELETE … NOT IN (?,?,…)` usa un parámetro por clave (l. 96-101) y chocará con el límite de
+     variables de SQLite en orígenes grandes: mejor marcar por `_version` o usar una tabla temporal.
+  7. (menor) E3 y fuentes MVP: el 302 de HDX no aparece en la salida del script (convendría imprimir `respuesta.history`), y el mensaje
+     final «sin configuración especial» (escenario3_hdx.py:62) contradice el propio hallazgo de `follow_redirects`. Por su parte,
+     verificar_fuentes_mvp.py devuelve 0 aunque alguna comprobación salga ✗ (l. 52).
+  8. (menor) Comparativa: «merge no ve eliminadas» vale para el merge por defecto de dlt; dlt ofrece `hard_delete`/`scd2`. La conclusión
+     (httpx) se sostiene por las otras razones: +38 paquetes, BD fragmentada y un modelo de pipelines ajeno. Conviene matizar la frase.
+Veredicto: CAMBIOS (hallazgo 1; los menores 3, 7 y 8 son de texto y conviene resolverlos en la misma ronda; 4-6 pasan como notas a B20/B21; 2 lo decide el PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
