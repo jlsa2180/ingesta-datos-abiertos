@@ -30,16 +30,17 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Dejar el repo listo para desarrollar: estructura de módulos, dependencias, bucle local y helpers de prueba
-- **Contexto:** definicion-tecnica.md §Stack y §Arquitectura · plan-pruebas.md §2 · atlas.config.json
+- **Objetivo:** Dejar el repositorio listo para desarrollar con estructura de módulos, dependencias bloqueadas, bucle local y helpers de prueba
+- **Contexto:** depende del cierre de B02/F00 · `definicion-tecnica.md` §Stack concreto y §Arquitectura · `plan-pruebas.md` §2 y §3 · `atlas.config.json`
 - **Ficheros:** pyproject.toml, uv.lock, src/ingesta/*/__init__.py, tests/conftest.py, tests/fixtures/, Makefile (comandos reales)
 - **Criterios de aceptación:**
-  1. `uv` con las dependencias del stack; ruff configurado
-  2. módulos vacíos fuentes/nucleo/almacenamiento/catalogo/web/config, cada uno con su comentario de responsabilidad
-  3. helpers: reloj inyectable, respx, fixtures de las 5 fuentes MVP (grabadas con `make grabar-fixture`)
-  4. `make lint test` en verde con un test de humo; `make atlas` sin ficheros sin subsistema
-- **No-objetivos:** no lógica de producto
-- **Cómo probar:** make setup && make lint test && make verificar
+  1. `pyproject.toml` declara Python 3.12+, dependencias del stack y grupos de desarrollo; `uv.lock` queda sincronizado y ruff configurado
+  2. existen los paquetes vacíos `fuentes`, `nucleo`, `almacenamiento`, `catalogo`, `web` y `config`, cada uno con una descripción breve que respeta las fronteras de `AGENTS.proyecto.md`
+  3. `tests/conftest.py` ofrece reloj inyectable y soporte `respx`; cada una de las cinco fuentes MVP tiene un directorio de fixture versionable o un marcador documentado si su captura requiere permiso del PO
+  4. `make setup`, `make lint`, `make test-rapido`, `make test` y `make verificar` ejecutan comandos reales y terminan en verde desde un clon limpio; hay al menos un test de humo
+  5. `make atlas` y `make atlas-check` terminan en verde, sin rutas nuevas fuera de subsistema
+- **No-objetivos:** no implementar lógica de producto ni conectores; no llamar a fuentes reales ni grabar fixtures sin permiso del PO
+- **Cómo probar:** desde un clon limpio, ejecutar `make setup && make lint test-rapido && make test && make atlas-check && make verificar`
 
 ## Revisión
 

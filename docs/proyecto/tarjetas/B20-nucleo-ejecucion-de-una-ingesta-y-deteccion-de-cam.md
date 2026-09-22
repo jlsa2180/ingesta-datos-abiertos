@@ -5,7 +5,7 @@ TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 4
 CUBRE: CE2, NFR4
-PRUEBAS: P01, P12
+PRUEBAS: P01, P12, P13
 RESPONSABLE: Desarrollador
 MODELO: —
 CREADA: 2026-09-21
@@ -31,15 +31,16 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Ejecutar la ingesta de un origen y calcular qué filas son nuevas, cambiadas o eliminadas por hash
-- **Contexto:** SUB-nucleo · D5, D11 · ADR-0005 · entidades Ejecucion, VersionDatos, EstadoFila · regla: nucleo no toca SQL ni HTTP
+- **Contexto:** depende de B19 y B21 · SUB-nucleo · D5, D11 · ADR-0005 · entidades `Ejecucion`, `VersionDatos`, `EstadoFila` · usa las interfaces de B21; `nucleo` no toca SQL ni HTTP
 - **Ficheros:** src/ingesta/nucleo/ejecutor.py, src/ingesta/nucleo/cambios.py, tests/unit/test_hash.py, tests/e2e/test_cambio_detectado.py
 - **Criterios de aceptación:**
-  1. clave de fila configurable por origen (sin clave: el hash es la clave y solo se detectan nuevas/eliminadas); hash de archivo y de fila; invariantes con hypothesis (P12)
-  2. una ejecución produce resultado ok_sin_cambios / ok_con_cambios / error con conteo de filas
-  3. compara contra `EstadoFila` (plano de control), sea cual sea el destino del origen; respeta la política de versiones
-  4. la ingesta es transaccional junto con B21
-- **No-objetivos:** no scheduler (B22); no conectores reales (usa uno falso)
-- **Cómo probar:** make test (P01, P12)
+  1. con clave configurada, la clave canónica se obtiene de los campos declarados y el hash de fila del contenido normalizado; sin clave, el hash de fila actúa como clave y no existe la categoría «cambiada»; P12 cubre determinismo, orden declarado y cambio de celda con Hypothesis
+  2. una ejecución termina exactamente en `ok_sin_cambios`, `ok_con_cambios` o `error`; registra totales de filas nuevas, cambiadas y eliminadas, y no publica conteos parciales en caso de error
+  3. compara con `EstadoFila` en el plano de control y obtiene los mismos conteos para `sqlite_interna` y `csv`; una segunda entrada controlada contiene al menos una fila de cada categoría (P01 y completa P13)
+  4. coordina la confirmación definida por B21: solo publica `VersionDatos` y el nuevo `EstadoFila` después de confirmar el destino; ante fallo conserva la versión anterior y registra `error`
+  5. `solo_ultima` conserva una versión vigente y `historico` delega la retención en B21; el hash de archivo queda registrado en ambas políticas
+- **No-objetivos:** no scheduler (B22); no conectores reales ni HTTP (usa una `Fuente` falsa); no implementar persistencia
+- **Cómo probar:** `make test` con P01, P12 y la igualdad de conteos de P13; todos los datos de entrada son fixtures locales
 
 ## Revisión
 

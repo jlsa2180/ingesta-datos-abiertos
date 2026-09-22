@@ -31,14 +31,15 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Ingerir una API JSON cualquiera configurando URL, método, paginación y mapeo de campos sin código
-- **Contexto:** SUB-fuentes · interfaz `Fuente` · entidades Origen, Campo · D5
+- **Contexto:** depende de B19; para integración extremo a extremo, de B20 · SUB-fuentes · interfaz `Fuente` · entidades `Origen`, `Campo` · D5 · contribuye a P11, que solo puede cerrarse con B13, B12 y B22
 - **Ficheros:** src/ingesta/fuentes/json_api.py, tests/integracion/test_json_api.py, tests/fixtures/worldbank/
 - **Criterios de aceptación:**
-  1. configuración declarativa (URL, método, paginación, mapeo de campos) sin código
-  2. probado con fixture grabada de World Bank API
-  3. integrado con el modelo del catálogo (Origen/Campo)
-- **No-objetivos:** no implementar reintentos avanzados (F02); no tocar web
-- **Cómo probar:** make test (fixtures con respx; sin red)
+  1. la configuración declarativa valida URL, método GET, ruta hasta la lista de registros, parámetros, paginación por número de página y mapeo de campos; una configuración inválida falla antes de hacer HTTP
+  2. recorre todas las páginas de una fixture versionada de World Bank, conserva tipos y valores nulos, y devuelve registros mediante la interfaz `Fuente`
+  3. crea o actualiza el mapeo de `Campo` del `Origen` sin persistir desde `fuentes`; los cambios de esquema se entregan al catálogo mediante su interfaz
+  4. los tests cubren respuesta válida multipágina, página vacía final, JSON malformado, estado HTTP no exitoso y timeout, todos con `respx` y sin red
+- **No-objetivos:** no POST ni autenticación; no reintentos avanzados (F02); no persistir ni tocar web; no declarar P11 completo hasta integrar las demás vías y B22
+- **Cómo probar:** `make test` sobre `tests/integracion/test_json_api.py` con fixture World Bank y `respx`; después de B20, ejecutar el caso e2e local del origen World Bank
 
 ## Revisión
 

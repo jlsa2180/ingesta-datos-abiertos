@@ -30,16 +30,17 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Programar la ingesta de cada origen según su frecuencia, dentro de los límites de Configuracion
-- **Contexto:** SUB-nucleo · D2 · APScheduler · NFR6
-- **Ficheros:** src/ingesta/nucleo/programador.py, src/ingesta/config/, tests/unit/test_configuracion.py
+- **Objetivo:** Programar la ingesta independiente de cada origen activo según su frecuencia, respetando los límites de `Configuracion`
+- **Contexto:** depende de B19, B20 y B21 · SUB-nucleo · D2 · APScheduler con trabajos persistidos en la SQLite interna · `definicion-tecnica.md` §Modelo de datos (`Origen.programacion`, `Configuracion.frecuencia_minima/frecuencia_maxima`) · NFR6
+- **Ficheros:** src/ingesta/nucleo/programador.py, src/ingesta/config/, tests/unit/test_configuracion.py, tests/integracion/test_programador.py
 - **Criterios de aceptación:**
-  1. una tarea por origen, persistida en SQLite
-  2. frecuencias acotadas por frecuencia_minima/maxima de Configuracion (P09)
-  3. reloj inyectado en las pruebas (sin sleep)
-  4. el fallo de un origen no afecta a los demás
-- **No-objetivos:** no cola concurrente (F03)
-- **Cómo probar:** make test (P09)
+  1. cada origen activo tiene exactamente un trabajo persistido; crear, cambiar frecuencia, pausar, reactivar o eliminar un origen crea, reemplaza, pausa, restaura o elimina su trabajo sin duplicados
+  2. una frecuencia fuera de `frecuencia_minima` y `frecuencia_maxima` se rechaza con error de dominio; cambiar esos valores en `Configuracion` cambia el comportamiento sin tocar código (P09)
+  3. al vencer un trabajo se invoca una vez el ejecutor de B20 para ese origen; reiniciar el proceso recupera los trabajos persistidos sin duplicar la ejecución
+  4. las pruebas usan reloj inyectado y avance controlado, sin `sleep`; verifican los dos límites inclusivos y valores justo fuera de ellos
+  5. una excepción de un origen registra su ejecución como error y no cancela ni retrasa los trabajos de los demás
+- **No-objetivos:** no cola concurrente, reparto entre procesos ni recuperación distribuida (F03); no implementar la lógica de ingesta de B20; no fijar frecuencias en duro
+- **Cómo probar:** `make test` con P09 y `tests/integracion/test_programador.py`; reiniciar el scheduler sobre una SQLite temporal y comprobar recuperación, unicidad y aislamiento
 
 ## Revisión
 

@@ -30,15 +30,17 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Ingerir un CSV o Excel publicado configurando URL, hoja, fila de cabecera y mapeo sin código
-- **Contexto:** SUB-fuentes · D5
+- **Objetivo:** Ingerir un CSV o XLSX publicado configurando URL, hoja, fila de cabecera y mapeo de campos sin código
+- **Contexto:** depende de B19; para integración extremo a extremo, de B20 · SUB-fuentes · interfaz `Fuente` · entidades `Origen`, `Campo` · D5 · contribuye a P11, que solo puede cerrarse con B09, B12 y B22
 - **Ficheros:** src/ingesta/fuentes/archivo.py, tests/integracion/test_archivo.py, tests/fixtures/owid/
 - **Criterios de aceptación:**
-  1. CSV y XLSX desde URL con hoja y fila de cabecera configurables
-  2. probado con fichero de OWID (fixture)
-  3. sin descargas reales en las pruebas
-- **No-objetivos:** no ficheros comprimidos ni SDMX
-- **Cómo probar:** make test
+  1. la configuración declarativa valida URL, formato `csv|xlsx`, hoja (XLSX), índice de fila de cabecera, separador y codificación (CSV), y mapeo de campos; opciones incompatibles fallan antes de hacer HTTP
+  2. CSV y XLSX producen los mismos registros canónicos cuando contienen los mismos datos; conserva valores nulos y entrega el esquema al catálogo mediante su interfaz, sin persistir desde `fuentes`
+  3. la fixture versionada de OWID cubre CSV; una fixture XLSX mínima cubre selección de hoja y cabecera desplazada; ninguna prueba accede a red
+  4. los tests cubren formato válido, hoja inexistente, cabecera inválida, contenido corrupto, estado HTTP no exitoso y timeout
+  5. el tamaño se valida contra `Configuracion.tamano_maximo_fuente` antes de procesar cuando `Content-Length` está disponible y durante la descarga cuando no lo está
+- **No-objetivos:** no ZIP ni otros comprimidos; no XLS binario, ODS ni SDMX; no persistencia ni web; no declarar P11 completo hasta integrar las demás vías y B22
+- **Cómo probar:** `make test` sobre `tests/integracion/test_archivo.py` con fixtures locales CSV/XLSX y HTTP simulado; después de B20, ejecutar el caso e2e local de OWID
 
 ## Revisión
 
