@@ -43,7 +43,7 @@ O / NFR  ──►  CE  ──►  P (caso de prueba)  ──►  F (criterio de
 | Evento | Evidencia | Dónde queda |
 |---|---|---|
 | Decisión de medio plazo | ADR con estado y fecha | `adr/` |
-| Tarjeta terminada | §Cambios + §Revisión con veredicto APROBADO + `make verificar test` verde | La propia tarjeta |
+| Tarjeta terminada | §Cambios + §Revisión con **VISTO BUENO** del Validador + `make verificar test` verde | La propia tarjeta |
 | Aprobación del PO | `APROBADO: PO · AAAA-MM-DD`, escrito en un **commit cuyo autor está en `po_autores`** (y firmado si `exigir_firma_po`); `make verificar` lo comprueba con `git log -S` | Cabecera de la tarjeta + git |
 | Cambio de alcance | Edición del charter con fecha + fila en su §Historial de cambios | `charter.md` |
 | Cierre de fase | Acta con evidencias por criterio de salida | `fases/FNN-acta.md` |
@@ -68,7 +68,16 @@ O / NFR  ──►  CE  ──►  P (caso de prueba)  ──►  F (criterio de
 
 - A `main` solo llegan ramas de tarjeta con `make verificar test` en verde y veredicto APROBADO en la tarjeta. Nadie hace commits directos en `main`, salvo `chore(vX.Y.Z)` de release.
 - Prohibido reescribir la historia de `main` (`push --force`, `rebase`) y los tags publicados.
-- El hook `pre-push` ejecuta `make verificar`; si se usa un servidor git, se protege `main` contra force-push y borrado.
+- **Ganchos de git** (`ganchos/`, se activan con `make ganchos` en cada clon): valen para cualquier herramienta —persona, IA de web, editor o terminal— porque los aplica git, no el agente.
+
+| Gancho | Qué impide |
+|---|---|
+| `commit-msg` | Mensajes sin `tipo(ID): descripción` |
+| `pre-commit` | Tocar lo que gestiona el kit (`docs/proceso/`, `scripts/`, `ganchos/`, `kit.mk`); commitear el tablero desfasado; escribir `APROBADO` desde una identidad que no está en `po_autores`; pasar una tarjeta a *Hecho* sin VISTO BUENO ni APROBADO |
+| `pre-push` | Reescribir la historia compartida (force-push, rebase o reset ya publicado), borrar ramas del remoto y subir la rama principal con `make verificar` en rojo |
+
+  `--no-verify` los salta, pero deja rastro: `make verificar` y el CI vuelven a comprobar lo mismo sobre el historial. El gancho evita el error; la auditoría detecta el atajo.
+- Si se usa un servidor git, se protege además `main` contra force-push y borrado.
 - **Respaldo:** al menos un remoto fuera de este equipo en `respaldo_remotos` (NAS, otro disco, servidor). `make respaldo` al final del día; `make verificar` avisa de commits sin respaldar; `make probar-restauracion` en cada cierre de fase (queda registrado en `respaldo.md`).
 - **Ramas cortas:** ninguna rama vive más de `dias_max_rama` (2) días sin integrarse; `make verificar` avisa.
 

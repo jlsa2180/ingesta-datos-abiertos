@@ -37,7 +37,7 @@ El avance cuenta tarjetas, no esfuerzo: funciona si las tarjetas son de tamaño 
 
 | Indicador | Cálculo | Lectura |
 |---|---|---|
-| **Retrabajo** | tarjetas Hecho con > 1 ronda de revisión / tarjetas Hecho | calidad de la primera entrega |
+| **Retrabajo** | tarjetas Hecho con > 1 ronda de revisión (más de un veredicto antes del VISTO BUENO) / tarjetas Hecho | calidad de la primera entrega |
 | **Rondas medias** | veredictos en §Revisión por tarjeta | ídem |
 | **Defectos** abiertos / cerrados | tarjetas `TIPO: defecto` | deuda de calidad |
 | **Casos de prueba por estado** | columna Estado de `plan-pruebas.md` §4 | cobertura de verificación |

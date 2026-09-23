@@ -21,6 +21,7 @@ POR_DEFECTO = {
     "po_autores": [],
     "exigir_firma_po": False,
     "respaldo_remotos": [],
+    "avisar_version_kit": True,
     "dias_max_rama": 2,
     "dias_aviso_bloqueo": 3,
     "dias_aviso_adr_propuesta": 14,
@@ -109,8 +110,10 @@ class Tarjeta:
 
     @property
     def veredictos(self) -> list[str]:
-        """Un veredicto por ronda de revisión (se añade un bloque por ronda)."""
-        return re.findall(r"Veredicto:\s*(APROBADO|CAMBIOS)", self.seccion("Revisión"))
+        """Un veredicto por ronda de revisión. El Validador da VISTO BUENO; APROBADO es del PO
+        (se acepta como veredicto por compatibilidad con tarjetas anteriores a la v1.9)."""
+        crudos = re.findall(r"Veredicto:\s*(VISTO BUENO|APROBADO|CAMBIOS)", self.seccion("Revisión"))
+        return ["VISTO BUENO" if v == "APROBADO" else v for v in crudos]
 
     @property
     def rondas(self) -> int:

@@ -4,6 +4,7 @@
     python3 <kit>/plantillas/repo/scripts/kit.py instalar /ruta/al/repo
     make actualizar-kit            (desde el repo del proyecto; usa el origen de .kit-version)
     make actualizar-kit ORIGEN=/ruta/o/url-git-del-kit
+    make registrar-kit             (commit de los ficheros gestionados, saltando el gancho)
     python3 scripts/kit.py version
 
 Gestionado por el kit (se SOBRESCRIBE al actualizar): lo que lista kit.json §gestionados.
@@ -14,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import filecmp
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -74,8 +76,45 @@ def instalar(kit: Path, destino: Path) -> int:
             n += 1
     version = cargar_manifiesto(kit)["version"]
     escribir_version(destino, version, str(kit))
+    activar_ganchos(destino)
     print(f"Kit {version} instalado en {destino} ({n} ficheros).\nSiguiente: cd {destino} && make setup && "
-          "make atlas tablero && git add -A && git commit -m \"chore(F00): instalar kit\"")
+          "make ganchos && make atlas tablero && git add -A && git commit -m \"chore(F00): instalar kit\"")
+    return 0
+
+
+def activar_ganchos(destino: Path) -> None:
+    """Los ganchos de git son por clon: se configuran aquí y con `make ganchos` en cada copia nueva."""
+    if not (destino / "ganchos").is_dir() or not (destino / ".git").exists():
+        return
+    for g in (destino / "ganchos").iterdir():
+        if g.is_file():
+            g.chmod(0o755)
+    subprocess.run(["git", "config", "core.hooksPath", "ganchos"], cwd=destino, check=False)
+
+
+def registrar(destino: Path) -> int:
+    """Commit de los ficheros que gestiona el kit (el gancho pre-commit los protege del resto)."""
+    vf = destino / ".kit-version"
+    if not vf.exists():
+        print("Este repo no tiene el kit instalado.")
+        return 1
+    version = json.loads(vf.read_text(encoding="utf-8"))["version"]
+    entorno = {**os.environ, "KIT_SIN_GANCHOS": "1"}
+    activar_ganchos(destino)
+    subprocess.run(["git", "add", "-A"], cwd=destino, check=True)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=destino).returncode == 0:
+        print("Nada que registrar.")
+        return 0
+    fase = "F00"
+    try:
+        sys.path.insert(0, str(destino / "scripts"))
+        from seg_base import fase_actual
+        fase = fase_actual()
+    except Exception:
+        pass
+    subprocess.run(["git", "commit", "-q", "-m", f"chore({fase}): kit {version}"], cwd=destino,
+                   env=entorno, check=True)
+    print(f"Kit {version} registrado (chore({fase}): kit {version}). Revisa con `git show` y sube con `git push`.")
     return 0
 
 
@@ -139,7 +178,8 @@ def actualizar(destino: Path, origen: str | None) -> int:
         print(f"  ~ {f.relative_to(destino)}")
     if notas:
         print("\nNovedades:\n\n" + "\n\n".join(notas))
-    print(f"\nRevisa con `git diff`, ejecuta `make verificar` y registra: git commit -am \"chore(F00): kit {nueva}\"")
+    activar_ganchos(destino)
+    print(f"\nRevisa con `git diff`, ejecuta `make verificar` y registra con `make registrar-kit`.")
     return 0
 
 
@@ -152,6 +192,8 @@ def main() -> int:
             print("Ejecuta `instalar` desde la copia del kit (plantillas/repo/scripts/kit.py).")
             return 1
         return instalar(kit_local, Path(a[1]).expanduser().resolve())
+    if orden == "registrar":
+        return registrar(AQUI.parents[1])
     if orden == "actualizar":
         return actualizar(AQUI.parents[1], a[1] if len(a) > 1 else None)
     if orden == "version":

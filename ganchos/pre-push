@@ -1,0 +1,4 @@
+#!/bin/sh
+# Gancho de git GESTIONADO por el kit (no lo edites aquí: cámbialo en el kit).
+# Impide reescribir la historia compartida y subir la rama principal con el portero en rojo.
+exec "${PY:-python3}" "$(git rev-parse --show-toplevel)/scripts/seguimiento.py" gancho-pre-push

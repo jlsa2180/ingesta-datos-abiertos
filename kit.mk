@@ -1,11 +1,14 @@
 # Comandos del KIT (gestionado: `make actualizar-kit` lo sobrescribe; no lo edites aquí).
 PY ?= python3
 SEG = $(PY) scripts/seguimiento.py
-.PHONY: verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release cierre-fase \
-        respaldo probar-restauracion atlas atlas-check atlas-cambios actualizar-kit version-kit \
-        github-activar github-configurar github-estado
+.PHONY: panel verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release cierre-fase \
+        respaldo probar-restauracion atlas atlas-check atlas-cambios ganchos ganchos-estado \
+        actualizar-kit registrar-kit version-kit github-activar github-configurar github-estado
 
 # --- Seguimiento ---
+panel: ## Panel del PO: qué te toca decidir hoy y con qué comando se ejecuta
+	$(SEG) panel
+
 verificar: ## Todo lo que bloquea una entrega: seguimiento + atlas + formato de commits
 	$(SEG) verificar
 	$(PY) scripts/atlas.py --check
@@ -38,8 +41,8 @@ fin-dia: ## Daily de cierre: movimientos, commits, plan vs realizado y mañana
 registrar-dia: ## Registra y respalda el diario: make registrar-dia M=inicio|fin
 	$(SEG) commit-diario $(M)
 
-aprobar: ## Solo el PO: cierra una tarjeta aprobada: make aprobar B=B02 [FUSIONAR=1]
-	$(SEG) aprobar $(B) $(if $(FUSIONAR),--fusionar)
+aprobar: ## Solo el PO: cierra una tarjeta aprobada: make aprobar B=B02 [FUSIONAR=1] [SUBIR=1]
+	$(SEG) aprobar $(B) $(if $(FUSIONAR),--fusionar) $(if $(SUBIR),--subir)
 
 # --- Entregas ---
 release: ## Publica: make release V=0.1.0 (CHANGELOG desde tarjetas Hecho)
@@ -65,9 +68,19 @@ atlas-check: ## Comprobaciones del atlas (incluidas en verificar)
 atlas-cambios: ## Rutas cambiadas respecto a main, agrupadas por subsistema
 	$(PY) scripts/atlas.py --cambios $(or $(REF),origin/main)
 
+# --- Ganchos de git (valen para cualquier agente o editor) ---
+ganchos: ## Activa los ganchos de git de este clon (commit-msg, pre-commit, pre-push)
+	$(SEG) ganchos
+
+ganchos-estado: ## Dice si los ganchos están activos en este clon
+	$(SEG) ganchos estado
+
 # --- Kit ---
 actualizar-kit: ## Trae la última versión del kit (ORIGEN=ruta/url opcional)
 	$(PY) scripts/kit.py actualizar $(ORIGEN)
+
+registrar-kit: ## Registra la actualización del kit (commit de los ficheros gestionados)
+	$(PY) scripts/kit.py registrar
 
 version-kit: ## Versión del kit instalada
 	$(PY) scripts/kit.py version

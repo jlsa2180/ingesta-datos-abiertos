@@ -15,12 +15,15 @@ Reglas del juego y protocolo operativo. Deliberadamente ligero: el recurso escas
 
 ## Roles
 
-| Rol | Tipo | Responsabilidades |
-|---|---|---|
-| **Product Owner (PO)** | Humano, siempre | Visión, prioridades, decisiones finales (ADRs), aprobar tarjetas y fases |
-| **Coordinador** | Humano o IA | Crear tarjetas y briefs, mantener el tablero, detectar bloqueos |
-| **Desarrollador** | Humano o IA | Implementar código y tests en la rama de la tarjeta; actualizar documentación y atlas |
-| **Validador** | Humano o IA, **distinto del Desarrollador** | Revisar cada entrega contra criterios y lineamientos; QA, riesgos y regresiones |
+Cada rol tiene su **ficha** en [roles/](roles/), que es la fuente única de lo que hace y lo que no:
+
+| Rol | Tipo | En una línea | Ficha |
+|---|---|---|---|
+| **Product Owner (PO)** | Humano, siempre | Decide y aprueba | [po.md](roles/po.md) |
+| **Asistente del PO** | IA, siempre | Le enseña lo relevante y ejecuta sus decisiones | [asistente-po.md](roles/asistente-po.md) |
+| **Coordinador** | Humano o IA | Prepara tarjetas y vigila el flujo | [coordinador.md](roles/coordinador.md) |
+| **Desarrollador** | Humano o IA | Implementa una tarjeta por rama | [desarrollador.md](roles/desarrollador.md) |
+| **Validador** | Humano o IA, **distinto del Desarrollador** | Revisa el diff; VISTO BUENO o CAMBIOS | [validador.md](roles/validador.md) |
 
 Quién ocupa cada rol (persona o modelo y versión) se declara en `charter.md` §Roles, con fecha. Una persona puede tener varios roles, pero **nadie valida su propio trabajo**.
 
@@ -47,8 +50,8 @@ Los límites de WIP son la parte más importante del marco: con una sola persona
 | 1. Preparar | Coordinador | `make tarjeta T="…"`; escribe el **brief** usando el atlas para localizar ficheros e interfaces. No toca código | Tarjeta en *Listo* (el PO fija `PRIORIDAD`) |
 | 2. Implementar | Desarrollador | Entra por `AGENTS.md`; tarjeta *En curso* con `INICIO` y `MODELO`; lee **solo** el brief, la ficha del subsistema y los ficheros listados. Rama `feat/BXX-slug` (≤ 2 días), bucle `make lint test-rapido`, commits `tipo(BXX): …`. Rellena §Cambios | Rama lista |
 | 3. Verificar | Portero | `make verificar test` en local y en el hook pre-push. Si falla, se corrige antes de pedir revisión | Tarjeta *En revisión* |
-| 4. Validar | Validador | Revisa **solo el diff** (`git diff main...feat/BXX-…`) y **añade** un bloque de revisión en §Revisión | APROBADO o CAMBIOS (vuelve al paso 2) |
-| 5. Aprobar | PO | Revisa el resumen o la demo, escribe `APROBADO` y `CIERRE` **en un commit suyo** en la rama y la fusiona a `main` (con GitHub: PR con merge commit o rebase, nunca squash) | *Hecho* |
+| 4. Validar | Validador | Revisa **solo el diff** (`git diff main...feat/BXX-…`) y **añade** un bloque de revisión en §Revisión | **VISTO BUENO** o CAMBIOS (vuelve al paso 2) |
+| 5. Aprobar | PO | Tras el VISTO BUENO, revisa el resumen o la demo y escribe `APROBADO` y `CIERRE` **en un commit suyo** (`make aprobar B=BNN`), y fusiona a `main` (con GitHub: merge commit o rebase, nunca squash) | *Hecho* |
 | 6. Cerrar | Coordinador | `make estado`; si surgió una decisión, `make adr` o fila `D#` | — |
 
 Lotes: hasta 3 tarjetas triviales del mismo módulo pueden ir en una rama (`feat(B07,B08): …`); nunca se mezclan módulos.
@@ -70,7 +73,7 @@ Qué módulos son "núcleo" lo dice cada proyecto (`plan-pruebas.md` §2 y riesg
 |---|---|---|
 | Cabecera | Coordinador / Desarrollador / PO | `ESTADO`, `TIPO`, `FASE`, `CUBRE`, `PRUEBAS`, `MODELO`, fechas, `BLOQUEO`, `APROBADO` |
 | §Brief | Coordinador | Objetivo · Contexto (SUB, CHANGE-MAP, API/CONTRACT) · Ficheros · Criterios · No-objetivos · Cómo probar |
-| §Revisión | Validador | Un bloque por ronda: verificación, criterios, checklist 1–8, hallazgos (BLOQUEANTE/menor), veredicto |
+| §Revisión | Validador | Un bloque por ronda: verificación, criterios, checklist 1–8, hallazgos (BLOQUEANTE/menor), veredicto **VISTO BUENO / CAMBIOS** (nunca "APROBADO": esa palabra es del PO) |
 | §Cambios | Desarrollador | Línea de changelog (`Añadido/Cambiado/Corregido/Eliminado/Seguridad`), impacto, atlas actualizado |
 | §Notas | Cualquiera | Decisiones y riesgos surgidos (ADR si son de medio plazo), diario breve con fecha |
 
@@ -86,7 +89,7 @@ Qué módulos son "núcleo" lo dice cada proyecto (`plan-pruebas.md` §2 y riesg
 - Criterios cumplidos; tests del comportamiento nuevo; casos `P` de la tarjeta en *pasa*
 - `make verificar test` en verde; lint sin avisos
 - Documentación y atlas actualizados en la misma rama; §Cambios rellena
-- Último veredicto APROBADO, sin hallazgos bloqueantes
+- Último veredicto **VISTO BUENO** del Validador, sin hallazgos bloqueantes
 - `MODELO` indica quién la implementó
 - `APROBADO` escrito por el PO en un commit suyo
 

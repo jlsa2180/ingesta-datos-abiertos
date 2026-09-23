@@ -1,0 +1,5 @@
+#!/bin/sh
+# Gancho de git GESTIONADO por el kit (no lo edites aquí: cámbialo en el kit).
+# Bloquea lo que ninguna herramienta debería colar: ficheros del kit, tablero desfasado,
+# APROBADO de quien no es el PO y tarjetas cerradas sin VISTO BUENO.
+exec "${PY:-python3}" "$(git rev-parse --show-toplevel)/scripts/seguimiento.py" gancho-pre-commit

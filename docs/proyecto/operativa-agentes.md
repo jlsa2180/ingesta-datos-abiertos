@@ -7,10 +7,11 @@
 
 | Rol | Quién | Sesiones |
 |---|---|---|
-| PO | José Luis (tú) | Decide, aprueba, fusiona y ejecuta los `make` |
+| PO | José Luis (tú) | Decide y aprueba; **no teclea** |
+| Asistente del PO | Claude Code (sesión con el PO) | Le enseña el panel, le prepara las decisiones y ejecuta los `make` |
 | Coordinador | GPT | Una sesión por jornada |
 | Desarrollador | GLM 5.3 Flash | **Una sesión por tarjeta** (si se alarga, se corta y se abre otra) |
-| Validador | Claude | Una sesión por revisión |
+| Validador | Claude | Una sesión por revisión. Da **VISTO BUENO** o **CAMBIOS**; nunca "APROBADO" (esa palabra es del PO) |
 
 Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=…`). Ninguna escribe `APROBADO`, mueve tarjetas a *Hecho* ni fusiona.
 
@@ -18,30 +19,27 @@ Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=
 
 | Momento | Tú | Coordinador (GPT) | Desarrollador (GLM) | Validador (Claude) |
 |---|---|---|---|---|
-| **Inicio** | `git pull` · `make inicio-dia` · ajustas el plan ✍️ · commit y push | Mensaje 1: revisa estado, propone plan y prepara tarjetas | — | — |
+| **Inicio** | dices "abre el día": el asistente hace `git pull`, `make inicio-dia` y registra tu plan ✍️ | Mensaje 1: revisa estado, propone plan y prepara tarjetas | — | — |
 | | Apruebas el plan y asignas la tarjeta | | | |
 | **Desarrollo** | Disponible para dudas | Mensaje 2 si hace falta una tarjeta nueva o un brief | Mensaje 3: implementa la tarjeta asignada | — |
 | **Revisión** | Compruebas que la tarjeta está *En revisión* | — | Mensaje 5 si vuelve con CAMBIOS | Mensaje 4 (ronda 1) / Mensaje 6 (ronda N) |
-| **Aprobación** | Escribes `APROBADO` y `CIERRE` con **tu** commit y fusionas | — | — | — |
-| **Cierre** | `make fin-dia` · notas ✍️ (⏱ 📖 ⚠️) · commit, push y `make respaldo` | Mensaje 7: cierre y preparación de mañana | — | — |
+| **Aprobación** | el asistente te resume qué apruebas y, con tu sí, hace `make aprobar B=BNN FUSIONAR=1 SUBIR=1` | — | — | — |
+| **Cierre** | dices "cierra el día": el asistente hace `make fin-dia`, te pide las notas ✍️ (⏱ 📖 ⚠️) y respalda | Mensaje 7: cierre y preparación de mañana | — | — |
 
-## Tus comandos
+## Tú no ejecutas: mandas
 
-```bash
-# inicio
-cd ~/Proyectos/ingesta-datos-abiertos && git pull && make inicio-dia
-git add -A && git commit -m "docs(FNN): diario $(date +%F) inicio" && git push
+Todo lo de abajo lo hace tu asistente (`docs/proceso/roles/asistente-po.md`). Le basta con que le
+digas la decisión; él te enseña antes lo que necesitas para tomarla.
 
-# aprobar una tarjeta BNN (tras veredicto APROBADO)
-git checkout feat/BNN-…            # o la rama que indique la tarjeta
-#   editar la tarjeta: ESTADO: Hecho · CIERRE: fecha · APROBADO: PO · fecha
-make tablero && git commit -am "docs(BNN): PO aprueba" && git checkout main
-git merge --no-ff feat/BNN-… -m "feat(BNN): fusionar" && make verificar && git push
+| Le dices | Él hace |
+|---|---|
+| "¿cómo vamos?" | `make panel` → 5 líneas y las decisiones que te esperan, con opciones y recomendación |
+| "abre el día" / "cierra el día" | `make inicio-dia` / `make fin-dia`, tus notas ✍️ y `make registrar-dia` |
+| "que entre BNN" | prepara el mensaje 3 para GLM con la tarjeta y la rama |
+| "aprobado" (tras el VISTO BUENO) | `make aprobar B=BNN FUSIONAR=1 SUBIR=1` y te confirma `make verificar` |
+| "publica" / "cierra la fase" | `make release V=X.Y.Z` / `make cierre-fase F=FNN` |
 
-# cierre
-make fin-dia
-git add -A && git commit -m "docs(FNN): diario $(date +%F) fin" && git push && make respaldo
-```
+Si prefieres teclear tú, los comandos son esos mismos: `make help` los lista todos.
 
 ## Mensajes del día a día
 
@@ -86,7 +84,7 @@ docs/proceso/lineamientos-desarrollo.md §Revisión (checklist 1-8).
 Modo completa si toca nucleo/almacenamiento/fuentes/destinos; ligera si es texto o UI.
 Ejecuta `make verificar test` para confirmar el portero, pero no repitas su trabajo.
 AÑADE un bloque "Ronda 1 · Revisor: Claude (Validador) …" en §Revisión con hallazgos
-numerados (BLOQUEANTE | menor) y veredicto APROBADO | CAMBIOS.
+numerados (BLOQUEANTE | menor) y veredicto VISTO BUENO | CAMBIOS (nunca "APROBADO": es del PO).
 Commit docs(BNN): revisión ronda 1 con tu identidad y git push.
 ```
 
@@ -147,7 +145,7 @@ Quién releva a quién:
 |---|---|
 | Coordinador (inicio) | → PO: qué tarjeta propone poner En curso · → DESARROLLADOR: mensaje 3 con la tarjeta |
 | Desarrollador (tarjeta lista) | → VALIDADOR: mensaje 4 con tarjeta y rama |
-| Validador APROBADO | → PO: aprobar y fusionar (comandos de §Tus comandos) |
+| Validador VISTO BUENO | → PO: `make aprobar B=BNN FUSIONAR=1` |
 | Validador CAMBIOS | → DESARROLLADOR: mensaje 5 · → COORDINADOR: solo si hay "nota para BXX" |
 | Desarrollador (corregido) | → VALIDADOR: mensaje 6 con el número de ronda |
 | Coordinador (cierre) | → PO: make fin-dia y el plan de mañana |
@@ -155,11 +153,11 @@ Quién releva a quién:
 ## Reglas que no cambian
 
 - **Una tarjeta = una rama = una sesión de IA.** Si la sesión se alarga, se cierra y se abre otra con la misma tarjeta.
-- **El portero manda:** sin `make verificar test` en verde no hay revisión.
-- **Nadie valida su propio trabajo** y **nadie aprueba salvo el PO**.
+- **El portero manda:** sin `make verificar test` en verde no hay revisión. Además, los **ganchos de git** (`ganchos/`, `make ganchos` en cada clon) rechazan por su cuenta los commits y push que rompen las reglas, sea cual sea la herramienta.
+- **Nadie valida su propio trabajo** y **nadie aprueba salvo el PO**: el Validador da VISTO BUENO, el PO aprueba.
 - **Lo generado no se edita a mano:** `backlog.md`, `ESTADO.md`, `METRICAS.md`, `CHANGELOG.md`, `docs/atlas/generado/`.
 - **Durante el piloto**, cada IA cierra su sesión con: `⏱ proceso: N min · 📖 leídos: … · ⚠️ fricción: …`.
 
 ## Prompts de arranque de sesión
 
-Los prompts largos de rol (Coordinador, Desarrollador, Validador) se pegan **al abrir una sesión nueva** con cada IA. Se conservan en `docs/proyecto/prompts/` (uno por rol). Los mensajes de arriba asumen que la sesión ya tiene su prompt de rol.
+Los prompts largos de rol se pegan **al abrir una sesión nueva** con cada IA; están en `docs/proyecto/prompts/` (uno por rol) y son cortos a propósito: remiten a la ficha del rol en `docs/proceso/roles/`, que es la fuente única. Los mensajes de arriba asumen que la sesión ya tiene su prompt.
