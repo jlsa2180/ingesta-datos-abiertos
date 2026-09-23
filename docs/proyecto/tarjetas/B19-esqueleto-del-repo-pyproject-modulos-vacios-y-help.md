@@ -48,12 +48,12 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: ligera   Commit/rama revisada: 1b954c6 (feat/B19-esqueleto-repo)
+Verificación: make verificar test → verde (0 errores, 3 avisos preexistentes CE1/CE3/NFR3, ya reflejados en ESTADO.md; 9 tests pasan)
+Criterios de la tarjeta: cumplidos (1-5)
+Checklist de lineamientos: ✓ 1-8
+Hallazgos: Ninguno
+Veredicto: sin bloqueantes
 ```
 
 ## Cambios
