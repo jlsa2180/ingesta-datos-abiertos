@@ -21,6 +21,7 @@ POR_DEFECTO = {
     "po_autores": [],
     "exigir_firma_po": False,
     "respaldo_remotos": [],
+    "avisar_version_kit": True,
     "dias_max_rama": 2,
     "dias_aviso_bloqueo": 3,
     "dias_aviso_adr_propuesta": 14,

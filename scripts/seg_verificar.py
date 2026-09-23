@@ -1,8 +1,10 @@
 # Verificaciones del seguimiento: DoR/DoD, WIP, IDs, cobertura, aprobaciones, commits, ramas y respaldo.
 from __future__ import annotations
 
+import json
 import os
 import re
+import subprocess
 from pathlib import Path
 
 from seg_base import (ESTADOS, HOY, RAIZ, RX_COMMIT, RX_COMMIT_LIBRE, TIPOS_TARJETA, Tarjeta, cfg, diarios, fecha,
@@ -46,6 +48,7 @@ def comprobar(tablero_esperado: str) -> tuple[list[str], list[str]]:
     av += avisos_documentos()
     av += ramas_largas()
     av += respaldo_pendiente()
+    av += version_kit()
     err += comprobar_commits()
     return err, av
 
@@ -148,6 +151,54 @@ def avisos_documentos() -> list[str]:
         if f.stem < HOY.isoformat() and "<!-- foto-fin" not in f.read_text(encoding="utf-8"):
             av.append(f"diario {f.stem}: día abierto sin `make fin-dia`")
     return av
+
+
+def version_kit() -> list[str]:
+    """Avisa si el origen del kit tiene una versión más nueva que la instalada.
+
+    Consulta el origen como mucho una vez al día y nunca en CI; si no hay red, calla.
+    """
+    vf = RAIZ / ".kit-version"
+    if not vf.exists() or os.environ.get("CI") or not cfg().get("avisar_version_kit", True):
+        return []
+    actual = json.loads(vf.read_text(encoding="utf-8"))
+    cache = RAIZ / ".git" / "kit-ultima-comprobacion.json"
+    hoy = HOY.isoformat()
+    disponible = ""
+    if cache.exists():
+        guardado = json.loads(cache.read_text(encoding="utf-8"))
+        if guardado.get("fecha") == hoy:
+            disponible = guardado.get("version", "")
+    if not disponible:
+        disponible = version_en_origen(actual.get("origen", ""))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"fecha": hoy, "version": disponible}), encoding="utf-8")
+    if not disponible:
+        return []
+    def n(v: str) -> tuple:
+        try:
+            return tuple(int(x) for x in v.split("."))
+        except ValueError:
+            return (0,)
+    if n(disponible) > n(actual.get("version", "0.0.0")):
+        return [f"kit {actual['version']} instalado; hay {disponible} en el origen: `make actualizar-kit`"]
+    return []
+
+
+def version_en_origen(origen: str) -> str:
+    """Versión del kit en su origen: kit.json si es una ruta local, etiquetas si es una URL git."""
+    if not origen:
+        return ""
+    local = Path(origen).expanduser() / "kit.json"
+    if local.exists():
+        return json.loads(local.read_text(encoding="utf-8")).get("version", "")
+    try:
+        salida = subprocess.run(["git", "ls-remote", "--tags", "--refs", origen], capture_output=True,
+                                text=True, timeout=8).stdout
+    except (subprocess.TimeoutExpired, OSError):
+        return ""
+    versiones = re.findall(r"refs/tags/v(\d+\.\d+\.\d+)$", salida, re.M)
+    return max(versiones, key=lambda v: tuple(int(x) for x in v.split("."))) if versiones else ""
 
 
 def ramas_largas() -> list[str]:
