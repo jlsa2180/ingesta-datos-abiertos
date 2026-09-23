@@ -8,7 +8,7 @@ help: ## Lista los comandos
 
 setup: ## Instala dependencias y hooks de git (pre-commit, commit-msg, pre-push)
 	uv sync
-	pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+	uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
 
 lint: ## Linter + formatter en modo comprobación
 	uv run ruff check .
