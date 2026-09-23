@@ -202,8 +202,9 @@ def aprobar(tid: str, fusionar: bool) -> int:
     t = ts.get(tid.upper())
     if not t:
         sys.exit(f"No encuentro la tarjeta {tid} (¿ya está en el histórico?)")
-    if not t.veredictos or t.veredictos[-1] != "APROBADO":
-        sys.exit(f"{t.id}: la última ronda de §Revisión no es APROBADO. El PO aprueba después del Validador.")
+    if not t.veredictos or t.veredictos[-1] != "VISTO BUENO":
+        sys.exit(f"{t.id}: la última ronda de §Revisión no tiene el VISTO BUENO del Validador. "
+                 "El PO aprueba después de que el Validador lo dé.")
     autor = git("config", "user.email").strip()
     if autor.lower() not in [a.lower() for a in cfg()["po_autores"]]:
         sys.exit(f"Tu identidad de git ({autor or 'sin configurar'}) no está en po_autores: la aprobación no valdría.")

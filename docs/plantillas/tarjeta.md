@@ -25,7 +25,8 @@ CUBRE: O/CE/NFR/R del charter y riesgos (p. ej. "O1, NFR2"), o "—" si es técn
 PRUEBAS: casos P del plan de pruebas que esta tarjeta crea o debe pasar
 MODELO: quién implementó — persona o IA con versión (p. ej. "GLM 5.3 Flash"); obligatorio desde En revisión
 BLOQUEO: motivo · desde AAAA-MM-DD
-APROBADO: PO · AAAA-MM-DD   (lo escribe el PO en un commit suyo: make verificar comprueba el autor)
+APROBADO: PO · AAAA-MM-DD   (SOLO el PO, en un commit suyo: make verificar comprueba el autor.
+             El Validador no aprueba: da VISTO BUENO en §Revisión)
 VERSION: la rellena `make release`
 -->
 
@@ -50,7 +51,7 @@ Verificación: make verificar test → verde | rojo
 Criterios de la tarjeta: cumplidos | falta X
 Checklist de lineamientos: ✓ 1-8 | hallazgo en N
 Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
 ## Cambios

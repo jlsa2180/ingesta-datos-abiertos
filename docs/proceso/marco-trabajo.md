@@ -47,8 +47,8 @@ Los límites de WIP son la parte más importante del marco: con una sola persona
 | 1. Preparar | Coordinador | `make tarjeta T="…"`; escribe el **brief** usando el atlas para localizar ficheros e interfaces. No toca código | Tarjeta en *Listo* (el PO fija `PRIORIDAD`) |
 | 2. Implementar | Desarrollador | Entra por `AGENTS.md`; tarjeta *En curso* con `INICIO` y `MODELO`; lee **solo** el brief, la ficha del subsistema y los ficheros listados. Rama `feat/BXX-slug` (≤ 2 días), bucle `make lint test-rapido`, commits `tipo(BXX): …`. Rellena §Cambios | Rama lista |
 | 3. Verificar | Portero | `make verificar test` en local y en el hook pre-push. Si falla, se corrige antes de pedir revisión | Tarjeta *En revisión* |
-| 4. Validar | Validador | Revisa **solo el diff** (`git diff main...feat/BXX-…`) y **añade** un bloque de revisión en §Revisión | APROBADO o CAMBIOS (vuelve al paso 2) |
-| 5. Aprobar | PO | Revisa el resumen o la demo, escribe `APROBADO` y `CIERRE` **en un commit suyo** en la rama y la fusiona a `main` (con GitHub: PR con merge commit o rebase, nunca squash) | *Hecho* |
+| 4. Validar | Validador | Revisa **solo el diff** (`git diff main...feat/BXX-…`) y **añade** un bloque de revisión en §Revisión | **VISTO BUENO** o CAMBIOS (vuelve al paso 2) |
+| 5. Aprobar | PO | Tras el VISTO BUENO, revisa el resumen o la demo y escribe `APROBADO` y `CIERRE` **en un commit suyo** (`make aprobar B=BNN`), y fusiona a `main` (con GitHub: merge commit o rebase, nunca squash) | *Hecho* |
 | 6. Cerrar | Coordinador | `make estado`; si surgió una decisión, `make adr` o fila `D#` | — |
 
 Lotes: hasta 3 tarjetas triviales del mismo módulo pueden ir en una rama (`feat(B07,B08): …`); nunca se mezclan módulos.
@@ -70,7 +70,7 @@ Qué módulos son "núcleo" lo dice cada proyecto (`plan-pruebas.md` §2 y riesg
 |---|---|---|
 | Cabecera | Coordinador / Desarrollador / PO | `ESTADO`, `TIPO`, `FASE`, `CUBRE`, `PRUEBAS`, `MODELO`, fechas, `BLOQUEO`, `APROBADO` |
 | §Brief | Coordinador | Objetivo · Contexto (SUB, CHANGE-MAP, API/CONTRACT) · Ficheros · Criterios · No-objetivos · Cómo probar |
-| §Revisión | Validador | Un bloque por ronda: verificación, criterios, checklist 1–8, hallazgos (BLOQUEANTE/menor), veredicto |
+| §Revisión | Validador | Un bloque por ronda: verificación, criterios, checklist 1–8, hallazgos (BLOQUEANTE/menor), veredicto **VISTO BUENO / CAMBIOS** (nunca "APROBADO": esa palabra es del PO) |
 | §Cambios | Desarrollador | Línea de changelog (`Añadido/Cambiado/Corregido/Eliminado/Seguridad`), impacto, atlas actualizado |
 | §Notas | Cualquiera | Decisiones y riesgos surgidos (ADR si son de medio plazo), diario breve con fecha |
 
@@ -86,7 +86,7 @@ Qué módulos son "núcleo" lo dice cada proyecto (`plan-pruebas.md` §2 y riesg
 - Criterios cumplidos; tests del comportamiento nuevo; casos `P` de la tarjeta en *pasa*
 - `make verificar test` en verde; lint sin avisos
 - Documentación y atlas actualizados en la misma rama; §Cambios rellena
-- Último veredicto APROBADO, sin hallazgos bloqueantes
+- Último veredicto **VISTO BUENO** del Validador, sin hallazgos bloqueantes
 - `MODELO` indica quién la implementó
 - `APROBADO` escrito por el PO en un commit suyo
 

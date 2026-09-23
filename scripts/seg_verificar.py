@@ -73,8 +73,8 @@ def dor_dod(t: Tarjeta) -> list[str]:
             err.append(f"{t.id}: Hecho sin APROBADO (PO · fecha · commit)")
         if vacio(t["CIERRE"]):
             err.append(f"{t.id}: Hecho sin fecha de CIERRE")
-        if not t.veredictos or t.veredictos[-1] != "APROBADO":
-            err.append(f"{t.id}: Hecho sin veredicto final APROBADO en §Revisión")
+        if not t.veredictos or t.veredictos[-1] != "VISTO BUENO":
+            err.append(f"{t.id}: Hecho sin el VISTO BUENO del Validador en §Revisión")
     if t.estado == "Bloqueada" and vacio(t["BLOQUEO"]):
         err.append(f"{t.id}: Bloqueada sin motivo en BLOQUEO")
     return err

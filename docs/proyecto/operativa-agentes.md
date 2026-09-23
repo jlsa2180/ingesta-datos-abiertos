@@ -10,7 +10,7 @@
 | PO | José Luis (tú) | Decide, aprueba, fusiona y ejecuta los `make` |
 | Coordinador | GPT | Una sesión por jornada |
 | Desarrollador | GLM 5.3 Flash | **Una sesión por tarjeta** (si se alarga, se corta y se abre otra) |
-| Validador | Claude | Una sesión por revisión |
+| Validador | Claude | Una sesión por revisión. Da **VISTO BUENO** o **CAMBIOS**; nunca "APROBADO" (esa palabra es del PO) |
 
 Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=…`). Ninguna escribe `APROBADO`, mueve tarjetas a *Hecho* ni fusiona.
 
@@ -22,7 +22,7 @@ Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=
 | | Apruebas el plan y asignas la tarjeta | | | |
 | **Desarrollo** | Disponible para dudas | Mensaje 2 si hace falta una tarjeta nueva o un brief | Mensaje 3: implementa la tarjeta asignada | — |
 | **Revisión** | Compruebas que la tarjeta está *En revisión* | — | Mensaje 5 si vuelve con CAMBIOS | Mensaje 4 (ronda 1) / Mensaje 6 (ronda N) |
-| **Aprobación** | Escribes `APROBADO` y `CIERRE` con **tu** commit y fusionas | — | — | — |
+| **Aprobación** | Tras el VISTO BUENO: `make aprobar B=BNN FUSIONAR=1` (escribe `APROBADO` y `CIERRE` con tu commit y fusiona) | — | — | — |
 | **Cierre** | `make fin-dia` · notas ✍️ (⏱ 📖 ⚠️) · commit, push y `make respaldo` | Mensaje 7: cierre y preparación de mañana | — | — |
 
 ## Tus comandos
@@ -32,11 +32,10 @@ Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=
 cd ~/Proyectos/ingesta-datos-abiertos && git pull && make inicio-dia
 git add -A && git commit -m "docs(FNN): diario $(date +%F) inicio" && git push
 
-# aprobar una tarjeta BNN (tras veredicto APROBADO)
-git checkout feat/BNN-…            # o la rama que indique la tarjeta
-#   editar la tarjeta: ESTADO: Hecho · CIERRE: fecha · APROBADO: PO · fecha
-make tablero && git commit -am "docs(BNN): PO aprueba" && git checkout main
-git merge --no-ff feat/BNN-… -m "feat(BNN): fusionar" && make verificar && git push
+# aprobar una tarjeta BNN (solo tras el VISTO BUENO del Validador)
+git checkout feat/BNN-…            # la rama que indique la tarjeta
+make aprobar B=BNN FUSIONAR=1      # APROBADO + CIERRE + Hecho + tablero + fusión verificada
+git push
 
 # cierre
 make fin-dia
@@ -86,7 +85,7 @@ docs/proceso/lineamientos-desarrollo.md §Revisión (checklist 1-8).
 Modo completa si toca nucleo/almacenamiento/fuentes/destinos; ligera si es texto o UI.
 Ejecuta `make verificar test` para confirmar el portero, pero no repitas su trabajo.
 AÑADE un bloque "Ronda 1 · Revisor: Claude (Validador) …" en §Revisión con hallazgos
-numerados (BLOQUEANTE | menor) y veredicto APROBADO | CAMBIOS.
+numerados (BLOQUEANTE | menor) y veredicto VISTO BUENO | CAMBIOS (nunca "APROBADO": es del PO).
 Commit docs(BNN): revisión ronda 1 con tu identidad y git push.
 ```
 
@@ -147,7 +146,7 @@ Quién releva a quién:
 |---|---|
 | Coordinador (inicio) | → PO: qué tarjeta propone poner En curso · → DESARROLLADOR: mensaje 3 con la tarjeta |
 | Desarrollador (tarjeta lista) | → VALIDADOR: mensaje 4 con tarjeta y rama |
-| Validador APROBADO | → PO: aprobar y fusionar (comandos de §Tus comandos) |
+| Validador VISTO BUENO | → PO: `make aprobar B=BNN FUSIONAR=1` |
 | Validador CAMBIOS | → DESARROLLADOR: mensaje 5 · → COORDINADOR: solo si hay "nota para BXX" |
 | Desarrollador (corregido) | → VALIDADOR: mensaje 6 con el número de ronda |
 | Coordinador (cierre) | → PO: make fin-dia y el plan de mañana |
@@ -156,7 +155,7 @@ Quién releva a quién:
 
 - **Una tarjeta = una rama = una sesión de IA.** Si la sesión se alarga, se cierra y se abre otra con la misma tarjeta.
 - **El portero manda:** sin `make verificar test` en verde no hay revisión.
-- **Nadie valida su propio trabajo** y **nadie aprueba salvo el PO**.
+- **Nadie valida su propio trabajo** y **nadie aprueba salvo el PO**: el Validador da VISTO BUENO, el PO aprueba.
 - **Lo generado no se edita a mano:** `backlog.md`, `ESTADO.md`, `METRICAS.md`, `CHANGELOG.md`, `docs/atlas/generado/`.
 - **Durante el piloto**, cada IA cierra su sesión con: `⏱ proceso: N min · 📖 leídos: … · ⚠️ fricción: …`.
 

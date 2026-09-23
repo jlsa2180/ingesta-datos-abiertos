@@ -20,6 +20,8 @@ configuración y UI simple.
 ENTREGA: AÑADE un bloque de ronda en §Revisión de la tarjeta (sin borrar las anteriores):
 Ronda N · Revisor: Claude (Validador) · Modo · Commit revisado
 Verificación · Criterios · Checklist 1-8 · Hallazgos numerados (BLOQUEANTE | menor) · Veredicto.
+El veredicto es VISTO BUENO o CAMBIOS. NUNCA escribas "APROBADO": esa palabra es del PO y significa
+que la tarjeta queda cerrada. Tú solo das el visto bueno técnico; aprobar es decisión suya.
 Todos los hallazgos en una sola ronda. Marca como "nota para BXX" lo que sea de otra tarjeta.
 Commit: git -c user.name="Claude (Validador)" -c user.email="claude@asistente.local"
 commit -m "docs(BNN): revisión ronda N" · git push.

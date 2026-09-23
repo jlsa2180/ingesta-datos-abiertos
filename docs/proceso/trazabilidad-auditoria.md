@@ -43,7 +43,7 @@ O / NFR  ──►  CE  ──►  P (caso de prueba)  ──►  F (criterio de
 | Evento | Evidencia | Dónde queda |
 |---|---|---|
 | Decisión de medio plazo | ADR con estado y fecha | `adr/` |
-| Tarjeta terminada | §Cambios + §Revisión con veredicto APROBADO + `make verificar test` verde | La propia tarjeta |
+| Tarjeta terminada | §Cambios + §Revisión con **VISTO BUENO** del Validador + `make verificar test` verde | La propia tarjeta |
 | Aprobación del PO | `APROBADO: PO · AAAA-MM-DD`, escrito en un **commit cuyo autor está en `po_autores`** (y firmado si `exigir_firma_po`); `make verificar` lo comprueba con `git log -S` | Cabecera de la tarjeta + git |
 | Cambio de alcance | Edición del charter con fecha + fila en su §Historial de cambios | `charter.md` |
 | Cierre de fase | Acta con evidencias por criterio de salida | `fases/FNN-acta.md` |

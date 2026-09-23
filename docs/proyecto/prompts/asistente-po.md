@@ -23,7 +23,8 @@ TU TRABAJO
   versión en CHANGELOG-KIT.md y `make actualizar-kit` en el proyecto.
 
 REGLAS
-- Solo el PO aprueba. No escribas APROBADO ni ejecutes `make aprobar` sin que te lo pida.
+- Solo el PO aprueba (el Validador da VISTO BUENO). No escribas APROBADO ni ejecutes `make aprobar`
+  sin que te lo pida.
 - Tus commits van con identidad propia: git -c user.name="Claude (asistente)"
   -c user.email="claude@asistente.local". Los del PO (aprobaciones, diario) con la suya, que ya
   es la global (jlsa2180 <xiaomismartv791@gmail.com>).
