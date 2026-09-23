@@ -62,9 +62,11 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: plano de control en SQLite (WAL) con migraciones versionadas: entidades Origen, Carpeta, Destino, Campo, Ejecucion, VersionDatos, EstadoFila y Configuracion; destino `sqlite_interna` por defecto sembrado por la migración (exactamente uno)
+- Añadido: interfaz `Destino` con implementaciones `sqlite_interna` (tabla `datos_<origen>` con columnas reales y `_clave`, `_hash`, `_version`) y `csv` (`<carpeta>/<origen>/vigente.csv` y `versiones/<version>.csv` solo con política `historico`); exportación CSV de lo vigente idéntica en ambos
+- Añadido: `publicar_version` escribe la versión en el destino y confirma destino + plano de control de forma atómica; evolución de columnas (nuevas y desaparecidas con NULL y aviso) y retención `versiones_max` (retira primero la histórica más antigua, nunca la vigente)
+- Impacto en comportamiento: B20 debe publicar cada ingesta con `publicar_version` y detectar cambios contra `EstadoFila`; P13 queda parcial (parte atómica probada aquí): B20 completa la igualdad de conteos nueva/cambiada/eliminada. Sin SQL fuera de `almacenamiento`
+- Atlas actualizado: generado · subsistemas/almacenamiento.md (nueva) · INDEX.md · INTERFACES.md (API-almacenamiento-repositorio, API-almacenamiento-publicar-version, INTF-almacenamiento-destino) · CONTRATOS.md (4 contratos) · LIMITACIONES.md (2 limitaciones)
 
 ## Notas
 
@@ -73,3 +75,4 @@ Veredicto: pendiente
 - 2026-09-21 · Nueva en la migración.
 - 2026-09-22 · Hallazgo 6 de la revisión de B02: la PoC interpolaba el nombre del origen en identificadores SQL y construía `NOT IN` con un parámetro por clave; B21 debe normalizar identificadores y usar una estrategia que no dependa del límite de variables de SQLite.
 - 2026-09-22 · Hallazgo menor de la ronda 2 de B02: la lectura concurrente sin bloqueos sostiene la elección para la PoC, pero la ventana medida no aísla el efecto de WAL frente a `journal_mode=DELETE`; si B21 compara ambos modos, debe medir específicamente el bloqueo durante el commit.
+- 2026-09-23 · Implementado el subsistema completo (8 ficheros, 18 pruebas de integración, `make verificar test` verde). Decisiones que el Validador debe mirar: (1) el id de versión lo aporta quien orquesta y es único en todo el plano de control: es el mismo en `version_datos.id`, `_version` de las filas, `estado_fila.version_id` y el fichero `versiones/<id>.csv`; (2) el histórico del destino `sqlite_interna` vive en la tabla `datos_<origen>__historico` y la retención borra por `_version` (sin parámetro por clave, probado con 40 000 filas, por encima del límite de variables); (3) las ubicaciones físicas (tabla y carpeta) derivan del nombre del origen normalizado, así que renombrar un origen cambiaría su ubicación: B21 no ofrece renombrado; (4) sin `versiones_max` ni en origen ni en configuración global se lanza `ValueError` (NFR6: nada en duro). No se midió WAL frente a DELETE (nota del 2026-09-22): no hay comparativa en esta tarjeta. Sigue: revisión.
