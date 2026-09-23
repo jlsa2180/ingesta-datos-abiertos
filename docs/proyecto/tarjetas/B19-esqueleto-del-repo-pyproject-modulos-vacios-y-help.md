@@ -1,17 +1,17 @@
 # B19 — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 2
 CUBRE: —
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
+INICIO: 2026-09-23
 CIERRE: —
-RAMA: —
+RAMA: feat/B19-esqueleto-repo
 BLOQUEO: —
 APROBADO: —
 VERSION: —
