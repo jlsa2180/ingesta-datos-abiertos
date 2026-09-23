@@ -7,7 +7,8 @@
 
 | Rol | Quién | Sesiones |
 |---|---|---|
-| PO | José Luis (tú) | Decide, aprueba, fusiona y ejecuta los `make` |
+| PO | José Luis (tú) | Decide y aprueba; **no teclea** |
+| Asistente del PO | Claude Code (sesión con el PO) | Le enseña el panel, le prepara las decisiones y ejecuta los `make` |
 | Coordinador | GPT | Una sesión por jornada |
 | Desarrollador | GLM 5.3 Flash | **Una sesión por tarjeta** (si se alarga, se corta y se abre otra) |
 | Validador | Claude | Una sesión por revisión. Da **VISTO BUENO** o **CAMBIOS**; nunca "APROBADO" (esa palabra es del PO) |
@@ -18,29 +19,27 @@ Cada IA firma sus commits con su identidad (`git -c user.name=… -c user.email=
 
 | Momento | Tú | Coordinador (GPT) | Desarrollador (GLM) | Validador (Claude) |
 |---|---|---|---|---|
-| **Inicio** | `git pull` · `make inicio-dia` · ajustas el plan ✍️ · commit y push | Mensaje 1: revisa estado, propone plan y prepara tarjetas | — | — |
+| **Inicio** | dices "abre el día": el asistente hace `git pull`, `make inicio-dia` y registra tu plan ✍️ | Mensaje 1: revisa estado, propone plan y prepara tarjetas | — | — |
 | | Apruebas el plan y asignas la tarjeta | | | |
 | **Desarrollo** | Disponible para dudas | Mensaje 2 si hace falta una tarjeta nueva o un brief | Mensaje 3: implementa la tarjeta asignada | — |
 | **Revisión** | Compruebas que la tarjeta está *En revisión* | — | Mensaje 5 si vuelve con CAMBIOS | Mensaje 4 (ronda 1) / Mensaje 6 (ronda N) |
-| **Aprobación** | Tras el VISTO BUENO: `make aprobar B=BNN FUSIONAR=1` (escribe `APROBADO` y `CIERRE` con tu commit y fusiona) | — | — | — |
-| **Cierre** | `make fin-dia` · notas ✍️ (⏱ 📖 ⚠️) · commit, push y `make respaldo` | Mensaje 7: cierre y preparación de mañana | — | — |
+| **Aprobación** | el asistente te resume qué apruebas y, con tu sí, hace `make aprobar B=BNN FUSIONAR=1 SUBIR=1` | — | — | — |
+| **Cierre** | dices "cierra el día": el asistente hace `make fin-dia`, te pide las notas ✍️ (⏱ 📖 ⚠️) y respalda | Mensaje 7: cierre y preparación de mañana | — | — |
 
-## Tus comandos
+## Tú no ejecutas: mandas
 
-```bash
-# inicio
-cd ~/Proyectos/ingesta-datos-abiertos && git pull && make inicio-dia
-git add -A && git commit -m "docs(FNN): diario $(date +%F) inicio" && git push
+Todo lo de abajo lo hace tu asistente (`docs/proceso/roles/asistente-po.md`). Le basta con que le
+digas la decisión; él te enseña antes lo que necesitas para tomarla.
 
-# aprobar una tarjeta BNN (solo tras el VISTO BUENO del Validador)
-git checkout feat/BNN-…            # la rama que indique la tarjeta
-make aprobar B=BNN FUSIONAR=1      # APROBADO + CIERRE + Hecho + tablero + fusión verificada
-git push
+| Le dices | Él hace |
+|---|---|
+| "¿cómo vamos?" | `make panel` → 5 líneas y las decisiones que te esperan, con opciones y recomendación |
+| "abre el día" / "cierra el día" | `make inicio-dia` / `make fin-dia`, tus notas ✍️ y `make registrar-dia` |
+| "que entre BNN" | prepara el mensaje 3 para GLM con la tarjeta y la rama |
+| "aprobado" (tras el VISTO BUENO) | `make aprobar B=BNN FUSIONAR=1 SUBIR=1` y te confirma `make verificar` |
+| "publica" / "cierra la fase" | `make release V=X.Y.Z` / `make cierre-fase F=FNN` |
 
-# cierre
-make fin-dia
-git add -A && git commit -m "docs(FNN): diario $(date +%F) fin" && git push && make respaldo
-```
+Si prefieres teclear tú, los comandos son esos mismos: `make help` los lista todos.
 
 ## Mensajes del día a día
 
@@ -154,7 +153,7 @@ Quién releva a quién:
 ## Reglas que no cambian
 
 - **Una tarjeta = una rama = una sesión de IA.** Si la sesión se alarga, se cierra y se abre otra con la misma tarjeta.
-- **El portero manda:** sin `make verificar test` en verde no hay revisión.
+- **El portero manda:** sin `make verificar test` en verde no hay revisión. Además, los **ganchos de git** (`ganchos/`, `make ganchos` en cada clon) rechazan por su cuenta los commits y push que rompen las reglas, sea cual sea la herramienta.
 - **Nadie valida su propio trabajo** y **nadie aprueba salvo el PO**: el Validador da VISTO BUENO, el PO aprueba.
 - **Lo generado no se edita a mano:** `backlog.md`, `ESTADO.md`, `METRICAS.md`, `CHANGELOG.md`, `docs/atlas/generado/`.
 - **Durante el piloto**, cada IA cierra su sesión con: `⏱ proceso: N min · 📖 leídos: … · ⚠️ fricción: …`.
