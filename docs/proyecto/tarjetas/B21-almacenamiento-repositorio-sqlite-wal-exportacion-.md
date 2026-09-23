@@ -57,6 +57,23 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Validador · IA (independiente del Desarrollador)   Modo: completa   Commit/rama revisada: 2875103 · feat/B21-almacenamiento vs main
+Verificación: make verificar test → verde (27 pruebas, cobertura 97 %; 3 avisos de seguimiento ajenos: CE1, CE3, NFR3)
+Criterios de la tarjeta: 1, 2, 5 y 6 cumplidos; 3 y 4 con fallos (ver hallazgos 1-3)
+Checklist de lineamientos: hallazgo en casos límite y aislamiento (1-3)
+Reproducido: la prueba de 40 000 filas (criterio 6) pasa y es válida: retiro por `_version`, sin parámetro por clave. Normalización única (`normalizar_identificador`) sin interpolar texto crudo; la inyección por nombre hostil está probada. Exportación idéntica en ambos destinos, retención `versiones_max` y avisos de columnas correctos en los caminos probados. P07 y la parte atómica de P13 se cumplen para cortes ANTES de confirmar (SQLite y CSV); no se exige B20.
+Hallazgos (reproducidos con sondas propias fuera del repo):
+1. BLOQUEANTE · Aislamiento entre orígenes: `origen.nombre` es UNIQUE pero la ubicación se deriva del nombre NORMALIZADO. Los orígenes «Año» y «ano» comparten tabla `datos_ano` (sqlite) y carpeta `ano/` (csv): publicar el segundo borra las filas del primero (`DELETE … _version <> ?`) mientras `estado_fila` del primero sigue diciendo {'es'}. Incumple criterio 3 («un origen fallido no altera otro»). Corregir: rechazar en `crear_origen` un nombre cuya forma normalizada ya exista (o UNIQUE sobre la forma normalizada) y probarlo con ambos destinos.
+2. BLOQUEANTE · Evolución de columnas rota con nombres que empiezan por dígito (típico en datos abiertos: «2023»). `normalizar_identificador` da `_2023` y `columnas_de_tabla` descarta todo nombre que empiece por «_», así que la 2.ª publicación intenta `ALTER TABLE ADD COLUMN "_2023"` → `OperationalError: duplicate column name`. Criterio 4 incumplido para ese caso; además una columna de fuente que normaliza a `_clave`/`_hash`/`_version` no se rechaza. Corregir: distinguir metacolumnas por lista explícita (`_COLUMNAS_META`) en vez de por prefijo, rechazar las que colisionen con ellas y añadir prueba con columna «2023» en dos publicaciones.
+3. BLOQUEANTE · Atomicidad CSV ante fallo DESPUÉS de confirmar el plano de control: en `publicar.py` el `COMMIT` de `version_datos`/`estado_fila` ocurre antes del `os.replace`, y `_retener` corre entre ambos. Si `eliminar_version` (o el renombrado) falla, `vigente.csv` conserva la v1 mientras el plano marca v2 vigente y `estado_fila` = {'de'} (reproducido inyectando un `OSError` en `eliminar_version`). Corregir: hacer la retención después del renombrado y sin que su fallo revierta lo publicado; ordenar el renombrado de modo que un fallo posterior no deje plano y CSV divergentes (o compensar/reconciliar), y añadir prueba con fallo inyectado tras el commit. La prueba actual solo corta dentro de `aplicar`.
+4. menor · `EscrituraCsv._preparar` devuelve `self` con tipo `-> None`; sobra el `return`.
+5. menor · Nombre de versión para `versiones/<id>.csv` pasa por `normalizar_identificador`: ids distintos («A-1», «a_1») colisionarían en fichero. Nota para B20 (ids uuid lo evitan) o validar unicidad.
+6. menor · Filas con clave repetida dentro de una misma versión revientan por PK en `estado_fila` tras haber escrito el destino (se revierte en SQLite, pero el error llega tarde y sin mensaje claro); valorar validarlo en `VersionAEscribir`.
+Nota: la ausencia de comparativa WAL/DELETE está declarada por el Desarrollador y no es exigible a B21.
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
