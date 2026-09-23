@@ -49,6 +49,7 @@ def comprobar(tablero_esperado: str) -> tuple[list[str], list[str]]:
     av += ramas_largas()
     av += respaldo_pendiente()
     av += version_kit()
+    av += ganchos_inactivos()
     err += comprobar_commits()
     return err, av
 
@@ -151,6 +152,15 @@ def avisos_documentos() -> list[str]:
         if f.stem < HOY.isoformat() and "<!-- foto-fin" not in f.read_text(encoding="utf-8"):
             av.append(f"diario {f.stem}: día abierto sin `make fin-dia`")
     return av
+
+
+def ganchos_inactivos() -> list[str]:
+    """Los ganchos de git son por clon: sin ellos, las reglas solo las cumple quien las recuerda."""
+    if not (RAIZ / "ganchos").is_dir() or os.environ.get("CI"):
+        return []
+    if git("config", "core.hooksPath").strip() == "ganchos":
+        return []
+    return ["ganchos de git inactivos en este clon: `make ganchos` (protegen commits y push de cualquier agente)"]
 
 
 def version_kit() -> list[str]:

@@ -2,13 +2,14 @@
 """Seguimiento del proyecto. Solo Python estándar y git; no depende de ninguna plataforma.
 
 Uso (normalmente vía make; `make help` lista todo):
-    tablero | estado | metricas | verificar | ids
+    panel | tablero | estado | metricas | verificar | ids
     nueva-tarjeta "Título" | nuevo-adr "Título"
     inicio-dia | fin-dia
-    aprobar BNN [--fusionar]   (solo el PO) | commit-diario inicio|fin
+    aprobar BNN [--fusionar] [--subir]   (solo el PO) | commit-diario inicio|fin
     release X.Y.Z | cierre-fase FNN
     respaldo | probar-restauracion
-    commit-msg FICHERO        (hook de git)
+    ganchos [estado]          (activa los ganchos de git en este clon)
+    commit-msg FICHERO | gancho-pre-commit | gancho-pre-push   (los llama git)
 
 Configuración: seguimiento.config.json en la raíz del repo.
 """
@@ -27,6 +28,8 @@ from seg_base import (ESTADOS, HOY, RAIZ, RX_COMMIT, RX_COMMIT_LIBRE, TIPOS_COMM
                       ids_libres, rel, ruta, slug, tarjetas, vacio)
 import seg_diario
 import seg_metricas
+import seg_ganchos
+import seg_panel
 from seg_verificar import comprobar as _comprobar
 
 SECCIONES_CAMBIO = ["Añadido", "Cambiado", "Corregido", "Eliminado", "Seguridad"]
@@ -196,7 +199,7 @@ def cierre_fase(fase: str) -> None:
 
 
 # ---------------------------------------------------------------- aprobar (PO)
-def aprobar(tid: str, fusionar: bool) -> int:
+def aprobar(tid: str, fusionar: bool, subir: bool = False) -> int:
     """Cierra una tarjeta: APROBADO/CIERRE/Hecho, tablero, commit del PO y (opcional) fusión."""
     ts = {t.id: t for t in tarjetas()}
     t = ts.get(tid.upper())
@@ -228,7 +231,16 @@ def aprobar(tid: str, fusionar: bool) -> int:
     err, _ = regenerar()
     if err:
         sys.exit("`make verificar` falla tras la fusión: revísalo antes de subir.")
-    print(f"Fusionada en {principal}. Sube con: git push && make respaldo")
+    if not subir:
+        print(f"Fusionada en {principal}. Sube con: git push && make respaldo")
+        return 0
+    subprocess.run(["git", "add", "-A"], cwd=RAIZ, check=True)
+    if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=RAIZ).returncode != 0:
+        subprocess.run(["git", "commit", "-q", "-m", f"docs({t.id}): tablero tras fusionar"], cwd=RAIZ, check=True)
+    if subprocess.run(["git", "push", "--quiet"], cwd=RAIZ).returncode != 0:
+        sys.exit("Fusionada, pero el push ha fallado: revisa el remoto.")
+    respaldo()
+    print(f"Fusionada en {principal}, subida y respaldada.")
     return 0
 
 
@@ -299,6 +311,14 @@ def main() -> int:
         else:
             regenerar()
         print(f"{orden} generado en {cfg()['proyecto']}/")
+    elif orden == "panel":
+        print(seg_panel.panel())
+    elif orden == "ganchos":
+        return seg_ganchos.estado() if len(a) > 1 and a[1] == "estado" else seg_ganchos.instalar()
+    elif orden == "gancho-pre-commit":
+        return seg_ganchos.pre_commit()
+    elif orden == "gancho-pre-push":
+        return seg_ganchos.pre_push(sys.stdin.read().splitlines())
     elif orden == "verificar":
         err, av = comprobar()
         for x in av:
@@ -341,7 +361,7 @@ def main() -> int:
     elif orden == "cierre-fase" and len(a) > 1:
         cierre_fase(a[1])
     elif orden == "aprobar" and len(a) > 1:
-        return aprobar(a[1], "--fusionar" in a)
+        return aprobar(a[1], "--fusionar" in a, "--subir" in a)
     elif orden == "commit-diario" and len(a) > 1:
         return commit_diario(a[1])
     elif orden == "respaldo":

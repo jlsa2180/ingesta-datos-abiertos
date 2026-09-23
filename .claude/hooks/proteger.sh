@@ -17,7 +17,7 @@ case "$herramienta" in
         bloquear "Inventario generado del atlas: se regenera con make atlas." ;;
       */docs/proyecto/historico/*)
         bloquear "Histórico de fases cerradas: no se edita (solo lectura para auditar)." ;;
-      */docs/proceso/*|*/scripts/*|*/kit.mk|*/.kit-version)
+      */docs/proceso/*|*/scripts/*|*/ganchos/*|*/kit.mk|*/.kit-version)
         bloquear "Lo gestiona el kit: cámbialo en el repo del kit y trae la versión con make actualizar-kit." ;;
     esac ;;
   Bash)

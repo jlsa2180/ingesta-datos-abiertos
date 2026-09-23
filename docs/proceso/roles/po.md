@@ -17,12 +17,18 @@
 - Cierra fases (`make cierre-fase F=FNN`) y publica versiones (`make release V=X.Y.Z`).
 - Acepta el acta de cada fase.
 
-## Mantiene
+## Mantiene (a través de su asistente)
 
-- El diario: `make inicio-dia` y `make fin-dia`, con el plan del día y las notas.
-- El respaldo: `make respaldo` al cerrar el día.
+- El diario: abre y cierra el día; el plan y las notas son suyos, los comandos no.
+- El respaldo al cerrar el día.
+
+El PO **manda y decide; no teclea**. Su [asistente](asistente-po.md) le enseña el panel
+(`make panel`), le plantea opciones con una recomendación y ejecuta lo que él decida. Que otro
+ejecute no cambia de quién es la decisión: `APROBADO` se escribe siempre con la identidad del PO
+y solo cuando él lo ha dicho en esa conversación.
 
 ## No hace
 
 - No implementa ni revisa en detalle: para eso están los otros roles. Si programa, otro valida.
 - No aprueba sin VISTO BUENO previo.
+- No ejecuta comandos ni redacta documentos: lo hace su asistente con sus palabras.

@@ -9,6 +9,7 @@ que prevalece si hay conflicto. `CLAUDE.md` y otros ficheros de agente solo apun
 | Rol | Ficha (lo que debes hacer y lo que no) |
 |---|---|
 | Product Owner | `docs/proceso/roles/po.md` — decide y aprueba; siempre humano |
+| Asistente del PO | `docs/proceso/roles/asistente-po.md` — le enseña lo relevante y ejecuta sus decisiones |
 | Coordinador | `docs/proceso/roles/coordinador.md` — prepara tarjetas y vigila el flujo |
 | Desarrollador | `docs/proceso/roles/desarrollador.md` — implementa una tarjeta por rama |
 | Validador | `docs/proceso/roles/validador.md` — revisa el diff y da VISTO BUENO o CAMBIOS |
@@ -29,7 +30,10 @@ ceremonias, relevos) está en `docs/proceso/marco-trabajo.md`.
   historial y las métricas por implementador digan la verdad.
 - **El portero manda:** `make verificar test` en verde antes de pedir revisión.
 - **Lo generado no se edita a mano:** `backlog.md`, `ESTADO.md`, `METRICAS.md`, `CHANGELOG.md`,
-  `docs/atlas/generado/`. Se regeneran con su `make` (en Claude Code, un hook lo impide).
+  `docs/atlas/generado/`. Se regeneran con su `make`.
+- **Los ganchos de git (`ganchos/`) hacen cumplir todo esto** en cualquier herramienta: rechazan
+  commits con mensaje inválido, cambios en ficheros del kit, tablero desfasado, `APROBADO` ajeno y
+  push que reescriba la historia. Si uno te para, léelo: te dice el comando correcto.
 - **Tampoco se edita lo gestionado por el kit:** `docs/proceso/`, `scripts/`, `kit.mk`,
   `docs/proyecto/historico/`, actas aprobadas y ADRs aceptados.
 - **Solo el PO aprueba:** nadie más escribe `APROBADO`, mueve tarjetas a *Hecho* ni fusiona.
@@ -46,4 +50,5 @@ ceremonias, relevos) está en `docs/proceso/marco-trabajo.md`.
 | `make lint` · `make test-rapido` · `make test` | bucle de calidad |
 | `make atlas` · `make atlas-cambios` | inventario del código / qué se ha tocado |
 | `make tarjeta T="…"` · `make ids` | nueva tarjeta / siguientes IDs libres |
-| `make inicio-dia` · `make fin-dia` | diario (los ejecuta el PO) |
+| `make inicio-dia` · `make fin-dia` | diario (los ejecuta el asistente del PO) |
+| `make ganchos` · `make help` | activar los ganchos de git / ver todos los comandos |

@@ -20,6 +20,7 @@ Cada rol tiene su **ficha** en [roles/](roles/), que es la fuente única de lo q
 | Rol | Tipo | En una línea | Ficha |
 |---|---|---|---|
 | **Product Owner (PO)** | Humano, siempre | Decide y aprueba | [po.md](roles/po.md) |
+| **Asistente del PO** | IA, siempre | Le enseña lo relevante y ejecuta sus decisiones | [asistente-po.md](roles/asistente-po.md) |
 | **Coordinador** | Humano o IA | Prepara tarjetas y vigila el flujo | [coordinador.md](roles/coordinador.md) |
 | **Desarrollador** | Humano o IA | Implementa una tarjeta por rama | [desarrollador.md](roles/desarrollador.md) |
 | **Validador** | Humano o IA, **distinto del Desarrollador** | Revisa el diff; VISTO BUENO o CAMBIOS | [validador.md](roles/validador.md) |
