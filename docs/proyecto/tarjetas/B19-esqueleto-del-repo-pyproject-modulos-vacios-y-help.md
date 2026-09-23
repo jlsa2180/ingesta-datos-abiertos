@@ -73,10 +73,12 @@ Veredicto: CAMBIOS
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: `pyproject.toml` (Python ≥ 3.12; httpx, APScheduler, DuckDB, FastAPI, Jinja2, uvicorn, selectolax; grupo dev con pytest, pytest-cov, respx, hypothesis, ruff y pre-commit) y `uv.lock` sincronizado; ruff configurado (línea 100, py312, reglas E/F/I/UP/B/SIM).
+- Añadido: `pyproject.toml` (Python ≥ 3.12; httpx, APScheduler, DuckDB, FastAPI, Jinja2, uvicorn, selectolax; grupo dev con pytest, pytest-cov, respx, hypothesis y ruff) y `uv.lock` sincronizado; ruff configurado (línea 100, py312, reglas E/F/I/UP/B/SIM).
 - Añadido: paquetes `src/ingesta/{fuentes,nucleo,almacenamiento,catalogo,web,config}` vacíos, con descripción breve que fija su frontera; `tests/conftest.py` con reloj inyectable (`RelojFalso`) y soporte respx (`respx_mock`); test de humo (imports de los 6 subsistemas, reloj y HTTP simulado sin red); directorios de fixture marcados para las 5 fuentes MVP (worldbank, hdx, nyc_socrata, owid_csv, wikipedia_tabla).
-- Cambiado: `Makefile` con comandos reales (sin guardas SIN_PY) y `setup` que usa `uv run pre-commit` para funcionar en clon limpio.
-- Impacto en comportamiento: `make setup && make lint test-rapido && make test && make atlas-check && make verificar` termina en verde desde un clon limpio (verificado en /tmp); sin lógica de producto.
+- Cambiado: `Makefile` con comandos reales (sin guardas SIN_PY); `setup` ejecuta `uv sync` y activa los ganchos nativos del kit (`make ganchos`, un solo mecanismo de hooks).
+- Eliminado: `.pre-commit-config.yaml` y la dependencia `pre-commit` (chocaba con `core.hooksPath` del kit 1.14.0); ruff queda en `make lint` y el CI.
+- Cambiado: documentación alineada (`definicion-tecnica.md` §Stack concreto, `piloto.md` §Primeros pasos, `plan-pruebas.md` §2); escaneo de secretos (gitleaks) queda pendiente de realojar en B28 (Backlog).
+- Impacto en comportamiento: `make setup && make lint test-rapido && make test && make atlas-check && make verificar` termina en verde con el kit 1.14.0 (verificado en la rama tras integrar main; el aviso «ganchos de git inactivos» desaparece); sin lógica de producto.
 - Atlas actualizado: generado (ARCHIVOS/RESUMEN/DEPENDENCIAS-INTERNAS con el esqueleto) · INTERFACES, CONTRATOS y fichas de subsistema: ninguno (llegan con B09/B20/B21/B22/B23).
 
 ## Notas
@@ -85,3 +87,4 @@ Veredicto: CAMBIOS
 
 - 2026-09-21 · Nueva en la migración: el checklist de arranque v1.0 no tenía tarjeta.
 - 2026-09-23 · Decisiones: APScheduler acotado a 3.x (la v4 sigue en beta; migrar sería otra tarjeta); scraping con selectolax (el stack admite "selectolax o BeautifulSoup"); `scripts/` (kit) y `poc/` (desechable) excluidos de ruff; las 5 fixtures quedan como marcador documentado porque grabarlas exige permiso del PO. `make verificar` en clon limpio: 0 errores, 3 avisos previos (CE1/CE3/NFR3, ya visibles en ESTADO.md). Sigue: revisión del Validador y aprobación del PO.
+- 2026-09-23 · Ronda 2 (H1): `setup` pasa a `uv sync` + `make ganchos` y se retira `.pre-commit-config.yaml` con su dependencia — un solo mecanismo de hooks (los nativos del kit; no ejecutan ruff, que sigue en `make lint` y el CI). Integrada main (kit 1.14.0) en la rama para que exista `make ganchos`. Gitleaks se quedó sin alojamiento al retirar pre-commit: creada B28 (Backlog) para que el PO decida dónde vive.
