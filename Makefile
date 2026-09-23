@@ -6,9 +6,9 @@
 help: ## Lista los comandos
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
 
-setup: ## Instala dependencias y hooks de git (pre-commit, commit-msg, pre-push)
+setup: ## Instala dependencias (uv sync) y activa los ganchos de git del kit (make ganchos)
 	uv sync
-	uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+	$(MAKE) ganchos
 
 lint: ## Linter + formatter en modo comprobación
 	uv run ruff check .

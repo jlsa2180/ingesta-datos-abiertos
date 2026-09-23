@@ -31,7 +31,7 @@
 | Scraping | `selectolax` o BeautifulSoup para tablas simples; Scrapy/Playwright solo si se justifica | siempre con robots.txt y rate limits |
 | Pruebas | `pytest` + `respx` + `hypothesis` | detalle en [plan-pruebas.md](plan-pruebas.md) |
 | Lint/format | `ruff` | configurado en `pyproject.toml` |
-| Automatización | `Makefile` + `kit.mk` + `pre-commit` | bucle en segundos |
+| Automatización | `Makefile` + `kit.mk` + ganchos de git del kit (`make ganchos`) | bucle en segundos |
 
 Versiones exactas: en el lockfile. Alternativa a evaluar en B02: `dlt` para conectores API (DM1).
 

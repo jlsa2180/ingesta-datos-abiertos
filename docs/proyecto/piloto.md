@@ -54,11 +54,7 @@ git add -A && git commit -m "docs(F01): diario AAAA-MM-DD fin" && make respaldo
    ```bash
    git config --global user.name "José Luis" && git config --global user.email "xiaomismartv791@gmail.com"
    ```
-2. **Dependencias y hooks:** instala `uv` (`brew install uv`) y `pre-commit` (`brew install pre-commit`), y después:
-   ```bash
-   pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
-   ```
-   `make setup` completo funcionará después de B19, cuando exista el `pyproject.toml`.
+2. **Dependencias y hooks:** instala `uv` (`brew install uv`) y ejecuta `make setup` desde la raíz: sincroniza las dependencias (`uv sync`) y activa los ganchos de git del kit (`make ganchos`: `commit-msg`, `pre-commit` y `pre-push`).
 3. **Respaldo:** crea un remoto fuera de este disco (NAS, disco externo o servidor) y regístralo:
    ```bash
    git init --bare /Volumes/<DISCO>/ingesta-datos-abiertos.git

@@ -23,7 +23,6 @@ dev = [
     "respx>=0.21",
     "hypothesis>=6.100",
     "ruff>=0.6",
-    "pre-commit>=3.8",
 ]
 
 [build-system]
