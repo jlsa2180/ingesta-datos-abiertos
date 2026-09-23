@@ -1,6 +1,6 @@
 # B19 — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 2
@@ -61,12 +61,15 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: `pyproject.toml` (Python ≥ 3.12; httpx, APScheduler, DuckDB, FastAPI, Jinja2, uvicorn, selectolax; grupo dev con pytest, pytest-cov, respx, hypothesis, ruff y pre-commit) y `uv.lock` sincronizado; ruff configurado (línea 100, py312, reglas E/F/I/UP/B/SIM).
+- Añadido: paquetes `src/ingesta/{fuentes,nucleo,almacenamiento,catalogo,web,config}` vacíos, con descripción breve que fija su frontera; `tests/conftest.py` con reloj inyectable (`RelojFalso`) y soporte respx (`respx_mock`); test de humo (imports de los 6 subsistemas, reloj y HTTP simulado sin red); directorios de fixture marcados para las 5 fuentes MVP (worldbank, hdx, nyc_socrata, owid_csv, wikipedia_tabla).
+- Cambiado: `Makefile` con comandos reales (sin guardas SIN_PY) y `setup` que usa `uv run pre-commit` para funcionar en clon limpio.
+- Impacto en comportamiento: `make setup && make lint test-rapido && make test && make atlas-check && make verificar` termina en verde desde un clon limpio (verificado en /tmp); sin lógica de producto.
+- Atlas actualizado: generado (ARCHIVOS/RESUMEN/DEPENDENCIAS-INTERNAS con el esqueleto) · INTERFACES, CONTRATOS y fichas de subsistema: ninguno (llegan con B09/B20/B21/B22/B23).
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-09-21 · Nueva en la migración: el checklist de arranque v1.0 no tenía tarjeta.
+- 2026-09-23 · Decisiones: APScheduler acotado a 3.x (la v4 sigue en beta; migrar sería otra tarjeta); scraping con selectolax (el stack admite "selectolax o BeautifulSoup"); `scripts/` (kit) y `poc/` (desechable) excluidos de ruff; las 5 fixtures quedan como marcador documentado porque grabarlas exige permiso del PO. `make verificar` en clon limpio: 0 errores, 3 avisos previos (CE1/CE3/NFR3, ya visibles en ESTADO.md). Sigue: revisión del Validador y aprobación del PO.

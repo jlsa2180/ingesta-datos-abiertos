@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B19** — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B19** — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba · prioridad 2
 - **B21** — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) · prioridad 3
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
