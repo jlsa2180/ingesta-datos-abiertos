@@ -56,6 +56,18 @@ Hallazgos: Ninguno
 Veredicto: sin bloqueantes
 ```
 
+```
+Ronda 2 · Revisor: Validador · Claude Sonnet 5   Modo: ligera   Commit/rama revisada: 3b7cfe6 (feat/B19-esqueleto-repo) integrada con main cb51712 (kit 1.14.0)
+Verificación: fusión de prueba en clon aparte (sin conflictos; .kit-version 1.14.0). `make setup` + `make verificar test` → 0 errores, 9 tests pasan, ATLAS OK, lint OK; 4 avisos (CE1/CE3/NFR3 preexistentes + "ganchos de git inactivos"). Con `make ganchos` activado, `make setup` FALLA.
+Criterios de la tarjeta: 1-3 y 5 cumplidos; 4 NO se sostiene con el kit 1.14.0 (H1).
+Checklist de lineamientos: ✓ salvo H1
+Hallazgos:
+  H1 (bloqueante) · Makefile:9-11 `setup` ejecuta `uv run pre-commit install …`, que choca con los ganchos nativos del kit 1.14.0 (`make ganchos` → `core.hooksPath=ganchos`, kit.mk:72). Con hooksPath configurado, pre-commit aborta ("Cowardly refusing to install hooks with `core.hooksPath` set") y `make setup` sale con error, incumpliendo el criterio 4 en cualquier clon que ya tenga los ganchos del kit. En un clon limpio `setup` "funciona", pero instala unos hooks paralelos en .git/hooks y deja los del kit inactivos: `make verificar` avisa "ganchos de git inactivos", y esos ganchos son los que protegen commits/push de cualquier agente (commit-msg `tipo(BXX)`, ficheros gestionados, pre-push).
+  Sugerencia: que `setup` haga `uv sync` + `$(MAKE) ganchos`, y decidir si `.pre-commit-config.yaml` (ruff y comprobaciones básicas) se elimina o se integra en los ganchos del kit, sin dos mecanismos a la vez; `pre-commit` del grupo dev y el comentario del propio .pre-commit-config.yaml se ajustan en consecuencia.
+  H2 (menor, consecuencia de H1) · la nota de §Cambios ("`setup` que usa `uv run pre-commit`") y la verificación "clon limpio" de la tarjeta quedan obsoletas; actualizarlas tras corregir H1.
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
