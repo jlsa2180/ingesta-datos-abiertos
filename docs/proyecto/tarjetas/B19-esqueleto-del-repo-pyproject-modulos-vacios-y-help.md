@@ -68,6 +68,19 @@ Hallazgos:
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 3 · Revisor: Validador · Claude Sonnet 5   Modo: ligera   Commit/rama revisada: b738086 (feat/B19-esqueleto-repo)
+Verificación: clon limpio de la rama (kit 1.14.0), secuencia completa de la tarjeta `make setup && make lint test-rapido && make test && make atlas-check && make verificar` → todo en verde (ruff OK, 114 ficheros formateados, 9 tests pasan, ATLAS OK, 0 errores). Ganchos activos tras `setup` (core.hooksPath=ganchos); ya no aparece "ganchos de git inactivos". Avisos: CE1/CE3/NFR3 preexistentes y "kit 1.14.1 disponible" (ajeno a B19).
+Criterios de la tarjeta: cumplidos (1-5); el 4 ahora se sostiene.
+Checklist de lineamientos: ✓ 1-8 (punto 3, secretos: sin secretos en el diff; ver H3 sobre el escaneo)
+Hallazgos:
+  H1 (ronda 2) · RESUELTO: `setup` = `uv sync` + `make ganchos`; retirados `.pre-commit-config.yaml` y la dependencia `pre-commit`; un solo mecanismo de hooks.
+  H2 (ronda 2) · RESUELTO: §Cambios y Notas actualizadas y coherentes con el resultado reproducido.
+  H3 (menor · nota para B28 y el PO) · Traslado del escaneo de secretos: es correcto y está trazado (plan-pruebas.md:20 y §Cambios apuntan a B28; B28 en Backlog, prioridad 10), pero deja una pérdida real de protección que hoy no cubre nadie: gitleaks corría en el pre-commit de main, y ni los ganchos del kit, ni `make verificar`, ni `.github/workflows/verificar.yml` escanean secretos (lineamientos-desarrollo.md:29 y :84 siguen afirmando escaneo en pre-commit/CI, texto del kit). Además B28 es hoy la plantilla vacía (objetivo "…", sin contexto, criterios ni cómo probar): no cumple DoR. Antes de que el PO apruebe, conviene que lo decida conscientemente (aceptar el hueco hasta B28) y que el Coordinador rellene B28, subiéndole la prioridad si se quiere cerrar pronto.
+  H4 (menor · nota para B28) · markdownlint también se iba en el pre-commit retirado y no se menciona en §Cambios ni tiene alojamiento; incluirlo en el alcance de B28 o descartarlo expresamente.
+Veredicto: VISTO BUENO (técnico; sin bloqueantes. H3/H4 son deuda trasladada a B28, no de B19. La aprobación es del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
