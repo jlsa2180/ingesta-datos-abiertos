@@ -1,6 +1,6 @@
 # Acta de cierre — F00 Definición y decisiones
 
-> **Fecha:** 2026-09-23 · **Estado:** borrador pendiente de aprobación del PO · **Ámbito:** proyecto
+> **Fecha:** 2026-09-23 · **Estado:** aprobada · **Ámbito:** proyecto
 > Periodo: 2026-09-16 → 2026-09-23 · Versión entregada: — (F00 no publica producto) · Relacionado: `roadmap.md` §F00
 
 <!-- Lo crea `make cierre-fase F=F00` en proyecto/fases/F00-acta.md. Una vez aprobada, no se edita. -->
@@ -13,7 +13,7 @@
 | Documentos del kit aprobados | sí | B01, B04–B08 y B11 ratificadas por el PO; migración documental integrada en `main` |
 | PoC B02 validada antes del código de producto | sí | B02, dos rondas de revisión; último veredicto `APROBADO`; aprobación del PO en `ee14c5e` |
 | Portero sin errores | sí | `make verificar`: 0 errores; avisos CE1, CE3 y NFR3 corresponden a fases posteriores |
-| Acta F00 aprobada | pendiente | requiere firma del PO en esta acta y fusión de la PR de cierre |
+| Acta F00 aprobada | sí | decisión del PO registrada el 2026-09-23 |
 
 ## Criterios de éxito y NFR cerrados
 
@@ -74,4 +74,4 @@ Ver `docs/proceso/trazabilidad-auditoria.md` §Checklist de auditoría:
 
 Propuesta: continuar con F01 — MVP núcleo de ingesta. Primer orden: B19 → B21 → B20.
 
-**Aprobado:** pendiente del PO
+**Aprobado:** José Luis · 2026-09-23
