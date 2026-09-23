@@ -1,6 +1,6 @@
 # B02 — PoC del núcleo: httpx + APScheduler + SQLite (y dlt)
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F00
 PRIORIDAD: 1
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
 INICIO: 2026-09-22
-CIERRE: 2026-09-22
+CIERRE: 2026-09-23
 RAMA: poc/B02-nucleo
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-23
 VERSION: —
 
 <!--

@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B02](tarjetas/B02-poc-del-nucleo-httpx-apscheduler-sqlite-y-dlt.md) | PoC del núcleo: httpx + APScheduler + SQLite (y dlt) | tecnica | F00 | R4 | — | GLM 5.3 Flash | 2026-09-16 | 2026-09-22 | 2026-09-22 |  |
+—
 
 ## Listo (4/5)
 
@@ -42,10 +40,11 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (7)
+## Hecho (8)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
+| [B02](tarjetas/B02-poc-del-nucleo-httpx-apscheduler-sqlite-y-dlt.md) | PoC del núcleo: httpx + APScheduler + SQLite (y dlt) | tecnica | F00 | R4 | — | GLM 5.3 Flash | 2026-09-16 | 2026-09-22 | 2026-09-23 | ✓ |
 | [B01](tarjetas/B01-inventario-de-fuentes-abiertas-prioritarias.md) | Inventario de fuentes abiertas prioritarias | docs | F00 | O1 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-18 | ✓ |
 | [B04](tarjetas/B04-adr-0001-enfoque-de-herramientas.md) | ADR-0001: enfoque de herramientas | docs | F00 | R4 | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 | ✓ |
 | [B05](tarjetas/B05-adr-0002-stack-lenguaje.md) | ADR-0002: stack/lenguaje | docs | F00 | — | — | no registrado (migrado del portafolio v1.0) | 2026-09-16 | 2026-09-16 | 2026-09-16 | ✓ |
