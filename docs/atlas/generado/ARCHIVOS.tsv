@@ -6,7 +6,7 @@ src/ingesta/almacenamiento/destino_csv.py	almacenamiento	codigo	139	Destino csv:
 src/ingesta/almacenamiento/destino_sqlite.py	almacenamiento	codigo	133	Destino sqlite_interna: tabla por origen con filas vigentes e historico en la SQLite interna.
 src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	36	Única puerta de entrada para formar identificadores SQL (tablas, columnas) desde texto libre.
 src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	130	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
-src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	194	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
+src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	192	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	71	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	388	Plano de control: catálogo, ejecuciones, versiones y estado de filas en SQLite (WAL).
 src/ingesta/catalogo/__init__.py	catalogo	codigo	4	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.

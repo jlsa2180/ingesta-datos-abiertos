@@ -22,4 +22,4 @@ tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	29	almacenamie
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	34	almacenamiento
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	99	almacenamiento
 VersionAEscribir	clase	src/ingesta/almacenamiento/destino.py	19	almacenamiento
-VersionRegistro	clase	src/ingesta/almacenamiento/modelos.py	171	almacenamiento
+VersionRegistro	clase	src/ingesta/almacenamiento/modelos.py	169	almacenamiento
