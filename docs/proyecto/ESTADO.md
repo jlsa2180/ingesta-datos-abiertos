@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** —
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** [2026-09-23](diario/2026-09-23.md)
 
 ## Tarea autorizada actual (En curso)
 
