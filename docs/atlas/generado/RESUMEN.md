@@ -6,6 +6,14 @@
 
 | Subsistema | Código | Pruebas |
 |---|---|---|
+| almacenamiento | 1 | 0 |
+| catalogo | 1 | 0 |
+| config | 1 | 0 |
+| fuentes | 1 | 0 |
+| nucleo | 1 | 0 |
+| paquete | 1 | 0 |
+| pruebas | 0 | 8 |
+| web | 1 | 0 |
 
 Símbolos públicos: 0 · Dependencias internas: 0 · Relaciones prueba→código: 0
 
