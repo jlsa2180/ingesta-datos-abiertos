@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B02** — PoC del núcleo: httpx + APScheduler + SQLite (y dlt) · prioridad 1
 - **B19** — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba · prioridad 2
 - **B21** — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) · prioridad 3
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
@@ -26,6 +25,7 @@
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
+- **B02** — PoC del núcleo: httpx + APScheduler + SQLite (y dlt)
 - **B01** — Inventario de fuentes abiertas prioritarias
 - **B04** — ADR-0001: enfoque de herramientas
 - **B05** — ADR-0002: stack/lenguaje
@@ -38,14 +38,14 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F00 (trabajo / tiempo) | 88 % / 86 % |
-| Semáforo (SPI) | 🟢 1.02 |
-| Fin previsto → previsión | 2026-09-23 → 2026-09-26 (+3 d) |
+| Avance F00 (trabajo / tiempo) | 100 % / 86 % |
+| Semáforo (SPI) | 🟢 1.17 |
+| Fin previsto → previsión | 2026-09-23 → 2026-09-22 (-1 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
-| Cumplimiento del plan diario (10 días) | — |
-| Retrabajo (tarjetas con >1 ronda) | 0 % |
+| Cumplimiento del plan diario (10 días) | 33 % |
+| Retrabajo (tarjetas con >1 ronda) | 12 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 7 (4) |
 
@@ -58,6 +58,7 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
+- ⚠️ 1 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
