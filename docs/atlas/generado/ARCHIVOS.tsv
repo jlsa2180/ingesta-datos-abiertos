@@ -1,1 +1,16 @@
 ruta	subsistema	tipo	lineas	responsabilidad
+src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
+src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	4	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/catalogo/__init__.py	catalogo	codigo	4	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/config/__init__.py	config	codigo	4	Configuración parametrizable (NFR6) e i18n (NFR2).
+src/ingesta/fuentes/__init__.py	fuentes	codigo	4	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/nucleo/__init__.py	nucleo	codigo	4	Ejecución de ingestas, programación por origen y detección de cambios por hash.
+src/ingesta/web/__init__.py	web	codigo	4	Interfaz web local (FastAPI + Jinja2): registrar y seguir orígenes.
+tests/conftest.py	pruebas	prueba	28	Utilidades compartidas de las pruebas: reloj inyectable; respx se usa vía su fixture respx_mock.
+tests/fixtures/README.md	pruebas	prueba	18	sin-descripcion
+tests/fixtures/hdx/README.md	pruebas	prueba	11	sin-descripcion
+tests/fixtures/nyc_socrata/README.md	pruebas	prueba	11	sin-descripcion
+tests/fixtures/owid_csv/README.md	pruebas	prueba	11	sin-descripcion
+tests/fixtures/wikipedia_tabla/README.md	pruebas	prueba	11	sin-descripcion
+tests/fixtures/worldbank/README.md	pruebas	prueba	11	sin-descripcion
+tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.

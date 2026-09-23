@@ -1,0 +1,18 @@
+<!--
+Índice de fixtures: una carpeta por cada fuente MVP del inventario (inventario-fuentes.md).
+Regla (AGENTS.proyecto.md): las pruebas nunca llaman a la red; se usan solo estas
+fixtures versionadas, y regrabarlas exige permiso del PO (make grabar-fixture FUENTE=<id>).
+-->
+
+# Fixtures de fuentes MVP
+
+| Carpeta | Fuente (inventario) | Tipo de conector |
+|---|---|---|
+| [worldbank/](worldbank/) | #1 World Bank Open Data — Indicators API | `json_api` |
+| [hdx/](hdx/) | #2 Humanitarian Data Exchange (CKAN) | `ckan` |
+| [nyc_socrata/](nyc_socrata/) | #3 NYC Open Data (SODA) | `socrata` |
+| [owid_csv/](owid_csv/) | #4 Our World in Data — `owid-co2-data.csv` | `archivo` (CSV) |
+| [wikipedia_tabla/](wikipedia_tabla/) | #5 Wikipedia — PIB por país (tabla HTML) | `tabla_html` |
+
+Todas empiezan como **marcador pendiente de grabar**: la captura contra la fuente
+real requiere permiso del PO (`make grabar-fixture FUENTE=<carpeta>`).

@@ -14,10 +14,10 @@
 
 | Nivel | Herramienta | Comando | Tiempo objetivo | Dónde corre |
 |---|---|---|---|---|
-| Unitarios | `pytest` + `hypothesis` (invariantes del hash) + reloj inyectado | `make test-rapido` | < 30 s | local, pre-commit, pre-push |
+| Unitarios | `pytest` + `hypothesis` (invariantes del hash) + reloj inyectado | `make test-rapido` | < 30 s | local, CI |
 | Integración | `pytest` + `respx` (HTTP) + SQLite temporal + TestClient de FastAPI | `make test` | < 3 min | antes de revisión |
 | E2E | flujo registrar origen → ingesta → cambio → historial | `make test` | < 1 min | antes de revisión |
-| Seguridad estática | gitleaks (pre-commit), auditoría de dependencias | `make test` | — | pre-commit |
+| Seguridad estática | gitleaks (pendiente de nuevo alojamiento, ver B28), auditoría de dependencias | `make test` | — | CI |
 | Carga / rendimiento | script de ~200 orígenes simulados | `make carga` | — | manual, F03 |
 | Aceptación manual | guion §6 | — | — | cierre de fase |
 
