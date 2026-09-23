@@ -1,6 +1,6 @@
 # B21 — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV)
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 3

@@ -3,15 +3,15 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (1/2)
+## En curso (0/2)
+
+—
+
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B21](tarjetas/B21-almacenamiento-repositorio-sqlite-wal-exportacion-.md) | Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) | funcionalidad | F01 | O3, NFR4 | P07, P13 | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | — |  |
-
-## En revisión (0/2)
-
-—
 
 ## Listo (2/5)
 
