@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B19](tarjetas/B19-esqueleto-del-repo-pyproject-modulos-vacios-y-help.md) | Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | — |  |
+—
 
 ## Listo (3/5)
 
@@ -42,9 +40,11 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (0)
+## Hecho (1)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B19](tarjetas/B19-esqueleto-del-repo-pyproject-modulos-vacios-y-help.md) | Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | 2026-09-23 | ✓ |
 
 ## Histórico
 
