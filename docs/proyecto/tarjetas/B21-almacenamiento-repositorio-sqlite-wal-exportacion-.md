@@ -31,16 +31,17 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Persistir el catálogo y el estado de filas en la SQLite interna, y escribir los datos de cada origen en su destino (`sqlite_interna` o `csv`) tras la interfaz `Destino`
-- **Contexto:** SUB-almacenamiento · D3, D11 · ADR-0003, ADR-0005 · definicion-tecnica.md §Modelo de datos (Destino, EstadoFila, VersionDatos)
+- **Contexto:** depende de B19 y precede a B20 · SUB-almacenamiento · D3, D11 · ADR-0003, ADR-0005 · `definicion-tecnica.md` §Modelo de datos (`Destino`, `EstadoFila`, `VersionDatos`) · B20 completará la detección y los conteos de P13
 - **Ficheros:** src/ingesta/almacenamiento/, tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py, tests/integracion/test_destinos.py
 - **Criterios de aceptación:**
-  1. plano de control: `Repositorio` SQLite (WAL) con migraciones versionadas, incluidas las entidades `Destino` y `EstadoFila`
-  2. interfaz `Destino` con dos implementaciones: `sqlite_interna` (tabla `datos_<origen>` con columnas reales + `_clave`, `_hash`, `_version`) y `csv` (`<carpeta>/<origen>/vigente.csv` y `versiones/` si la política es historico)
-  3. escritura transaccional en ambos destinos: SQLite con transacción y CSV con fichero temporal + renombrado atómico; `EstadoFila` solo se confirma si el destino confirmó (P07, P13)
-  4. columnas nuevas o desaparecidas se gestionan sin romper (NULL + aviso) y se respeta `versiones_max`
-  5. exportación CSV de la versión vigente de cualquier origen, sea cual sea su destino
-- **No-objetivos:** no destino `bd_externa` (B27, F03)
-- **Cómo probar:** make test (P07, P13)
+  1. el plano de control usa SQLite en modo WAL y migraciones versionadas; persiste las entidades de `definicion-tecnica.md`, incluidas `Destino`, `EstadoFila` y `VersionDatos`, y crea exactamente un destino `sqlite_interna` por defecto
+  2. la interfaz `Destino` tiene implementaciones `sqlite_interna` (tabla `datos_<origen>` con columnas reales y `_clave`, `_hash`, `_version`) y `csv` (`<carpeta>/<origen>/vigente.csv` y `versiones/<version>.csv` solo para política `historico`)
+  3. un fallo antes de confirmar conserva íntegros el destino vigente y `EstadoFila`: SQLite revierte la transacción; CSV elimina el temporal y no sustituye `vigente.csv`; un origen fallido no altera otro (P07 y parte atómica de P13)
+  4. una columna nueva se añade con NULL para filas anteriores; una desaparecida se conserva con NULL y genera un aviso de ejecución; `versiones_max` elimina primero la versión histórica más antigua sin borrar la vigente
+  5. la exportación devuelve un CSV de la versión vigente con las mismas columnas y filas para cualquier destino; los tests usan entradas y fallos inyectados, sin depender de B20
+  6. cualquier nombre de origen usado para formar identificadores SQL se valida y normaliza mediante una única función, sin interpolar texto arbitrario; la retirada de filas evita un parámetro SQL por clave (por ejemplo, marcando por `_version` o mediante tabla temporal) y se prueba con un volumen superior al límite de variables de SQLite
+- **No-objetivos:** no detectar cambios ni calcular sus conteos (B20); no implementar `bd_externa` (B27, F03); no acceder a SQL desde `nucleo` o `fuentes`
+- **Cómo probar:** `make test` debe cubrir P07 y la atomicidad de P13; dejar documentado que B20 completa en P13 la igualdad de conteos nueva/cambiada/eliminada
 
 ## Revisión
 
@@ -70,3 +71,5 @@ Veredicto: pendiente
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-09-21 · Nueva en la migración.
+- 2026-09-22 · Hallazgo 6 de la revisión de B02: la PoC interpolaba el nombre del origen en identificadores SQL y construía `NOT IN` con un parámetro por clave; B21 debe normalizar identificadores y usar una estrategia que no dependa del límite de variables de SQLite.
+- 2026-09-22 · Hallazgo menor de la ronda 2 de B02: la lectura concurrente sin bloqueos sostiene la elección para la PoC, pero la ventana medida no aísla el efecto de WAL frente a `journal_mode=DELETE`; si B21 compara ambos modos, debe medir específicamente el bloqueo durante el commit.

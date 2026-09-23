@@ -30,17 +30,17 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Confirmar (o re-abrir) ADR-0001/0002/0003 con media jornada de prueba antes del primer commit de producto
-- **Contexto:** D1, D2, D3, D11 · ADR-0001..0003 y ADR-0005 (propuesta) · analisis-mercado.md DM1
-- **Ficheros:** rama `poc/B02-nucleo` (nunca se fusiona): `poc/`
+- **Objetivo:** Confirmar o reabrir ADR-0001, ADR-0002, ADR-0003 y ADR-0005 con una PoC de media jornada antes del primer commit de producto
+- **Contexto:** bloquea el cierre de F00 y, por tanto, el inicio de B19 · D1, D2, D3, D11 · ADR-0001, ADR-0002, ADR-0003 y ADR-0005 (aceptada) · `analisis-mercado.md` DM1
+- **Ficheros:** rama `poc/B02-nucleo` (nunca se fusiona): `poc/README.md`, `poc/` (scripts, datos temporales ignorados y resultados resumidos)
 - **Criterios de aceptación:**
-  1. 2–3 ingestas simuladas, una contra un portal CKAN real (HDX)
-  2. comparación httpx-puro vs `dlt` para un mismo conector API: esfuerzo, código resultante y encaje con la interfaz `Fuente`
-  3. veredicto escrito en §Notas: ¿las decisiones aguantan? Si `dlt` gana o algo no aguanta → ADR nuevo antes de F01
-  4. ADR-0005: un origen con destino `sqlite_interna` y otro con destino `csv`, con clave configurada, detectando filas nuevas, cambiadas y eliminadas contra `EstadoFila`; el veredicto dice si el ADR-0005 aguanta
-  5. confirmar las columnas 'por verificar' de las 5 fuentes MVP en inventario-fuentes.md
-- **No-objetivos:** no crear estructura de producto (eso es B19); no fusionar la rama poc
-- **Cómo probar:** ejecutar los scripts de la PoC y adjuntar su salida resumida en §Notas
+  1. ejecutar tres escenarios reproducibles: API JSON simulada, la misma API mediante `dlt` y consulta real de lectura a HDX CKAN; documentar comando, duración y resultado de cada uno
+  2. comparar `httpx` puro y `dlt` sobre la misma entrada: líneas y dependencias añadidas, paginación, normalización, manejo de error y encaje con una interfaz `Fuente`; concluir cuál se adopta
+  3. probar ADR-0005 con el mismo conjunto de filas en dos orígenes: uno `sqlite_interna` y otro `csv`, ambos con clave configurada; una segunda carga debe identificar al menos una fila nueva, una cambiada y una eliminada mediante `EstadoFila`, con los mismos conteos
+  4. registrar en §Notas un veredicto separado para cada ADR; cualquier rechazo o cambio material exige un ADR sustitutorio antes de B19
+  5. completar únicamente las celdas marcadas «por verificar» de las cinco fuentes MVP en `inventario-fuentes.md`, citando la URL y la fecha comprobada
+- **No-objetivos:** no crear la estructura de producto (B19); no convertir la PoC en tests de producto; no fusionar la rama `poc/B02-nucleo`; no modificar ADRs aceptadas
+- **Cómo probar:** seguir desde limpio los comandos de `poc/README.md`; adjuntar en §Notas la salida resumida, la tabla comparativa, los conteos de ambos destinos y el veredicto por ADR
 
 ## Revisión
 
