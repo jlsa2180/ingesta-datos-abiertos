@@ -90,20 +90,16 @@ class Repositorio:
         )
         return self.destino(_ultimo_id(self._conexion, "destino"))
 
-    def destino(self, destino_id: str) -> DestinoRegistro:
+    def _fila(self, tabla: str, id_entidad: str) -> sqlite3.Row:
         fila = self._conexion.execute(
-            "SELECT * FROM destino WHERE id = ?", (destino_id,)
+            f"SELECT * FROM {tabla} WHERE id = ?", (id_entidad,)
         ).fetchone()
         if fila is None:
-            raise KeyError(f"No existe el destino {destino_id!r}")
-        return DestinoRegistro(
-            id=fila["id"],
-            nombre=fila["nombre"],
-            tipo=fila["tipo"],
-            configuracion=json.loads(fila["configuracion"]),
-            credenciales_ref=fila["credenciales_ref"],
-            por_defecto=bool(fila["por_defecto"]),
-        )
+            raise KeyError(f"No existe {tabla} {id_entidad!r}")
+        return fila
+
+    def destino(self, destino_id: str) -> DestinoRegistro:
+        return DestinoRegistro.desde_fila(self._fila("destino", destino_id))
 
     def destino_por_defecto(self) -> DestinoRegistro:
         """El destino ``sqlite_interna`` sembrado por las migraciones (exactamente uno)."""
@@ -123,17 +119,7 @@ class Repositorio:
         return self.carpeta(id_carpeta)
 
     def carpeta(self, carpeta_id: str) -> CarpetaRegistro:
-        fila = self._conexion.execute(
-            "SELECT * FROM carpeta WHERE id = ?", (carpeta_id,)
-        ).fetchone()
-        if fila is None:
-            raise KeyError(f"No existe la carpeta {carpeta_id!r}")
-        return CarpetaRegistro(
-            id=fila["id"],
-            nombre=fila["nombre"],
-            carpeta_padre_id=fila["carpeta_padre_id"],
-            creado_en=datetime.fromisoformat(fila["creado_en"]),
-        )
+        return CarpetaRegistro.desde_fila(self._fila("carpeta", carpeta_id))
 
     def crear_origen(
         self,
@@ -190,29 +176,7 @@ class Repositorio:
         return self.origen(_ultimo_id(self._conexion, "origen"))
 
     def origen(self, origen_id: str) -> OrigenRegistro:
-        fila = self._conexion.execute("SELECT * FROM origen WHERE id = ?", (origen_id,)).fetchone()
-        if fila is None:
-            raise KeyError(f"No existe el origen {origen_id!r}")
-        return OrigenRegistro(
-            id=fila["id"],
-            nombre=fila["nombre"],
-            descripcion=fila["descripcion"],
-            carpeta_id=fila["carpeta_id"],
-            tipo=fila["tipo"],
-            url=fila["url"],
-            configuracion_extraccion=json.loads(fila["configuracion_extraccion"]),
-            programacion_activa=bool(fila["programacion_activa"]),
-            frecuencia=fila["frecuencia"],
-            politica_versiones=fila["politica_versiones"],
-            cortesia=json.loads(fila["cortesia"]),
-            destino_id=fila["destino_id"],
-            clave=tuple(json.loads(fila["clave"])),
-            versiones_max=fila["versiones_max"],
-            credenciales_ref=fila["credenciales_ref"],
-            creado_en=datetime.fromisoformat(fila["creado_en"]),
-            actualizado_en=datetime.fromisoformat(fila["actualizado_en"]),
-            ultimo_error=fila["ultimo_error"],
-        )
+        return OrigenRegistro.desde_fila(self._fila("origen", origen_id))
 
     # -- campos
 
@@ -246,19 +210,7 @@ class Repositorio:
         return self.campo(id_campo)
 
     def campo(self, campo_id: str) -> CampoRegistro:
-        fila = self._conexion.execute("SELECT * FROM campo WHERE id = ?", (campo_id,)).fetchone()
-        if fila is None:
-            raise KeyError(f"No existe el campo {campo_id!r}")
-        return CampoRegistro(
-            id=fila["id"],
-            origen_id=fila["origen_id"],
-            nombre_tecnico=fila["nombre_tecnico"],
-            nombre_visible=fila["nombre_visible"],
-            descripcion=fila["descripcion"],
-            tipo_dato=fila["tipo_dato"],
-            ruta_extraccion=fila["ruta_extraccion"],
-            incluido=bool(fila["incluido"]),
-        )
+        return CampoRegistro.desde_fila(self._fila("campo", campo_id))
 
     def campos_de(self, origen_id: str) -> list[CampoRegistro]:
         return [
@@ -318,24 +270,7 @@ class Repositorio:
         return self.ejecucion(ejecucion_id)
 
     def ejecucion(self, ejecucion_id: str) -> EjecucionRegistro:
-        fila = self._conexion.execute(
-            "SELECT * FROM ejecucion WHERE id = ?", (ejecucion_id,)
-        ).fetchone()
-        if fila is None:
-            raise KeyError(f"No existe la ejecución {ejecucion_id!r}")
-        return EjecucionRegistro(
-            id=fila["id"],
-            origen_id=fila["origen_id"],
-            tipo=fila["tipo"],
-            iniciada=datetime.fromisoformat(fila["iniciada"]),
-            terminada=(datetime.fromisoformat(fila["terminada"]) if fila["terminada"] else None),
-            duracion_ms=fila["duracion_ms"],
-            resultado=fila["resultado"],
-            detalle_error=fila["detalle_error"],
-            filas_nuevas=fila["filas_nuevas"],
-            filas_cambiadas=fila["filas_cambiadas"],
-            filas_eliminadas=fila["filas_eliminadas"],
-        )
+        return EjecucionRegistro.desde_fila(self._fila("ejecucion", ejecucion_id))
 
     # -- versiones y estado de filas
 
@@ -375,17 +310,12 @@ class Repositorio:
         return self.version(version_id)
 
     def version(self, version_id: str) -> VersionRegistro:
-        fila = self._conexion.execute(
-            "SELECT * FROM version_datos WHERE id = ?", (version_id,)
-        ).fetchone()
-        if fila is None:
-            raise KeyError(f"No existe la versión {version_id!r}")
-        return _version_de_fila(fila)
+        return VersionRegistro.desde_fila(self._fila("version_datos", version_id))
 
     def versiones(self, origen_id: str) -> list[VersionRegistro]:
         """Versiones del origen de la más antigua a la más reciente."""
         return [
-            _version_de_fila(fila)
+            VersionRegistro.desde_fila(fila)
             for fila in self._conexion.execute(
                 "SELECT * FROM version_datos WHERE origen_id = ? ORDER BY fecha, id",
                 (origen_id,),
@@ -396,7 +326,7 @@ class Repositorio:
         fila = self._conexion.execute(
             "SELECT * FROM version_datos WHERE origen_id = ? AND vigente = 1", (origen_id,)
         ).fetchone()
-        return _version_de_fila(fila) if fila else None
+        return VersionRegistro.desde_fila(fila) if fila else None
 
     def reemplazar_estado_fila(
         self, origen_id: str, filas: Iterable[FilaDatos], version_id: str
@@ -456,16 +386,3 @@ def _nuevo_id() -> str:
 def _ultimo_id(conexion: sqlite3.Connection, tabla: str) -> str:
     fila = conexion.execute(f"SELECT id FROM {tabla} ORDER BY rowid DESC LIMIT 1").fetchone()
     return fila["id"]
-
-
-def _version_de_fila(fila: sqlite3.Row) -> VersionRegistro:
-    return VersionRegistro(
-        id=fila["id"],
-        origen_id=fila["origen_id"],
-        fecha=datetime.fromisoformat(fila["fecha"]),
-        hash_archivo=fila["hash_archivo"],
-        n_filas=fila["n_filas"],
-        destino_id=fila["destino_id"],
-        ubicacion=fila["ubicacion"],
-        vigente=bool(fila["vigente"]),
-    )

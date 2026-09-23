@@ -1,0 +1,83 @@
+# Subsistema: almacenamiento
+
+ID: SUB-almacenamiento
+RUTA: src/ingesta/almacenamiento/
+ESTADO: produccion
+RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas y escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`
+DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`
+USADO-POR: nucleo (B20 ejecuta ingestas vía `publicar_version`/`Repositorio`), web (B23 consultará catálogo/estado), catalogo (consultas)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica)
+DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D11, NFR4, NFR6
+RIESGO: alto
+VERIFICADO: 2026-09-23
+
+## Objetivo y límites
+
+Dos planos con frontera clara (ADR-0005):
+
+- **Plano de control** (solo la SQLite interna): catálogo (Origen, Carpeta, Campo, Destino),
+  Ejecucion, VersionDatos, EstadoFila y Configuracion. El `EstadoFila` solo se confirma si el
+  destino confirmó.
+- **Plano de datos** (interfaz `Destino`): filas vigentes de cada origen, historial si la política
+  es `historico`, y exportación CSV de lo vigente.
+
+**No hace:** detección de cambios ni conteos de filas nuevas/cambiadas/eliminadas (B20); conexiones
+externas `bd_externa` (B27, F03); HTTP (fuentes); ni exponer SQL fuera del subsistema (`nucleo` no
+toca SQL: `make atlas-check` lo vigila).
+
+## Ficheros por papel
+
+Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIVOS.tsv`
+
+| Papel | Ficheros |
+|---|---|
+| Fachada (`__all__`) | `__init__.py` |
+| Lógica principal | `repositorio.py` (plano de control), `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
+| Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
+| Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
+| Infraestructura | `migraciones.py` (esquema versionado), `identificadores.py` (normalización SQL) |
+
+## Interfaces que expone
+
+| ID | Nombre | Ficha |
+|---|---|---|
+| API-almacenamiento-repositorio | `Repositorio` (plano de control) | [INTERFACES.md](../INTERFACES.md) |
+| API-almacenamiento-publicar-version | `publicar_version` | [INTERFACES.md](../INTERFACES.md) |
+| INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | [INTERFACES.md](../INTERFACES.md) |
+
+## CHANGE-MAP
+
+| Tipo de cambio | Ficheros a inspeccionar | Pruebas mínimas | Contratos / flujos afectados | Riesgos |
+|---|---|---|---|---|
+| Nueva migración de esquema | `migraciones.py` (añadir a `MIGRACIONES`, nunca editar una aplicada) | `make test` + abrir BD vieja y nueva | CONTRACT-esquema-versionado | pérdida de datos al reabrir; idempotencia |
+| Nueva columna de entidad | `migraciones.py` + `modelos.py` + `repositorio.py` | test_repositorio | CONTRACT-esquema-versionado | desalineo registro↔columna |
+| Cambio en la escritura de datos | `destino_sqlite.py`, `destino_csv.py` | test_transaccion (P07) + test_destinos | CONTRACT-publicacion-atomica, P13 | romper atomicidad o paridad entre destinos |
+| Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
+| Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (B22) | test_repositorio::versiones_max | NFR6 | nada en duro |
+
+## Reglas locales
+
+- `normalizar_identificador` es la **única** vía para formar identificadores SQL desde texto libre
+  (tablas `datos_<origen>`, columnas de la fuente, nombres de fichero de versión). Siempre entrecomillar
+  en DDL. CONFIRMADO EN CÓDIGO (`identificadores.py:9`, `destino.py` `Destino.columnas_de`),
+  CONFIRMADO POR PRUEBA (`test_repositorio.py::test_nombre_de_origen_hostil_no_inyecta_sql`).
+- El destino `sqlite_interna` comparte la conexión del `Repositorio`: sus escrituras solo confirman
+  dentro de `repositorio.transaccion()`. CONFIRMADO EN CÓDIGO (`publicar.py:27-39`).
+- Retiro de filas por `_version` (un `DELETE ... WHERE _version <> ?`) y `EstadoFila` por borrado total
+  + lote: nunca un parámetro SQL por clave. CONFIRMADO POR PRUEBA
+  (`test_destinos.py::test_el_retiro_masivo_supera_el_limite_de_variables_de_sqlite`, 40 000 filas).
+- `versiones_max`: override por origen o global en Configuracion; si no hay ninguno, `ValueError` (NFR6:
+  nada en duro). CONFIRMADO EN CÓDIGO (`repositorio.py` `versiones_max_de`).
+- El id de versión lo aporta quien orquesta y es único en todo el plano de control: es el mismo en
+  `version_datos.id`, `_version` de las filas, `estado_fila.version_id` y el fichero `versiones/<id>.csv`.
+  CONFIRMADO EN CÓDIGO (`repositorio.py` `registrar_version`).
+- Ubicaciones derivadas del **nombre** del origen normalizado (`datos_worldbank`,
+  `<carpeta>/worldbank/vigente.csv`): renombrar un origen cambiaría su ubicación física. No hay API de
+  renombrado; si B23 la añade, debe migrar la ubicación. DECLARADO EN DOCUMENTACIÓN (esta ficha).
+
+## Limitaciones conocidas
+
+LIMIT-almacenamiento-bd-externa: `bd_externa` no implementado; `abrir_destino` y `publicar_version`
+lanzan NotImplementedError (F03, B27).
+LIMIT-almacenamiento-csv-un escritor: el destino CSV asume un único proceso escribiendo (edición
+personal, monousuario); no hay bloqueo entre procesos.

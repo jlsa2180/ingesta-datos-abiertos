@@ -1,6 +1,6 @@
 # Interfaces y APIs
 
-> **Fecha:** AAAA-MM-DD · **Estado:** vivo · **Ámbito:** código del proyecto
+> **Fecha:** 2026-09-23 · **Estado:** vivo · **Ámbito:** código del proyecto
 
 Qué expone cada subsistema a los demás o al exterior. Solo se registra lo **confirmado en código** con consumidores reales. Los símbolos sueltos ya están en `generado/SIMBOLOS.tsv`; aquí van los **contratos de uso**.
 
@@ -13,28 +13,69 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 
 | ID | Nombre | Tipo | Subsistema | Estabilidad | Ficha |
 |---|---|---|---|---|---|
-| API-[sub]-[nombre] |  | funcion / endpoint / comando / evento / esquema | | estable / experimental / interna | [↓](#api-sub-nombre) |
+| API-almacenamiento-repositorio | `Repositorio` | clase (fachada del plano de control) | almacenamiento | experimental | [↓](#api-almacenamiento-repositorio) |
+| API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
+| INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
 
 ## Fichas
 
-### API-[sub]-[nombre]
+### API-almacenamiento-repositorio
 
-- ID: API-[sub]-[nombre]
-- RUTA: src/…:línea
+- ID: API-almacenamiento-repositorio
+- RUTA: src/ingesta/almacenamiento/repositorio.py:19
 - ESTADO: produccion
-- FIRMA: `crear_pedido(cliente_id: str, lineas: list[Linea]) -> Pedido` · o `POST /pedidos` + esquema
-- PROPOSITO: una frase
-- ENTRADAS / SALIDAS: tipos, unidades, formatos
-- PRECONDICIONES:
-- ERRORES: qué devuelve o lanza y cuándo
-- EFECTOS: persistencia, red, eventos emitidos
-- CONCURRENCIA: segura / no segura / desconocido
-- USADO-POR: rutas o subsistemas consumidores
-- PROBADO-POR: tests/…
-- CONTRATOS: CONTRACT-…
-- COMPATIBILIDAD: cómo se versiona; qué cambio la rompe
-- NO-DEBE: usos prohibidos
-- RIESGO: alto / medio / bajo
-- VERIFICADO: AAAA-MM-DD
+- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
+- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion.
+- ENTRADAS / SALIDAS: ruta de fichero SQLite y reloj inyectable; registros de `modelos.py` como salida (nunca filas crudas).
+- PRECONDICIONES: una instancia por proceso (edición monousuario); llamar `transaccion()` para escrituras coordinadas con el destino `sqlite_interna`.
+- ERRORES: `ValueError` en valores fuera de catálogo (p. ej. política de versiones) o límite sin configurar; `KeyError` si no existe la entidad.
+- EFECTOS: crea el fichero y aplica migraciones al instanciarse; escribe en SQLite en modo WAL.
+- CONCURRENCIA: no segura entre procesos (monousuario); una conexión por instancia.
+- USADO-POR: nucleo/B20 (vía `publicar_version` y consultas de estado), web/B23, catalogo (consultas).
+- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py
+- CONTRATOS: CONTRACT-esquema-versionado, CONTRACT-identificadores-sql
+- COMPATIBILIDAD: el esquema solo evoluciona con migraciones; los registros de `modelos.py` son públicos pero añadiremos, no cambiaremos, campos.
+- NO-DEBE: exponerse SQL crudo fuera de `almacenamiento`; `nucleo` y `web` no importan `sqlite3`.
+- RIESGO: alto
+- VERIFICADO: 2026-09-23
 
-<!-- Para INTF-: añadir IMPLEMENTACIONES: …, METODOS: …, COMO-EXTENDER: pasos -->
+### API-almacenamiento-publicar-version
+
+- ID: API-almacenamiento-publicar-version
+- RUTA: src/ingesta/almacenamiento/publicar.py:12
+- ESTADO: produccion
+- FIRMA: `publicar_version(repositorio, destino, escritura: VersionAEscribir) -> list[str]`
+- PROPOSITO: escribir una versión en el destino y confirmar destino + plano de control de forma atómica (con retención `versiones_max`).
+- ENTRADAS / SALIDAS: `VersionAEscribir` (id de versión único global, columnas técnicas, filas con clave y hash ya calculadas por B20); devuelve los avisos de evolución de columnas para la ejecución.
+- PRECONDICIONES: destino construido con `abrir_destino`; retención definida (origen o global); claves de fila únicas en la entrada (lo rechaza B20 antes).
+- ERRORES: `NotImplementedError` para `bd_externa`; cualquier excepción del bloque deja el sistema como estaba (no hay publicación parcial).
+- EFECTOS: inserta `VersionDatos` (vigente; anterior deja de serlo), reemplaza `EstadoFila`, escribe el destino y aplica retención.
+- CONCURRENCIA: una publicación cada vez por origen (monousuario).
+- USADO-POR: nucleo/B20 (fin de una ingesta con cambios).
+- PROBADO-POR: tests/integracion/test_transaccion.py (P07), test_destinos.py
+- CONTRATOS: CONTRACT-publicacion-atomica, CONTRACT-destinos-paridad
+- COMPATIBILIDAD: los avisos son texto para humanos y para la ejecución; su formato puede cambiar.
+- NO-DEBE: llamarse con conteos de cambios ya calculados: el orden correcto es detectar (B20) → publicar → registrar conteos.
+- RIESGO: alto
+- VERIFICADO: 2026-09-23
+
+### INTF-almacenamiento-destino
+
+- ID: INTF-almacenamiento-destino
+- RUTA: src/ingesta/almacenamiento/destino.py
+- ESTADO: produccion
+- FIRMA: `Destino` (abstracta): `abrir_escritura(VersionAEscribir, origen_nombre) -> EscrituraDestino`, `exportar(origen_nombre, ruta_csv) -> int`, `eliminar_version(origen_nombre, version_id)`, `ubicacion_vigente(origen_nombre)` · `EscrituraDestino` es un contexto: `aplicar()` dentro del `with`; confirma solo al salir sin error.
+- PROPOSITO: plano de datos por origen (ADR-0005); cada implementación decide dónde viven las filas vigentes y las históricas.
+- IMPLEMENTACIONES: `DestinoSqliteInterna` (`datos_<origen>` con `_clave`/`_hash`/`_version` + `datos_<origen>__historico`), `DestinoCsv` (`<carpeta>/<origen>/vigente.csv` + `versiones/<id>.csv` si `historico`).
+- METODOS: ver FIRMA; las escrituras emiten avisos (columnas nuevas/desaparecidas) en `EscrituraDestino.avisos`.
+- COMO-EXTENDER: implementar `Destino` + `EscrituraDestino` (p. ej. `bd_externa` en B27/F03), respetando CONTRACT-destinos-paridad y CONTRACT-publicacion-atomica, y añadir la rama que corresponda en `abrir_destino` y `publicar_version`.
+- ENTRADAS / SALIDAS: columnas técnicas normalizables; filas `FilaDatos`; exportación CSV UTF-8.
+- ERRORES: `ValueError` en columnas que colisionan al normalizar o configuración incompleta; `FileNotFoundError` si se exporta sin datos publicados.
+- CONCURRENCIA: no segura entre procesos.
+- USADO-POR: `publicar_version`; B20/B23 solo a través de `abrir_destino`.
+- PROBADO-POR: test_destinos.py, test_transaccion.py
+- CONTRATOS: CONTRACT-destinos-paridad, CONTRACT-identificadores-sql, CONTRACT-publicacion-atomica
+- COMPATIBILIDAD: la interfaz se amplía con métodos nuevos con valores por defecto razonables; no se retiran métodos sin ADR.
+- NO-DEBE: una implementación escribir fuera de su ubicación derivada del nombre normalizado del origen.
+- RIESGO: alto
+- VERIFICADO: 2026-09-23

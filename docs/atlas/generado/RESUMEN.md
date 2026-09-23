@@ -6,16 +6,16 @@
 
 | Subsistema | Código | Pruebas |
 |---|---|---|
-| almacenamiento | 1 | 0 |
+| almacenamiento | 9 | 0 |
 | catalogo | 1 | 0 |
 | config | 1 | 0 |
 | fuentes | 1 | 0 |
 | nucleo | 1 | 0 |
 | paquete | 1 | 0 |
-| pruebas | 0 | 8 |
+| pruebas | 0 | 13 |
 | web | 1 | 0 |
 
-Símbolos públicos: 0 · Dependencias internas: 0 · Relaciones prueba→código: 0
+Símbolos públicos: 24 · Dependencias internas: 0 · Relaciones prueba→código: 0
 
 ## Dependencias entre subsistemas
 

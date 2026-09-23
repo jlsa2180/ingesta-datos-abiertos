@@ -1,6 +1,14 @@
 ruta	subsistema	tipo	lineas	responsabilidad
 src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
-src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	4	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	48	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/destino.py	almacenamiento	codigo	170	Interfaz Destino (plano de datos por origen), escritura atómica de versión y ayuda de columnas.
+src/ingesta/almacenamiento/destino_csv.py	almacenamiento	codigo	139	Destino csv: vigente.csv por origen y versiones/<version>.csv solo con política historico.
+src/ingesta/almacenamiento/destino_sqlite.py	almacenamiento	codigo	133	Destino sqlite_interna: tabla por origen con filas vigentes e historico en la SQLite interna.
+src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	36	Única puerta de entrada para formar identificadores SQL (tablas, columnas) desde texto libre.
+src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	130	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
+src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	194	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
+src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	71	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
+src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	388	Plano de control: catálogo, ejecuciones, versiones y estado de filas en SQLite (WAL).
 src/ingesta/catalogo/__init__.py	catalogo	codigo	4	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/config/__init__.py	config	codigo	4	Configuración parametrizable (NFR6) e i18n (NFR2).
 src/ingesta/fuentes/__init__.py	fuentes	codigo	4	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
@@ -13,4 +21,9 @@ tests/fixtures/nyc_socrata/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/owid_csv/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/wikipedia_tabla/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/worldbank/README.md	pruebas	prueba	11	sin-descripcion
+tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
+tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
+tests/integracion/test_destinos.py	pruebas	prueba	192	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
+tests/integracion/test_repositorio.py	pruebas	prueba	149	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
+tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.

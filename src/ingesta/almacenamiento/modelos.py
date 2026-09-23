@@ -1,5 +1,7 @@
 # Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 
+import json
+import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -31,6 +33,17 @@ class DestinoRegistro:
     credenciales_ref: str | None
     por_defecto: bool
 
+    @classmethod
+    def desde_fila(cls, fila: sqlite3.Row) -> "DestinoRegistro":
+        return cls(
+            id=fila["id"],
+            nombre=fila["nombre"],
+            tipo=fila["tipo"],
+            configuracion=json.loads(fila["configuracion"]),
+            credenciales_ref=fila["credenciales_ref"],
+            por_defecto=bool(fila["por_defecto"]),
+        )
+
 
 @dataclass(frozen=True)
 class CarpetaRegistro:
@@ -38,6 +51,15 @@ class CarpetaRegistro:
     nombre: str
     carpeta_padre_id: str | None
     creado_en: datetime
+
+    @classmethod
+    def desde_fila(cls, fila: sqlite3.Row) -> "CarpetaRegistro":
+        return cls(
+            id=fila["id"],
+            nombre=fila["nombre"],
+            carpeta_padre_id=fila["carpeta_padre_id"],
+            creado_en=datetime.fromisoformat(fila["creado_en"]),
+        )
 
 
 @dataclass(frozen=True)
@@ -63,6 +85,29 @@ class OrigenRegistro:
     actualizado_en: datetime
     ultimo_error: str | None
 
+    @classmethod
+    def desde_fila(cls, fila: sqlite3.Row) -> "OrigenRegistro":
+        return cls(
+            id=fila["id"],
+            nombre=fila["nombre"],
+            descripcion=fila["descripcion"],
+            carpeta_id=fila["carpeta_id"],
+            tipo=fila["tipo"],
+            url=fila["url"],
+            configuracion_extraccion=json.loads(fila["configuracion_extraccion"]),
+            programacion_activa=bool(fila["programacion_activa"]),
+            frecuencia=fila["frecuencia"],
+            politica_versiones=fila["politica_versiones"],
+            cortesia=json.loads(fila["cortesia"]),
+            destino_id=fila["destino_id"],
+            clave=tuple(json.loads(fila["clave"])),
+            versiones_max=fila["versiones_max"],
+            credenciales_ref=fila["credenciales_ref"],
+            creado_en=datetime.fromisoformat(fila["creado_en"]),
+            actualizado_en=datetime.fromisoformat(fila["actualizado_en"]),
+            ultimo_error=fila["ultimo_error"],
+        )
+
 
 @dataclass(frozen=True)
 class CampoRegistro:
@@ -74,6 +119,19 @@ class CampoRegistro:
     tipo_dato: str | None
     ruta_extraccion: str | None
     incluido: bool
+
+    @classmethod
+    def desde_fila(cls, fila: sqlite3.Row) -> "CampoRegistro":
+        return cls(
+            id=fila["id"],
+            origen_id=fila["origen_id"],
+            nombre_tecnico=fila["nombre_tecnico"],
+            nombre_visible=fila["nombre_visible"],
+            descripcion=fila["descripcion"],
+            tipo_dato=fila["tipo_dato"],
+            ruta_extraccion=fila["ruta_extraccion"],
+            incluido=bool(fila["incluido"]),
+        )
 
 
 @dataclass(frozen=True)
@@ -90,6 +148,24 @@ class EjecucionRegistro:
     filas_cambiadas: int | None
     filas_eliminadas: int | None
 
+    @classmethod
+    def desde_fila(cls, fila: sqlite3.Row) -> "EjecucionRegistro":
+        return cls(
+            id=fila["id"],
+            origen_id=fila["origen_id"],
+            tipo=fila["tipo"],
+            iniciada=datetime.fromisoformat(fila["iniciada"]),
+            terminada=(
+                datetime.fromisoformat(fila["terminada"]) if fila["terminada"] else None
+            ),
+            duracion_ms=fila["duracion_ms"],
+            resultado=fila["resultado"],
+            detalle_error=fila["detalle_error"],
+            filas_nuevas=fila["filas_nuevas"],
+            filas_cambiadas=fila["filas_cambiadas"],
+            filas_eliminadas=fila["filas_eliminadas"],
+        )
+
 
 @dataclass(frozen=True)
 class VersionRegistro:
@@ -103,3 +179,16 @@ class VersionRegistro:
     destino_id: str
     ubicacion: str
     vigente: bool
+
+    @classmethod
+    def desde_fila(cls, fila: sqlite3.Row) -> "VersionRegistro":
+        return cls(
+            id=fila["id"],
+            origen_id=fila["origen_id"],
+            fecha=datetime.fromisoformat(fila["fecha"]),
+            hash_archivo=fila["hash_archivo"],
+            n_filas=fila["n_filas"],
+            destino_id=fila["destino_id"],
+            ubicacion=fila["ubicacion"],
+            vigente=bool(fila["vigente"]),
+        )
