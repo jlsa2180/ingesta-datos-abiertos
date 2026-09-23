@@ -47,7 +47,8 @@ def decisiones(ts: list, m: dict, err: list[str]) -> list[dict]:
             d.append({"que": f"Cerrar la fase {fase['fase']}",
                       "porque": "todas sus tarjetas están cerradas; falta el acta y congelar el histórico.",
                       "cmd": f"make cierre-fase F={fase['fase']}"})
-        elif fase["retraso"] is not None and fase["retraso"] > 0:
+        elif (fase["retraso"] is not None and fase["retraso"] > 0 and fase["spi"] is not None
+              and fase["tiempo"] and fase["tiempo"] >= 0.25):  # antes de eso la previsión es ruido
             d.append({"que": f"Replanificar {fase['fase']}: recortar alcance o mover la fecha",
                       "porque": f"al ritmo real la fase acaba el {fase['prevision']}, "
                                 f"{fase['retraso']} día(s) después del {fase['fin']} previsto "
