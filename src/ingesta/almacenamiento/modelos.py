@@ -155,9 +155,7 @@ class EjecucionRegistro:
             origen_id=fila["origen_id"],
             tipo=fila["tipo"],
             iniciada=datetime.fromisoformat(fila["iniciada"]),
-            terminada=(
-                datetime.fromisoformat(fila["terminada"]) if fila["terminada"] else None
-            ),
+            terminada=(datetime.fromisoformat(fila["terminada"]) if fila["terminada"] else None),
             duracion_ms=fila["duracion_ms"],
             resultado=fila["resultado"],
             detalle_error=fila["detalle_error"],
