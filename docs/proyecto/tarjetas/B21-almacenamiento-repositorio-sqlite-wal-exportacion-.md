@@ -1,17 +1,17 @@
 # B21 — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV)
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 3
 CUBRE: O3, NFR4
 PRUEBAS: P07, P13
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
+INICIO: 2026-09-23
 CIERRE: —
-RAMA: —
+RAMA: feat/B21-almacenamiento
 BLOQUEO: —
 APROBADO: —
 VERSION: —
