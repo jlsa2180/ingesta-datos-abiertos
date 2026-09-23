@@ -1,14 +1,14 @@
 # Roadmap — Ingesta de datos abiertos
 
-> **Fecha:** 2026-09-21 · **Estado:** aprobado (fechas de F00–F01 propuestas, pendientes de confirmar por el PO) · **Ámbito:** proyecto
+> **Fecha:** 2026-09-23 · **Estado:** aprobado · **Ámbito:** proyecto
 > Estimaciones orientativas (1 persona + agentes IA, ≥ 10 h/semana del PO) que se re-planifican al cerrar cada fase con el throughput real (`make metricas`). Una fase termina cuando se cumple su criterio de salida y se aprueba su acta.
 
 ## Resumen
 
 | Fase | Nombre | Estado | Inicio | Fin previsto | Cierra CE | Versión | Acta |
 |---|---|---|---|---|---|---|---|
-| F00 | Definición y decisiones | en curso | 2026-09-16 | 2026-09-23 | — | — | (en [fases/](fases/)) |
-| F01 | MVP núcleo de ingesta | pendiente | 2026-09-24 | 2026-11-04 | CE2 (parcial) | v0.1.0 | — |
+| F00 | Definición y decisiones | cerrada | 2026-09-16 | 2026-09-23 | — | — | [F00](fases/F00-acta.md) |
+| F01 | MVP núcleo de ingesta | en curso | 2026-09-23 | 2026-11-04 | CE2 (parcial) | v0.1.0 | — |
 | F02 | Robustez y salud | pendiente | — | — | CE2 | v0.2.0 | — |
 | F03 | Escala y base de conocimiento | pendiente | — | — | CE1 | v0.3.0 | — |
 | F04 | Interfaz para no técnicos | pendiente | — | — | CE3 | v0.4.0 | — |
@@ -21,7 +21,7 @@ Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores
 
 **Objetivo:** empezar a construir sobre decisiones tomadas, no sobre supuestos.
 **Hecho en el portafolio (v1.0):** inventario de 17 fuentes (B01), ADR-0001 a 0004, modelo de datos (B07), boceto de UI (B08) y definición técnica (B11).
-**Pendiente:** ratificación por el PO de la migración al kit; PoC B02 (en rama `poc/B02-nucleo`, nunca se fusiona) para confirmar los ADRs antes del primer commit de producto.
+**Resultado:** migración al kit ratificada y PoC B02 aprobada; ADR-0001, ADR-0002, ADR-0003 y ADR-0005 confirmados antes del primer commit de producto.
 **Criterio de salida:** ADRs aceptados (o re-abiertos según B02), documentos del kit aprobados, `make verificar` sin errores y acta F00 aprobada.
 **Tarjetas:** B01, B02, B04–B08, B11.
 
