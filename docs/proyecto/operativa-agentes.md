@@ -161,4 +161,4 @@ Quién releva a quién:
 
 ## Prompts de arranque de sesión
 
-Los prompts largos de rol (Coordinador, Desarrollador, Validador) se pegan **al abrir una sesión nueva** con cada IA. Se conservan en `docs/proyecto/prompts/` (uno por rol). Los mensajes de arriba asumen que la sesión ya tiene su prompt de rol.
+Los prompts largos de rol se pegan **al abrir una sesión nueva** con cada IA; están en `docs/proyecto/prompts/` (uno por rol) y son cortos a propósito: remiten a la ficha del rol en `docs/proceso/roles/`, que es la fuente única. Los mensajes de arriba asumen que la sesión ya tiene su prompt.

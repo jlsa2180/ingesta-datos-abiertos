@@ -15,12 +15,14 @@ Reglas del juego y protocolo operativo. Deliberadamente ligero: el recurso escas
 
 ## Roles
 
-| Rol | Tipo | Responsabilidades |
-|---|---|---|
-| **Product Owner (PO)** | Humano, siempre | Visión, prioridades, decisiones finales (ADRs), aprobar tarjetas y fases |
-| **Coordinador** | Humano o IA | Crear tarjetas y briefs, mantener el tablero, detectar bloqueos |
-| **Desarrollador** | Humano o IA | Implementar código y tests en la rama de la tarjeta; actualizar documentación y atlas |
-| **Validador** | Humano o IA, **distinto del Desarrollador** | Revisar cada entrega contra criterios y lineamientos; QA, riesgos y regresiones |
+Cada rol tiene su **ficha** en [roles/](roles/), que es la fuente única de lo que hace y lo que no:
+
+| Rol | Tipo | En una línea | Ficha |
+|---|---|---|---|
+| **Product Owner (PO)** | Humano, siempre | Decide y aprueba | [po.md](roles/po.md) |
+| **Coordinador** | Humano o IA | Prepara tarjetas y vigila el flujo | [coordinador.md](roles/coordinador.md) |
+| **Desarrollador** | Humano o IA | Implementa una tarjeta por rama | [desarrollador.md](roles/desarrollador.md) |
+| **Validador** | Humano o IA, **distinto del Desarrollador** | Revisa el diff; VISTO BUENO o CAMBIOS | [validador.md](roles/validador.md) |
 
 Quién ocupa cada rol (persona o modelo y versión) se declara en `charter.md` §Roles, con fecha. Una persona puede tener varios roles, pero **nadie valida su propio trabajo**.
 
