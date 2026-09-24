@@ -55,6 +55,60 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (integración externa nueva)   Commit/rama revisada: c2c42f5 · feat/B09-api-json vs main
+Verificación: make verificar test → verde (0 errores, 3 avisos ajenos: CE1, CE3, NFR3; 103 pruebas; cobertura 97 %; atlas OK; fuentes/ solo importa httpx)
+Criterios de la tarjeta: 1 ✓ · 2 ✓ · 3 falta «actualiza» (H2) · 4 ✓
+Checklist de lineamientos: ✓ 1-8 salvo el hallazgo H1 (corrección) y H2 (criterio)
+
+Reproducido (sondas propias con respx, sin red; las no mockeadas fallan con AllMockedAssertionError):
+ · Validación antes de HTTP: URL sin esquema/ftp/vacía, método ≠ GET, claves desconocidas, ruta,
+   parámetros no escalares/NaN, paginación incoherente y mapeo ambiguo → ErrorConfiguracion sin
+   ninguna llamada. Método efectivo GET; redirección 3xx → ErrorHttp (no se sigue).
+ · Ruta «[1]», «country.value»; índice/clave ausentes → ErrorRespuesta con página y posición.
+ · Paginación: page=1..3 + per_page fijo + parámetros base; termina en la primera página vacía;
+   sin paginación, una sola petición; paginas_max corta bucles infinitos.
+ · Tipos: 1 ≠ "1", True, 1.0 y null se conservan; NaN/Infinity/-Infinity rechazados (ErrorDato)
+   aunque json.loads los acepte. Malformado → ErrorRespuesta; 4xx/5xx → ErrorHttp; timeout → ErrorRed.
+ · e2e con B20: 3 filas, typeof en SQLite (anio text, poblacion integer, nulo de Alemania),
+   relectura sin cambios, cambio de una fila; campos entregados por el Repositorio sin duplicar.
+ · P11: sigue «pendiente» en plan-pruebas; la tarjeta y el CHANGELOG dicen que NO se cierra
+   (faltan B13, B12, B22). Correcto.
+
+Hallazgos:
+ 1. (BLOQUEANTE) Una URL de origen con query string pierde esos parámetros en silencio cuando hay
+    paginación o `parametros`: origen «https://x.test/a?fmt=json» con paginación pide
+    «https://x.test/a?p=1» (httpx sustituye la query, no la fusiona). La petición real difiere
+    de la configurada y validar_configuracion no lo detecta. Corregir: rechazar query en la URL
+    (mensaje que mande a `parametros`) o fusionarla, y añadir prueba.
+ 2. (BLOQUEANTE, decisión del PO) Criterio 3 pide «crea o actualiza el mapeo de Campo». Solo se
+    crean los que faltan: si cambia la ruta de un campo existente, `ruta_extraccion` del
+    catálogo queda obsoleta frente a la extracción real, y los campos retirados del mapeo
+    persisten. `ReceptorCampos` no tiene operación de actualizar. La política de no reescribir
+    (nombre_visible/incluido son del usuario) es defendible, pero es una decisión de alcance:
+    o el PO enmienda el criterio 3 a «crea los que faltan» y se registra en LIMITACIONES (hoy
+    solo consta en INTERFACES), o el Desarrollador amplía la interfaz para actualizar solo
+    `ruta_extraccion`. Además, ninguna prueba cubre esa política (la de existentes usa el mismo
+    mapeo dos veces): añadir una con ruta cambiada y campo con nombre_visible editado.
+ 3. (menor) Semántica de `paginas_max`: con N = número exacto de páginas con datos, falla sin
+    pedir la vacía (sondeado: paginas_max=2 con 2 páginas llenas → ErrorPaginacion). Es
+    coherente si significa «máximo de peticiones incluida la vacía», pero no está dicho:
+    documentarlo en el contrato/ficha o compararlo tras la última página.
+ 4. (menor) El mapeo se entrega al catálogo antes de la primera petición: si la API responde
+    500 quedan campos dados de alta (sondeado: 1 alta tras ErrorHttp) y, si `crear_campo` falla
+    a mitad, queda un mapeo parcial. Aceptable si es deliberado; anotarlo en la ficha o
+    entregar tras la primera página válida.
+ 5. (menor) Con `cliente` inyectado se ignora `cortesia.timeout` (httpx.Client() por defecto
+    conserva 5 s); consta en el docstring, pero no hay prueba de que el timeout de cortesía
+    llegue al cliente propio (la de timeout simula la excepción). Nota para B22 al cablearlo.
+ 6. (menor) Faltan pruebas explícitas de «sin receptor no toca el catálogo» (solo se cubre por
+    ausencia de fallo) y del caso «Pais» existente frente a «pais» del mapeo (se crea un
+    segundo campo; UNIQUE es sensible a mayúsculas, el destino puede colisionar al normalizar).
+    Nota para B21/B09.
+
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
