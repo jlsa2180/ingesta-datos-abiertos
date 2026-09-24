@@ -94,6 +94,22 @@ Hallazgos:
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 3 · Revisor: Validador · IA (independiente del Desarrollador)   Modo: completa   Commit/rama revisada: 2b7913e · feat/B21-almacenamiento vs main
+Verificación: make verificar test → verde (38 pruebas, cobertura 97 %; solo el aviso consultivo de atlas: repositorio.py 462 líneas)
+Criterios de la tarjeta: 1-6 cumplidos
+Checklist de lineamientos: ✓ 1-8 (solo el aviso de tamaño, hallazgo 1, no bloqueante)
+Reproducido (sondas propias fuera del repo; el diff desde af05e69 toca solo `crear_origen`, `SUFIJO_HISTORICO`, 2 pruebas y documentación):
+- Ronda 2 · h.1 (colisión x / x__historico), orden 1 («x» con política `historico` publica v1 con claves a,b; luego se intenta crear «x__historico»): en 2b7913e se RECHAZA («su tabla de datos sería la tabla histórica reservada de aquel»); la tabla histórica sigue con {a,b} y `estado_fila` de «x» con {a,b}. Contraste en af05e69: se crea, y publicar el intruso deja la histórica en {z} con `estado_fila` de «x» aún en {a,b} (el defecto original).
+- Ronda 2 · h.1, orden 2 (primero existe y publica «x__historico»; luego se intenta crear «x»): en 2b7913e se RECHAZA tanto con política `historico` como con `solo_ultima` (la reserva es incondicional; también con destino csv, como prueba el test); vigente de «x__historico» intacto ({z}). Contraste en af05e69: «x» histórico se crea (defecto). Variantes: «X__Historico» y «x__HISTORICO» se rechazan (normalización); «xhistorico», «x_historico» e «y__historico» no dan falso positivo; «x__historico__historico» y «x___historico» se crean y no comparten tabla con «x» (sin hueco). Las dos pruebas nuevas fallan contra af05e69 y pasan ahora: son válidas.
+- LIMIT-almacenamiento-ventana-csv-plano: consta en `docs/atlas/LIMITACIONES.md` (severidad bajo, salida prevista «reconciliar al arrancar o al volver a publicar», estado abierta) y en la ficha SUB-almacenamiento junto a `LIMIT-almacenamiento-csv-un escritor`. Descripción exacta frente al código: el COMMIT del plano precede al renombrado (`publicar.py`), `_confirmar` renombra `versiones/` antes que `vigente.csv` (`destino_csv.py`), el renombrado fallido se compensa (probado en ronda 2) y solo el corte del proceso deja plano v2 + CSV v1. Referencias de línea válidas (aproximadas en el rango de `publicar.py`, 56-67 abarca la transacción y el renombrado ocurre justo tras salir del bloque). RESUELTO (ronda 2 · h.3).
+- Rondas anteriores, re-comprobadas con sonda: R1 h.1 «Año»/«ano» rechazado; R1 h.2 columna «2023» sobrevive 3 publicaciones sucesivas (`(2023,n)` → `(2023,n,2024)` → `(2023,2024)`); R1 h.3 fallos tras el COMMIT compensados y retención como aviso (cubierto por las pruebas de `test_destinos.py`, en verde); R1 h.5 «a_1» tras «A-1» con error claro; R1 h.6 claves repetidas rechazadas al construir `VersionAEscribir`; R1 h.4 sin regresión (lint verde). Todas siguen RESUELTAS.
+Hallazgos:
+1. menor · repositorio.py 462 líneas (> 400 del atlas; lineamiento ~250): se mantiene el aviso consultivo de la ronda 2 h.2 y crece con cada ronda. NO bloquea B21: decisión del PO, propuesta del Desarrollador de tratarlo como deuda en TARJETA SEPARADA (p. ej., separar alta/consulta de orígenes y destinos de versiones/estado de filas), no como ampliación de B21. Recomendación del Validador: crear esa tarjeta de limpieza antes de que B20/B22 amplíen el fichero. Nota para el PO / Coordinador.
+2. menor · la ficha SUB-almacenamiento escribe `LIMIT-almacenamiento-csv-un escritor` (con espacio) mientras LIMITACIONES.md usa `csv-un-escritor` (con guion); arrastre de la ronda 1, sin efecto funcional. Corregible al pasar por el atlas en B20 (nota para B20).
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
