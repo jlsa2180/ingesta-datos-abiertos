@@ -27,4 +27,4 @@ Símbolos públicos: 24 · Dependencias internas: 0 · Relaciones prueba→códi
 - Ficheros sin subsistema asignado: 0
 - Ficheros de código sin comentario de responsabilidad en la 1.ª línea: 0
 - Ficheros de más de 400 líneas (partir: cuestan más a personas e IAs): 1
-  - `src/ingesta/almacenamiento/repositorio.py` (446)
+  - `src/ingesta/almacenamiento/repositorio.py` (462)

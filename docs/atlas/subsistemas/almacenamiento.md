@@ -74,6 +74,11 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 - Ubicaciones derivadas del **nombre** del origen normalizado (`datos_worldbank`,
   `<carpeta>/worldbank/vigente.csv`): renombrar un origen cambiaría su ubicación física. No hay API de
   renombrado; si B23 la añade, debe migrar la ubicación. DECLARADO EN DOCUMENTACIÓN (esta ficha).
+- El sufijo `__historico` está **reservado**: `crear_origen` rechaza un nombre cuya forma normalizada
+  es la de otro origen o la de otro más ese sufijo, en cualquier orden de creación (si no, la tabla
+  de datos de uno sería la histórica del otro). La reserva vale sea cual sea la política o el destino.
+  CONFIRMADO EN CÓDIGO (`repositorio.py` `crear_origen`, `identificadores.py` `SUFIJO_HISTORICO`),
+  CONFIRMADO POR PRUEBA (`test_repositorio.py::test_rechaza_origen_que_ocuparia_la_historica_de_otro_publicado`).
 
 ## Limitaciones conocidas
 
@@ -81,3 +86,7 @@ LIMIT-almacenamiento-bd-externa: `bd_externa` no implementado; `abrir_destino` y
 lanzan NotImplementedError (F03, B27).
 LIMIT-almacenamiento-csv-un escritor: el destino CSV asume un único proceso escribiendo (edición
 personal, monousuario); no hay bloqueo entre procesos.
+LIMIT-almacenamiento-ventana-csv-plano: un corte del proceso entre el COMMIT del plano y el
+renombrado del CSV deja plano v2 con `vigente.csv` v1 hasta la siguiente publicación; el renombrado
+fallido sí se compensa, el corte no puede. Salida prevista: reconciliar al arrancar o al volver a
+publicar (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).
