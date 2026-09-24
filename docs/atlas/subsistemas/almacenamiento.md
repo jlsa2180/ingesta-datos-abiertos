@@ -84,7 +84,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 
 LIMIT-almacenamiento-bd-externa: `bd_externa` no implementado; `abrir_destino` y `publicar_version`
 lanzan NotImplementedError (F03, B27).
-LIMIT-almacenamiento-csv-un escritor: el destino CSV asume un único proceso escribiendo (edición
+LIMIT-almacenamiento-csv-un-escritor: el destino CSV asume un único proceso escribiendo (edición
 personal, monousuario); no hay bloqueo entre procesos.
 LIMIT-almacenamiento-ventana-csv-plano: un corte del proceso entre el COMMIT del plano y el
 renombrado del CSV deja plano v2 con `vigente.csv` v1 hasta la siguiente publicación; el renombrado

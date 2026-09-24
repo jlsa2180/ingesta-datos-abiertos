@@ -11,10 +11,11 @@
 
 —
 
-## Listo (2/5)
+## Listo (3/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
+| [B29](tarjetas/B29-refactorizar-repositorio-de-almacenamiento-antes-d.md) | Refactorizar repositorio de almacenamiento antes de B20 | tecnica | F01 | — | — | — | 2026-09-23 | — | — |  |
 | [B20](tarjetas/B20-nucleo-ejecucion-de-una-ingesta-y-deteccion-de-cam.md) | Núcleo: ejecución de una ingesta y detección de cambios por hash | funcionalidad | F01 | CE2, NFR4 | P01, P12, P13 | — | 2026-09-21 | — | — |  |
 | [B09](tarjetas/B09-conector-api-json-generica-con-configuracion-decla.md) | Conector: API JSON genérica con configuración declarativa | funcionalidad | F01 | O1 | P11 | — | 2026-09-16 | — | — |  |
 

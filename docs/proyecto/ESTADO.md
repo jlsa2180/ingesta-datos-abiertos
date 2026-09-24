@@ -18,6 +18,7 @@
 
 ## Siguientes en Listo
 
+- **B29** — Refactorizar repositorio de almacenamiento antes de B20 · prioridad 3
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 
@@ -32,7 +33,7 @@
 |---|---|
 | Avance F01 (trabajo / tiempo) | 12 % / 0 % |
 | Semáforo (SPI) | ⚪ sin datos — |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-18 (+14 d) |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-22 (+18 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
@@ -50,13 +51,12 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 16 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B29 |
+| Tarjeta | B30 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |
