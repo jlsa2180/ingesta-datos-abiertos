@@ -11,7 +11,8 @@ fixtures versionadas, y regrabarlas exige permiso del PO (make grabar-fixture FU
 | [worldbank/](worldbank/) | #1 World Bank Open Data — Indicators API | `json_api` |
 | [hdx/](hdx/) | #2 Humanitarian Data Exchange (CKAN) | `ckan` |
 | [nyc_socrata/](nyc_socrata/) | #3 NYC Open Data (SODA) | `socrata` |
-| [owid_csv/](owid_csv/) | #4 Our World in Data — `owid-co2-data.csv` | `archivo` (CSV) |
+| [owid_csv/](owid_csv/) | #4 Our World in Data — `owid-co2-data.csv` | `archivo_csv` |
+| [owid_xlsx/](owid_xlsx/) | #4 Our World in Data — equivalente XLSX de la muestra | `archivo_excel` |
 | [wikipedia_tabla/](wikipedia_tabla/) | #5 Wikipedia — PIB por país (tabla HTML) | `tabla_html` |
 
 Empiezan como **marcador pendiente de grabar**: la captura contra la fuente real
