@@ -14,5 +14,7 @@ fixtures versionadas, y regrabarlas exige permiso del PO (make grabar-fixture FU
 | [owid_csv/](owid_csv/) | #4 Our World in Data — `owid-co2-data.csv` | `archivo` (CSV) |
 | [wikipedia_tabla/](wikipedia_tabla/) | #5 Wikipedia — PIB por país (tabla HTML) | `tabla_html` |
 
-Todas empiezan como **marcador pendiente de grabar**: la captura contra la fuente
-real requiere permiso del PO (`make grabar-fixture FUENTE=<carpeta>`).
+Empiezan como **marcador pendiente de grabar**: la captura contra la fuente real
+requiere permiso del PO (`make grabar-fixture FUENTE=<carpeta>`). Hasta entonces,
+una fixture puede ser **sintética**: redactada a mano con la forma documentada de
+la API (así está `worldbank/` desde B09); se regraba cuando el PO lo autorice.
