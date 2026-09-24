@@ -1,17 +1,17 @@
 # B09 — Conector: API JSON genérica con configuración declarativa
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 5
 CUBRE: O1
 PRUEBAS: P11
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
-INICIO: —
+INICIO: 2026-09-24
 CIERRE: —
-RAMA: —
+RAMA: feat/B09-api-json
 BLOQUEO: —
 APROBADO: —
 VERSION: —

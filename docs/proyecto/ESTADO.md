@@ -6,7 +6,7 @@
 
 ## Tarea autorizada actual (En curso)
 
-- —
+- **B09** — Conector: API JSON genérica con configuración declarativa · GLM 5.3 Flash · desde 2026-09-24 · [tarjeta](tarjetas/B09-conector-api-json-generica-con-configuracion-decla.md)
 
 ## En revisión
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -51,7 +51,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 8 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
