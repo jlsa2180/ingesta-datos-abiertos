@@ -94,6 +94,36 @@ Hallazgos:
 Veredicto: CAMBIOS   (bloqueante: 1; el resto, menores para esta ronda o notas)
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (migración, transacciones, auditoría)   Commit/rama revisada: 7ecec5d · feat/B30-historial-rutas vs main
+Verificación: make verificar test → verde (verificar: 0 errores, 3 avisos ajenos CE1/CE3/NFR3; atlas OK; 85 pruebas, cobertura 98 %). Además, sondas propias sobre BD temporal fuera del repo (working tree limpio tras ellas).
+Criterios de la tarjeta: cumplidos 1-8
+  Hallazgos de la ronda 1, reproducidos:
+  1. REPLACE: `INSERT OR REPLACE` con el mismo id → rechazado («no se permite REPLACE»); `REPLACE INTO` con id nuevo y misma (campo_id, secuencia) → rechazado (era la vía que
+     escapaba a un trigger solo por id); UPDATE y DELETE siguen rechazados; el evento inicial queda intacto. Resuelto.
+  2. Rollback: cubiertos los dos sentidos (fallo antes de anexar y fallo DESPUÉS de anexar el evento, ambos con estado idéntico tras revertir), el alta atómica, y un fallo real del
+     CHECK de BD (origen 'pirata' saltando la validación previa → IntegrityError y nada persistido). En sonda propia, CHECK de origen y de actor vacío también rechazan. Resuelto.
+  3. Husos: reloj +05:00 (10:00 → 05:00Z), UTC (08:00Z) y −03:00 (10:00 → 13:00Z) se persisten en UTC y la consulta los devuelve en orden cronológico correcto; un reloj sin huso
+     se rechaza con ValueError sin escribir nada (ruta y eventos intactos). Resuelto.
+  4. Secuencia: columna `secuencia` explícita, `UNIQUE (campo_id, secuencia)`, MAX+1 dentro de la transacción; orden `fecha, secuencia`; un campo legado sin eventos arranca en 1. Resuelto.
+  5. Lectura dentro de BEGIN IMMEDIATE: `self.campo()` va dentro de `with self.transaccion()`. Sondado con dos conexiones: la segunda queda bloqueada («database is locked») mientras
+     la primera tiene la transacción y, al recuperar el turno, lee la ruta ya confirmada y encadena bien (None→$.1, $.2→$.3). Resuelto.
+  6. No-op: repetir la ruta vigente devuelve el campo sin anexar evento (comprobado con sonda y con la prueba, también None→None). Resuelto.
+  7. Nota para B09: documentada en CONTRATOS (NOTA-PARA-B09), INTERFACES (USADO-POR) y SUB-catalogo; sondado que anidar `transaccion()` sigue fallando («cannot start a
+     transaction within a transaction»), coherente con lo documentado. Resuelto.
+  Migración 2 aditiva: `git diff main...HEAD` sobre migraciones.py solo tiene líneas añadidas (ninguna eliminada): la migración 1 no se toca. La migración 2 (aún sin publicar, VERSION —) se
+  editó respecto a e4908c0 con la decisión del PO que consta en la nota del desarrollador; respecto a main sigue siendo una migración nueva y aditiva. Reapertura desde una BD de la
+  migración 1 → [1, 2], idempotente, sin inventar eventos, y el primer cambio de un campo legado registra ($.vieja → $.nueva).
+  Inmutabilidad: 3 triggers (BEFORE INSERT anti-REPLACE, BEFORE UPDATE, BEFORE DELETE) más CHECK de actor y origen; sin nuevas vías de escritura ni de borrado sobre los eventos.
+  Arquitectura: `catalogo/rutas.py` importa almacenamiento solo bajo TYPE_CHECKING; `fuentes` sin sqlite3; atlas-check OK.
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+ 1. (menor, sin bloquear) Falta una prueba automática de concurrencia (dos conexiones) que fije el hallazgo 5 de la ronda 1; hoy solo lo protege la lectura del código y mi sonda manual.
+    Sugerido para una tarjeta técnica o para B09, no para esta.
+ Nota para B09: ver NOTA-PARA-B09 (llamar a `crear_campo`/`cambiar_ruta_extraccion` por separado, sin transacción propia envolvente).
+Veredicto: VISTO BUENO   (técnico; el cierre y APROBADO son del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
