@@ -68,15 +68,44 @@ def test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo(
         clave=("pais", "anio"),
         cortesia={"timeout": 5},
     )
-    # el Repositorio satisface ReceptorCampos de forma estructural: por ahí se entrega
-    # el mapeo de campos, sin que fuentes persista nada por su cuenta
-    fuente = FuenteJsonApi(receptor_campos=repo)
+    # el usuario ya editó un campo a mano: la entrega del mapeo debe preservar su
+    # edición (nombre_visible, incluido) y solo actualizarle la ruta
+    repo.crear_campo(
+        origen.id,
+        "pais",
+        "País (editado)",
+        ruta_extraccion="country.id",
+        incluido=False,
+        actor="po",
+        motivacion="edición manual previa a la primera ingesta",
+        origen_cambio="manual",
+    )
+    # el Repositorio implementa INTF-catalogo-rutas-extraccion: por ahí se entrega el
+    # mapeo, con contexto de auditoría del llamador y sin que fuentes persista nada
+    fuente = FuenteJsonApi(
+        catalogo=repo,
+        actor="ingesta-e2e",
+        motivacion="mapeo declarado en la configuración del origen",
+        origen_cambio="manual",
+    )
 
     primera = ejecutar_ingesta(repo, origen, fuente)
 
     assert conteos(primera) == ("ok_con_cambios", 3, 0, 0)
-    campos = {c.nombre_tecnico: c.ruta_extraccion for c in repo.campos_de(origen.id)}
-    assert campos == {"pais": "country.value", "anio": "date", "poblacion": "value"}
+    campos = {c.nombre_tecnico: c for c in repo.campos_de(origen.id)}
+    assert {tecnico: campo.ruta_extraccion for tecnico, campo in campos.items()} == {
+        "pais": "country.value",
+        "anio": "date",
+        "poblacion": "value",
+    }
+    # lo editado por el usuario sobrevive a la entrega del mapeo
+    assert campos["pais"].nombre_visible == "País (editado)" and campos["pais"].incluido is False
+    eventos = [e for campo in campos.values() for e in repo.historial_rutas_extraccion(campo.id)]
+    del_mapeo = [e for e in eventos if e.actor == "ingesta-e2e"]
+    assert len(del_mapeo) == 3  # una alta por campo del mapeo
+    assert all(e.origen_cambio == "manual" and e.motivacion for e in del_mapeo)
+    assert len(eventos) == 4  # más la edición previa del PO, con su propio contexto
+    assert any(e.actor == "po" for e in eventos)
     filas = {
         fila["pais"]: fila
         for fila in repo.conexion.execute(
@@ -94,6 +123,10 @@ def test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo(
     sin_cambios = ejecutar_ingesta(repo, origen, fuente)
     assert conteos(sin_cambios) == ("ok_sin_cambios", 0, 0, 0)
     assert len(repo.campos_de(origen.id)) == 3  # la relectura no duplica el mapeo
+    eventos = [
+        e for campo in repo.campos_de(origen.id) for e in repo.historial_rutas_extraccion(campo.id)
+    ]
+    assert len(eventos) == 4  # rutas iguales: la reentrega es un no-op, sin eventos nuevos
 
     reloj.avanzar(timedelta(minutes=1))
     con_cambio = ejecutar_ingesta(repo, origen, fuente)

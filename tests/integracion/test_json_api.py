@@ -81,14 +81,29 @@ def configuracion(**cambios) -> dict:
     return declarada
 
 
-class ReceptorFalso:
-    """Receptor de campos que registra las altas, como haría el catálogo."""
+class CatalogoFalso:
+    """Puerto de rutas de extracción de prueba: registra altas y cambios con su contexto.
 
-    def __init__(self) -> None:
-        self.creados: list[tuple[str, str | None]] = []
+    Empieza con los campos que se le siembran (nombre_técnico, ruta) y se comporta
+    como el catálogo real a efectos del conector: lo creado aparece en ``campos_de``
+    y un cambio de ruta a la ya vigente no queda registrado (no-op sin evento).
+    """
+
+    def __init__(self, campos: dict[str, str] | None = None) -> None:
+        self.sembrados = dict(campos or {})
+        self.altas: list[dict] = []
+        self.cambios: list[dict] = []
+        self.consultas = 0
+
+    def _campo(self, tecnico: str, ruta: str | None) -> SimpleNamespace:
+        return SimpleNamespace(id=f"c-{tecnico}", nombre_tecnico=tecnico, ruta_extraccion=ruta)
 
     def campos_de(self, origen_id: str) -> Iterable[object]:
-        return [SimpleNamespace(nombre_tecnico=tecnico) for tecnico, _ruta in self.creados]
+        self.consultas += 1
+        vigentes = {**self.sembrados}
+        for alta in self.altas:
+            vigentes[alta["nombre_tecnico"]] = alta["ruta_extraccion"]
+        return [self._campo(tecnico, ruta) for tecnico, ruta in vigentes.items()]
 
     def crear_campo(
         self,
@@ -100,9 +115,51 @@ class ReceptorFalso:
         tipo_dato: str | None = None,
         ruta_extraccion: str | None = None,
         incluido: bool = True,
+        actor: str = "sistema",
+        motivacion: str = "",
+        origen_cambio: str = "sistema",
     ):
-        self.creados.append((nombre_tecnico, ruta_extraccion))
-        return SimpleNamespace(nombre_tecnico=nombre_tecnico, ruta_extraccion=ruta_extraccion)
+        self.altas.append(
+            dict(
+                origen_id=origen_id,
+                nombre_tecnico=nombre_tecnico,
+                nombre_visible=nombre_visible,
+                ruta_extraccion=ruta_extraccion,
+                actor=actor,
+                motivacion=motivacion,
+                origen_cambio=origen_cambio,
+            )
+        )
+        return self._campo(nombre_tecnico, ruta_extraccion)
+
+    def cambiar_ruta_extraccion(
+        self,
+        campo_id: str,
+        ruta_nueva: str | None,
+        *,
+        actor: str,
+        motivacion: str,
+        origen_cambio: str,
+    ):
+        self.cambios.append(
+            dict(
+                campo_id=campo_id,
+                ruta_nueva=ruta_nueva,
+                actor=actor,
+                motivacion=motivacion,
+                origen_cambio=origen_cambio,
+            )
+        )
+        return SimpleNamespace(id=campo_id, ruta_extraccion=ruta_nueva)
+
+    def historial_rutas_extraccion(self, campo_id: str) -> list[object]:
+        return []
+
+
+def test_el_doble_de_catalogo_satisface_el_puerto_real():
+    from ingesta.catalogo import PuertoRutasExtraccion
+
+    assert isinstance(CatalogoFalso(), PuertoRutasExtraccion)
 
 
 def test_recorre_todas_las_paginas_de_la_fixture_conservando_tipos_y_nulos(respx_mock):
@@ -195,6 +252,10 @@ def test_nan_e_infinito_se_rechazan_sin_producir_json_no_estandar(respx_mock, no
         ({"url": "api.worldbank.test/v2/datos"}, "URL no válida"),
         ({"url": "ftp://api.worldbank.test/v2/datos"}, "URL no válida"),
         ({"url": ""}, "URL no válida"),
+        # la query de la URL se perdería al añadir los parámetros (httpx la sustituye):
+        # se rechaza y se manda a declarar esos valores en parametros (hallazgo 1)
+        ({"url": f"{URL}?formato=json"}, "parametros"),
+        ({"url": f"{URL}?formato=json&per_page=50"}, "parametros"),
         ({"tipo": "ckan"}, "no gestiona el tipo"),
         ({"configuracion_extraccion": {"metodo": "POST", "ruta_registros": "[1]"}}, "metodo"),
         ({"configuracion_extraccion": {}}, "ruta_registros"),
@@ -389,22 +450,274 @@ def test_paginas_max_corta_un_recorrido_que_no_termina(respx_mock):
         list(FuenteJsonApi().leer(origen(configuracion_extraccion=declarada)))
 
 
-def test_entrega_el_mapeo_de_campos_al_receptor_y_no_duplica_existentes(respx_mock):
+def test_paginas_max_cuenta_todas_las_peticiones_incluida_la_pagina_vacia_final(respx_mock):
+    # 2 páginas de datos + la vacía final: justo el límite de 3 → recorrido completo
+    ruta = respx_mock.get(URL).mock(
+        side_effect=[
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=fixture("pagina_2.json")),
+            Response(200, json=fixture("pagina_vacia.json")),
+        ]
+    )
+    declarada = configuracion(
+        paginacion={
+            "parametro_pagina": "page",
+            "parametro_tamano": "per_page",
+            "tamano_pagina": 2,
+            "paginas_max": 3,
+        }
+    )
+
+    filas = list(FuenteJsonApi().leer(origen(configuracion_extraccion=declarada)))
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia", "Alemania"]
+    assert len(ruta.calls) == 3  # 2 de datos + la vacía final: el límite las incluye
+
+
+def test_paginas_max_que_no_deja_hueco_para_la_vacia_final_da_error(respx_mock):
+    # 2 páginas de datos con paginas_max=2: la vacía no cabría → error en cuanto se
+    # alcanza el límite, sin pedir una tercera página
+    ruta = respx_mock.get(URL).mock(
+        side_effect=[
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=fixture("pagina_2.json")),
+            Response(200, json=fixture("pagina_1.json")),  # delataría una petición de más
+        ]
+    )
+    declarada = configuracion(
+        paginacion={
+            "parametro_pagina": "page",
+            "parametro_tamano": "per_page",
+            "tamano_pagina": 2,
+            "paginas_max": 2,
+        }
+    )
+
+    with pytest.raises(ErrorPaginacion, match="paginas_max"):
+        list(FuenteJsonApi().leer(origen(configuracion_extraccion=declarada)))
+
+    assert len(ruta.calls) == 2
+
+
+def test_entrega_el_mapeo_al_catalogo_crea_los_que_faltan_y_no_duplica(respx_mock):
     respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
-    receptor = ReceptorFalso()
-    fuente = FuenteJsonApi(receptor_campos=receptor)
+    catalogo = CatalogoFalso()
+    fuente = FuenteJsonApi(catalogo=catalogo)
     declarada = configuracion(parametros={}, paginacion=None)
 
     list(fuente.leer(origen(configuracion_extraccion=declarada)))
     list(fuente.leer(origen(configuracion_extraccion=declarada)))
 
     # creó los cuatro campos del mapeo con su ruta y, en la segunda lectura, no duplicó
-    assert receptor.creados == [
-        ("pais", "country.value"),
-        ("anio", "date"),
-        ("poblacion", "value"),
-        ("decimal", "decimal"),
+    assert [alta["nombre_tecnico"] for alta in catalogo.altas] == [
+        "pais",
+        "anio",
+        "poblacion",
+        "decimal",
     ]
+    assert [alta["ruta_extraccion"] for alta in catalogo.altas] == [
+        "country.value",
+        "date",
+        "value",
+        "decimal",
+    ]
+    assert catalogo.cambios == []  # nada que actualizar: sin eventos de cambio
+
+
+def test_actualiza_solo_la_ruta_de_los_existentes_y_preserva_lo_editado(respx_mock):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    # pais existe con otra ruta (a actualizar); anio ya tiene la vigente (no-op);
+    # poblacion y decimal faltan (altas)
+    catalogo = CatalogoFalso(campos={"pais": "country.id", "anio": "date"})
+    fuente = FuenteJsonApi(
+        catalogo=catalogo,
+        actor="importador",
+        motivacion="carga inicial del mapeo declarado",
+        origen_cambio="importacion",
+    )
+    declarada = configuracion(parametros={}, paginacion=None)
+
+    list(fuente.leer(origen(configuracion_extraccion=declarada)))
+
+    assert [alta["nombre_tecnico"] for alta in catalogo.altas] == ["poblacion", "decimal"]
+    assert [(c["campo_id"], c["ruta_nueva"]) for c in catalogo.cambios] == [
+        ("c-pais", "country.value")
+    ]
+    cambio = catalogo.cambios[0]
+    assert (cambio["actor"], cambio["origen_cambio"]) == ("importador", "importacion")
+    assert cambio["motivacion"] == "carga inicial del mapeo declarado"
+    # las altas llevan el mismo contexto auditado del llamador
+    assert all(
+        alta["actor"] == "importador" and alta["origen_cambio"] == "importacion"
+        for alta in catalogo.altas
+    )
+
+
+def test_cada_campo_se_entrega_en_una_operacion_separada_sin_envoltorio(respx_mock):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    catalogo = CatalogoFalso(campos={"pais": "otra"})
+    fuente = FuenteJsonApi(catalogo=catalogo)
+    declarada = configuracion(parametros={}, paginacion=None)
+
+    list(fuente.leer(origen(configuracion_extraccion=declarada)))
+
+    # 1 alta + 1 cambio invocados uno a uno: el conector no abre transacción alguna
+    # (la atomicidad es individual por campo, no de lote)
+    assert len(catalogo.altas) + len(catalogo.cambios) == 4
+
+
+def test_el_mapeo_se_entrega_solo_tras_recibir_y_validar_la_primera_pagina(respx_mock):
+    huella: list[str] = []
+
+    def _servir(request):
+        huella.append("http")
+        return Response(200, json=fixture("pagina_1.json"))
+
+    respx_mock.get(URL).mock(side_effect=_servir)
+    catalogo = CatalogoFalso()
+    consulta_llana = catalogo.campos_de
+    catalogo.campos_de = lambda origen_id: (huella.append("entrega"), consulta_llana(origen_id))[1]
+    declarada = configuracion(parametros=None, paginacion=None)
+
+    list(FuenteJsonApi(catalogo=catalogo).leer(origen(configuracion_extraccion=declarada)))
+
+    # la primera petición va antes que la entrega del mapeo
+    assert huella == ["http", "entrega"]
+
+
+@pytest.mark.parametrize("fallo", ["http", "json"])
+def test_una_primera_pagina_invalida_no_toca_el_catalogo(respx_mock, fallo):
+    if fallo == "http":
+        respx_mock.get(URL).mock(side_effect=Response(500, json={}))
+    else:
+        respx_mock.get(URL).mock(
+            side_effect=Response(
+                200,
+                content=(FIXTURES / "malformado.json").read_bytes(),
+                headers={"content-type": "application/json"},
+            )
+        )
+    catalogo = CatalogoFalso()
+
+    with pytest.raises(ErrorLectura):
+        list(
+            FuenteJsonApi(catalogo=catalogo).leer(origen(configuracion_extraccion=configuracion()))
+        )
+
+    assert catalogo.consultas == 0  # ni siquiera preguntó por los campos existentes
+
+
+def test_sin_puerto_de_catalogo_no_se_toca_el_catalogo_y_la_lectura_funciona(respx_mock):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    declarada = configuracion(parametros={}, paginacion=None)
+
+    filas = list(FuenteJsonApi().leer(origen(configuracion_extraccion=declarada)))
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia"]
+
+
+def test_sin_mapeo_el_puerto_inyectado_no_se_consulta_ni_se_escribe(respx_mock):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    catalogo = CatalogoFalso()
+
+    filas = list(
+        FuenteJsonApi(catalogo=catalogo).leer(
+            origen(configuracion_extraccion={"ruta_registros": "[1]"})
+        )
+    )
+
+    assert filas
+    assert catalogo.consultas == 0 and catalogo.altas == [] and catalogo.cambios == []
+
+
+@pytest.mark.parametrize("existente,declarado", [("Pais", "pais"), ("pais", "Pais")])
+def test_una_colision_normalizada_con_el_catalogo_se_rechaza_antes_de_escribir(
+    respx_mock, existente, declarado
+):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    catalogo = CatalogoFalso(campos={existente: "country.id"})
+    # anio sería nuevo: no debe darse de alta tampoco, el rechazo va antes de escribir nada
+    declarada = configuracion(
+        parametros={}, paginacion=None, mapeo={declarado: "country.value", "anio": "date"}
+    )
+
+    with pytest.raises(ErrorConfiguracion, match="colisiona normalizado"):
+        list(FuenteJsonApi(catalogo=catalogo).leer(origen(configuracion_extraccion=declarada)))
+
+    assert catalogo.altas == [] and catalogo.cambios == []
+
+
+@pytest.mark.parametrize(
+    "contexto, detalle",
+    [
+        ({"origen_cambio": "importacion"}, "motivación"),
+        ({"actor": "", "motivacion": "m", "origen_cambio": "manual"}, "actor"),
+        ({"actor": "a", "motivacion": " ", "origen_cambio": "manual"}, "motivación"),
+        ({"actor": "a", "motivacion": "m", "origen_cambio": "otro"}, "Origen del cambio"),
+    ],
+)
+def test_un_contexto_de_cambio_invalido_se_rechaza_antes_de_nada(contexto, detalle):
+    with pytest.raises(ValueError, match=detalle):
+        FuenteJsonApi(catalogo=CatalogoFalso(), **contexto)
+
+
+def test_el_contexto_de_importacion_exige_actor_y_motivacion_y_llegan_al_catalogo(respx_mock):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    catalogo = CatalogoFalso()
+    declarada = configuracion(parametros={}, paginacion=None, mapeo={"pais": "country.value"})
+
+    list(
+        FuenteJsonApi(
+            catalogo=catalogo,
+            actor="cargador-de-configuracion",
+            motivacion="importación del mapeo_worldbank.yaml",
+            origen_cambio="importacion",
+        ).leer(origen(configuracion_extraccion=declarada))
+    )
+
+    assert catalogo.altas[0]["actor"] == "cargador-de-configuracion"
+    assert catalogo.altas[0]["motivacion"] == "importación del mapeo_worldbank.yaml"
+    assert catalogo.altas[0]["origen_cambio"] == "importacion"
+
+
+class ClienteEspia:
+    """Cliente HTTP mínimo que apunta el timeout de cada petición que recibe."""
+
+    def __init__(self, respuesta: httpx.Response) -> None:
+        self._respuesta = respuesta
+        self.timeouts: list[httpx.Timeout | None] = []
+
+    def get(self, url, params=None, **extra):
+        self.timeouts.append(extra.get("timeout"))
+        return self._respuesta
+
+
+def test_el_timeout_de_cortesia_llega_al_cliente_inyectado():
+    respuesta = httpx.Response(
+        200, json=fixture("pagina_1.json"), request=httpx.Request("GET", URL)
+    )
+    cliente = ClienteEspia(respuesta)
+    declarada = configuracion(parametros=None, paginacion=None)
+
+    list(
+        FuenteJsonApi(cliente=cliente).leer(
+            origen(configuracion_extraccion=declarada, cortesia={"timeout": 7})
+        )
+    )
+
+    assert cliente.timeouts == [httpx.Timeout(7)]
+
+
+def test_sin_cortesia_el_cliente_inyectado_conserva_su_timeout_propio():
+    respuesta = httpx.Response(
+        200, json=fixture("pagina_1.json"), request=httpx.Request("GET", URL)
+    )
+    cliente = ClienteEspia(respuesta)
+    declarada = configuracion(parametros=None, paginacion=None)
+
+    list(FuenteJsonApi(cliente=cliente).leer(origen(configuracion_extraccion=declarada)))
+
+    assert cliente.timeouts == [None]
 
 
 def test_los_errores_de_lectura_son_de_la_familia_error_lectura(respx_mock):
