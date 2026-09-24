@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
@@ -37,7 +36,7 @@
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
-| Cumplimiento del plan diario (10 días) | 33 % |
+| Cumplimiento del plan diario (10 días) | 60 % |
 | Retrabajo (tarjetas con >1 ronda) | 27 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
@@ -51,7 +50,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 6 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
