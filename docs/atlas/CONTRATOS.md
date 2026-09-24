@@ -12,7 +12,7 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 | CONTRACT-publicacion-atomica | Una versión se publica completa o no se publica: destino + EstadoFila quedan como estaban ante fallo | `src/ingesta/almacenamiento/publicar.py:12` | tests/integracion/test_transaccion.py, test_destinos.py | alto |
 | CONTRACT-esquema-versionado | El esquema del plano de control solo cambia con migraciones nuevas y ordenadas; una aplicada nunca se edita | `src/ingesta/almacenamiento/migraciones.py:93` | tests/integracion/test_repositorio.py | alto |
 | CONTRACT-destinos-paridad | La exportación de lo vigente da las mismas columnas y filas sea cual sea el destino | `src/ingesta/almacenamiento/destino.py` (`_evolucionar_columnas` compartida) | tests/integracion/test_destinos.py | medio |
-| CONTRACT-historial-rutas-atomico | La ruta vigente y su evento auditable se confirman o revierten juntos; los eventos son inmutables | FUTURO B30: puerto de `catalogo` + plano de control en `almacenamiento` | pruebas de integración de B30 | alto |
+| CONTRACT-historial-rutas-atomico | La ruta vigente y su evento auditable se confirman o revierten juntos; los eventos son inmutables | `src/ingesta/almacenamiento/_catalogo.py:217` + migración 2 (`migraciones.py:99`) | tests/integracion/test_historial_rutas.py | alto |
 | CONTRACT-cambios-por-hash | La clave de fila sale siempre de `Origen.clave` (o del hash de fila si no hay); el hash es determinista; la ejecución termina en un estado final exacto con conteos completos | `src/ingesta/nucleo/cambios.py`, `src/ingesta/nucleo/ejecutor.py` | tests/unit/test_hash.py (P12), tests/e2e/test_cambio_detectado.py (P01) | alto |
 
 ## CONTRACT-identificadores-sql
@@ -62,14 +62,13 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 ## CONTRACT-historial-rutas-atomico
 
 - ID: CONTRACT-historial-rutas-atomico
-- RUTA: src/ingesta/almacenamiento/_catalogo.py
-- IMPLEMENTACION: FUTURO, NO IMPLEMENTADO; B30 añadirá aquí el adaptador del plano de control
+- RUTA: src/ingesta/almacenamiento/_catalogo.py:217
 - ENUNCIADO: toda alta o cambio de `Campo.ruta_extraccion` anexa exactamente un evento inmutable en la misma transacción; un fallo no puede dejar ruta sin evento ni evento sin ruta.
 - POR-QUE: B09 modificará mapeos declarativos y el catálogo debe explicar quién cambió cada ruta, por qué y desde qué canal.
-- SE-HACE-CUMPLIR-EN: migración y adaptador del plano de control de B30, detrás de INTF-catalogo-rutas-extraccion.
-- PROBADO-POR: FUTURO B30: rollback en ambos sentidos, rechazo de metadatos incompletos, inmutabilidad y consulta cronológica.
+- SE-HACE-CUMPLIR-EN: la migración 2 (`campo_ruta_evento` con triggers que abortan UPDATE y DELETE) y `crear_campo`/`cambiar_ruta_extraccion` en `_catalogo.py`, que validan el contexto antes de escribir y comparten la única `transaccion()`, detrás de INTF-catalogo-rutas-extraccion.
+- PROBADO-POR: tests/integracion/test_historial_rutas.py (rollback en ambos sentidos con fallo inyectado, rechazo de metadatos incompletos, inmutabilidad ante UPDATE y DELETE, consulta cronológica determinista y reapertura de una BD de la migración 1).
 - SI-SE-ROMPE: el mapeo vigente deja de ser auditable o el historial declara un cambio que nunca ocurrió.
-- VERIFICADO: 2026-09-24 (contrato definido; implementación pendiente)
+- VERIFICADO: 2026-09-24
 
 ## CONTRACT-cambios-por-hash
 

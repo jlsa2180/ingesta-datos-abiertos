@@ -1,6 +1,6 @@
 # B30 — Historial auditable de cambios en rutas de extracción
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 4
@@ -65,9 +65,23 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: historial inmutable y consultable de `Campo.ruta_extraccion`: migración 2
+  (`campo_ruta_evento`, con triggers que rechazan UPDATE y DELETE), puerto
+  INTF-catalogo-rutas-extraccion en `catalogo` (`PuertoRutasExtraccion`,
+  `EventoRutaExtraccion`, `ORIGENES_CAMBIO`, `validar_contexto_cambio`) y en
+  `Repositorio`: `cambiar_ruta_extraccion` y `historial_rutas_extraccion`.
+- Impacto en comportamiento: `crear_campo` anexa ahora el primer evento del historial en
+  la misma transacción del alta (actor/origen `sistema` por defecto; `importacion`/`manual`
+  exigen motivación); cambiar una ruta exige actor y motivación no vacíos y origen válido,
+  y confirma ruta y evento juntos (rollback en ambos sentidos); la consulta devuelve
+  registros inmutables en orden cronológico determinista (fecha + rowid). Los campos
+  creados antes de la migración no inventan eventos (historial vacío hasta su primer
+  cambio). `fuentes` puede consumir el puerto de `catalogo` sin SQL.
+- Atlas actualizado: generado · subsistemas/catalogo.md (nueva) · subsistemas/almacenamiento.md ·
+  INTERFACES (INTF-catalogo-rutas-extraccion, API-almacenamiento-repositorio) ·
+  CONTRATOS CONTRACT-historial-rutas-atomico · INDEX.md. Nota: `modelos.py`,
+  `repositorio.py` y `__init__.py` de almacenamiento no necesitaron cambios (los tipos
+  del puerto viven en `catalogo`; la fachada no exportó nada nuevo).
 
 ## Notas
 
@@ -75,3 +89,5 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 
 - 2026-09-24 · Preparada como dependencia previa de B09. La interfaz pertenece a `catalogo`; `fuentes` puede consumir ese puerto, pero sigue sin persistir ni conocer SQL. B09 permanece Listo y sin iniciar.
   ⏱ proceso: 15 min · 📖 leídos: ESTADO, roadmap F01, B09, definición técnica (arquitectura/modelo), SUB-almacenamiento, interfaces, contratos, dependencias, `_catalogo.py`, modelos y migraciones · ⚠️ fricción: la regla previa prohibía `fuentes` → `catalogo` pese a que B09 ya debía entregar cambios al catálogo
+- 2026-09-24 · Implementados los ocho criterios: migración 2 aditiva con triggers de inmutabilidad, alta con primer evento atómico, cambio transaccional con validación previa, consulta cronológica (fecha + rowid) con tipos congelados, y pruebas de rollback con fallo inyectado, UPDATE/DELETE rechazados y reapertura de una BD de la migración 1. B09 sigue detenida con CAMBIOS, sin tocar.
+  ⏱ proceso: 95 min · 📖 leídos: ficha desarrollador, B30, SUB-almacenamiento, SUB-catalogo (plantilla), INTERFACES, CONTRATOS, DEPENDENCIAS, INDEX, definición técnica §Arquitectura/§Modelo, ADR-0003, `_catalogo.py`, `_versiones.py`, `migraciones.py`, `modelos.py`, `repositorio.py`, test_repositorio, test_fachada_repositorio, conftest/ayudas, kit.mk, atlas.py · ⚠️ fricción: la superficie pública fija por test (B29) y la ordenación de imports de ruff exigieron ajustes menores; el evento guarda `rowid` como desempate, decisión documentada en el atlas.

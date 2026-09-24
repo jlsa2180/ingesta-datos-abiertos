@@ -7,20 +7,22 @@
 | Subsistema | Código | Pruebas |
 |---|---|---|
 | almacenamiento | 11 | 0 |
-| catalogo | 1 | 0 |
+| catalogo | 2 | 0 |
 | config | 1 | 0 |
 | fuentes | 1 | 0 |
 | nucleo | 3 | 0 |
 | paquete | 1 | 0 |
-| pruebas | 0 | 17 |
+| pruebas | 0 | 18 |
 | web | 1 | 0 |
 
-Símbolos públicos: 34 · Dependencias internas: 0 · Relaciones prueba→código: 1
+Símbolos públicos: 37 · Dependencias internas: 2 · Relaciones prueba→código: 1
 
 ## Dependencias entre subsistemas
 
 | Origen | Destino | Nº imports | Permitida |
 |---|---|---|---|
+| almacenamiento | catalogo | 1 | sí |
+| catalogo | almacenamiento | 1 | sí |
 
 ## Pendientes de higiene
 
