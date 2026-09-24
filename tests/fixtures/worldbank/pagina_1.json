@@ -1,0 +1,25 @@
+[
+  {"page": 1, "pages": 2, "per_page": 2, "total": 3},
+  [
+    {
+      "indicator": {"id": "SP.POP.TOTL", "value": "Population, total"},
+      "country": {"id": "ES", "value": "España"},
+      "countryiso3code": "ESP",
+      "date": "2023",
+      "value": 48373361,
+      "unit": "",
+      "obs_status": "",
+      "decimal": 1
+    },
+    {
+      "indicator": {"id": "SP.POP.TOTL", "value": "Population, total"},
+      "country": {"id": "FR", "value": "Francia"},
+      "countryiso3code": "FRA",
+      "date": "2023",
+      "value": 68172368,
+      "unit": "",
+      "obs_status": "",
+      "decimal": 1
+    }
+  ]
+]

@@ -8,7 +8,7 @@ Cómo viaja una petición o un dato por el sistema: qué se toca, en qué orden 
 
 | ID | Flujo | Disparador | Subsistemas | Prueba E2E |
 |---|---|---|---|---|
-| FLOW-ingesta-con-cambio | Ingesta de un origen con detección de cambios por hash | `ejecutar_ingesta` (manual hoy; programada en B22) | nucleo → almacenamiento (datos vía `Fuente`, B09) | tests/e2e/test_cambio_detectado.py |
+| FLOW-ingesta-con-cambio | Ingesta de un origen con detección de cambios por hash | `ejecutar_ingesta` (manual hoy; programada en B22) | nucleo → fuentes → almacenamiento (datos vía `Fuente`) | tests/e2e/test_cambio_detectado.py, test_ingesta_json_api.py |
 
 ## FLOW-ingesta-con-cambio
 
@@ -20,7 +20,7 @@ Cómo viaja una petición o un dato por el sistema: qué se toca, en qué orden 
 | Paso | Dónde (`ruta:línea`) | Qué pasa | Si falla… |
 |---|---|---|---|
 | 1 | `src/ingesta/nucleo/ejecutor.py:45` | Abre `Ejecucion` (`iniciar_ejecucion`) | no hay origen: `KeyError` del plano de control |
-| 2 | `src/ingesta/nucleo/ejecutor.py:22` | La `Fuente` entrega las filas crudas del origen | excepción → ejecución en `error` con detalle, sin conteos |
+| 2 | `src/ingesta/nucleo/ejecutor.py:22` | La `Fuente` entrega las filas crudas del origen (json_api: `FuenteJsonApi` recorre las páginas de la API) | excepción → ejecución en `error` con detalle, sin conteos |
 | 3 | `src/ingesta/nucleo/cambios.py:69` | Clave canónica (de `Origen.clave`) y hash por fila; compara con `estado_fila`; calcula hash de archivo | clave ausente, duplicada o valor no serializable → ejecución en `error` |
 | 4 | `src/ingesta/nucleo/ejecutor.py:74` | Entrada vacía → `error` (política: no publica ni elimina) | — |
 | 5 | `src/ingesta/almacenamiento/publicar.py:12` | `publicar_version`: escritura atómica del destino + `VersionDatos` + `EstadoFila` + retención `versiones_max` | la versión anterior sigue vigente y la ejecución queda en `error` |

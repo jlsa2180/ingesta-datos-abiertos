@@ -23,7 +23,7 @@ La regla: lo que se puede deducir del código lo genera la máquina; lo que exig
 
 | Subsistema | Ficha | Resumen de una línea | Riesgo |
 |---|---|---|---|
-| fuentes | `subsistemas/fuentes.md` (se crea con B09) | conectores: interfaz `Fuente` + json_api, ckan, archivo, tabla_html | alto |
+| fuentes | [subsistemas/fuentes.md](subsistemas/fuentes.md) | conectores: json_api (B09); interfaz `Fuente`; ckan, socrata, archivo y tabla_html pendientes | alto |
 | nucleo | [subsistemas/nucleo.md](subsistemas/nucleo.md) | ejecutor, scheduler, detección de cambios por hash, salud | alto |
 | almacenamiento | [subsistemas/almacenamiento.md](subsistemas/almacenamiento.md) | interfaz `Repositorio` + SQLite (WAL) + export CSV; único que toca SQL | alto |
 | catalogo | [subsistemas/catalogo.md](subsistemas/catalogo.md) | puertos y tipos públicos del catálogo: historial de rutas de extracción (B30); bundle de exportación pendiente | medio |

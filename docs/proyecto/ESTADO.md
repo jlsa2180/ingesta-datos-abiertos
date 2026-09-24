@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B09** — Conector: API JSON genérica con configuración declarativa · ronda 2
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -52,7 +52,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 9 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 

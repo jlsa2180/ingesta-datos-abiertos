@@ -47,12 +47,12 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ID: INTF-catalogo-rutas-extraccion
 - RUTA: src/ingesta/catalogo/rutas.py:75
 - ESTADO: experimental
-- FIRMA: `PuertoRutasExtraccion` (Protocol, runtime-checkable): `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True, actor="sistema", motivacion="", origen_cambio="sistema")`, `cambiar_ruta_extraccion(campo_id, ruta_nueva, *, actor, motivacion, origen_cambio)`, `historial_rutas_extraccion(campo_id) -> list[EventoRutaExtraccion]`; tipos en `ingesta.catalogo` (`EventoRutaExtraccion` congelado, `ORIGENES_CAMBIO = ("manual","importacion","sistema")`, `validar_contexto_cambio`)
-- PROPOSITO: permitir que `fuentes` entregue cambios de mapeo al catálogo sin importar SQL ni `almacenamiento`.
+- FIRMA: `PuertoRutasExtraccion` (Protocol, runtime-checkable): `campos_de(origen_id) -> list[CampoRegistro]`, `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True, actor="sistema", motivacion="", origen_cambio="sistema")`, `cambiar_ruta_extraccion(campo_id, ruta_nueva, *, actor, motivacion, origen_cambio)`, `historial_rutas_extraccion(campo_id) -> list[EventoRutaExtraccion]`; tipos en `ingesta.catalogo` (`EventoRutaExtraccion` congelado, `ORIGENES_CAMBIO = ("manual","importacion","sistema")`, `validar_contexto_cambio`)
+- PROPOSITO: permitir que `fuentes` entregue y cuadre su mapeo con el catálogo —consulta lo existente, alta de lo que falta y actualización de rutas— sin importar SQL ni `almacenamiento`.
 - IMPLEMENTACION: `Repositorio` (almacenamiento) sobre el plano de control; la consulta y los eventos usan los tipos de este puerto.
 - EFECTOS: cada alta o cambio confirma la ruta vigente y su evento en una sola transacción; el historial queda append-only (rechaza UPDATE y DELETE, y también INSERT OR REPLACE/REPLACE: un trigger BEFORE INSERT corta cualquier insert que repita un id o la secuencia del campo); las fechas se persisten normalizadas a UTC y la consulta ordena por fecha + secuencia explícita; cambiar a la ruta ya vigente es un no-op sin evento.
-- USADO-POR: B09 y futuros importadores/editores de mapeos (B09 debe invocar las operaciones auditadas por separado: `transaccion()` usa BEGIN IMMEDIATE y no anida, así que no envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia); implementado por almacenamiento (`_catalogo.py`).
-- PROBADO-POR: tests/integracion/test_historial_rutas.py (incluye la conformidad estructural del `Repositorio` con el protocolo).
+- USADO-POR: B09 (`FuenteJsonApi` entrega el mapeo tras validar la primera página: crea los campos que faltan, actualiza solo `ruta_extraccion` de los existentes —nunca `nombre_visible` ni `incluido`— y rechaza colisiones normalizadas antes de escribir; invoca las operaciones auditadas por separado: `transaccion()` usa BEGIN IMMEDIATE y no anida, así que no envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia) y futuros importadores/editores de mapeos (B23); implementado por almacenamiento (`_catalogo.py`).
+- PROBADO-POR: tests/integracion/test_historial_rutas.py (incluye la conformidad estructural del `Repositorio` con el protocolo); tests/integracion/test_json_api.py (el doble del conector satisface el puerto) y tests/e2e/test_ingesta_json_api.py (con el `Repositorio` real).
 - CONTRATOS: CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado
 - NO-DEBE: exponer conexiones, sentencias o filas SQL; permitir reescribir o borrar eventos.
 - RIESGO: alto
@@ -126,15 +126,15 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ESTADO: produccion
 - FIRMA: `Fuente` (Protocol): `leer(origen: OrigenRegistro) -> Iterable[Mapping[str, object]]`
 - PROPOSITO: lo que nucleo le pide a un conector: recorrer las filas crudas de un origen, sin persistir nada.
-- IMPLEMENTACIONES: los conectores de `fuentes` (B09: json_api, ckan, socrata, archivo_csv, archivo_excel, tabla_html); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
+- IMPLEMENTACIONES: `FuenteJsonApi` (B09, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/json_api.py:27`); ckan, socrata, archivo_csv, archivo_excel, tabla_html (FUTURO, NO IMPLEMENTADO); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
 - COMO-EXTENDER: implementar `leer` con la firma dada; al ser un protocolo estructural, los conectores no importan nucleo para satisfacerlo.
 - ENTRADAS / SALIDAS: el origen registrado; mapeos columna→valor JSON-serializables (nulos y tipos conservados por el conector).
 - ERRORES: cualquier excepción de la extracción la registra `ejecutar_ingesta` cerrando la ejecución en `error`; la fila que falte un campo de `Origen.clave` o traiga valores no serializables provoca ese camino.
 - CONCURRENCIA: una lectura cada vez por origen (monousuario).
 - USADO-POR: API-nucleo-ejecutar-ingesta; implementado por B09 y las fuentes falsas de las pruebas.
-- PROBADO-POR: tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
-- CONTRATOS: CONTRACT-cambios-por-hash
+- PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py (json_api); tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
+- CONTRATOS: CONTRACT-cambios-por-hash, CONTRACT-json-api-declarativa
 - COMPATIBILIDAD: un solo método (`leer`); ampliarlo exigirá tocar todos los conectores.
 - NO-DEBE: persistir (regla de `fuentes`) ni llamar a la red en las pruebas (fixtures).
 - RIESGO: medio
-- VERIFICADO: 2026-09-23
+- VERIFICADO: 2026-09-24

@@ -79,7 +79,11 @@ class PuertoRutasExtraccion(Protocol):
     ``almacenamiento`` lo implementa sobre el plano de control: cada alta o cambio
     confirma la ruta vigente y su evento en una sola transacción
     (CONTRACT-historial-rutas-atomico) y la consulta devuelve registros inmutables.
+    ``campos_de`` completa lo que un conector necesita para cuadrar su mapeo con lo
+    ya declarado: sin ella no sabría qué campos faltan ni qué ruta tiene cada uno.
     """
+
+    def campos_de(self, origen_id: str) -> list["CampoRegistro"]: ...
 
     def crear_campo(
         self,
