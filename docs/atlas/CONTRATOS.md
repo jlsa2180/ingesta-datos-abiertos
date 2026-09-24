@@ -62,12 +62,13 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 ## CONTRACT-historial-rutas-atomico
 
 - ID: CONTRACT-historial-rutas-atomico
-- RUTA: src/ingesta/almacenamiento/_catalogo.py:217
-- ENUNCIADO: toda alta o cambio de `Campo.ruta_extraccion` anexa exactamente un evento inmutable en la misma transacción; un fallo no puede dejar ruta sin evento ni evento sin ruta.
+- RUTA: src/ingesta/almacenamiento/_catalogo.py:218
+- ENUNCIADO: toda alta o cambio de `Campo.ruta_extraccion` anexa exactamente un evento inmutable en la misma transacción; un fallo no puede dejar ruta sin evento ni evento sin ruta. Ningún `INSERT OR REPLACE`/`REPLACE`, `UPDATE` ni `DELETE` reescribe o borra un evento; las fechas se persisten normalizadas a UTC y la consulta ordena por fecha y secuencia explícita (nunca rowid); cambiar a la ruta ya vigente es un no-op sin evento.
 - POR-QUE: B09 modificará mapeos declarativos y el catálogo debe explicar quién cambió cada ruta, por qué y desde qué canal.
-- SE-HACE-CUMPLIR-EN: la migración 2 (`campo_ruta_evento` con triggers que abortan UPDATE y DELETE) y `crear_campo`/`cambiar_ruta_extraccion` en `_catalogo.py`, que validan el contexto antes de escribir y comparten la única `transaccion()`, detrás de INTF-catalogo-rutas-extraccion.
-- PROBADO-POR: tests/integracion/test_historial_rutas.py (rollback en ambos sentidos con fallo inyectado, rechazo de metadatos incompletos, inmutabilidad ante UPDATE y DELETE, consulta cronológica determinista y reapertura de una BD de la migración 1).
+- SE-HACE-CUMPLIR-EN: la migración 2 (`campo_ruta_evento` con triggers que abortan UPDATE y DELETE, y un trigger BEFORE INSERT que rechaza un id repetido o la colisión de UNIQUE (campo_id, secuencia), que es por donde escapaba un REPLACE) y `crear_campo`/`cambiar_ruta_extraccion` en `_catalogo.py`, que validan el contexto antes de escribir, leen la ruta vigente dentro del `BEGIN IMMEDIATE` y comparten la única `transaccion()`, detrás de INTF-catalogo-rutas-extraccion.
+- PROBADO-POR: tests/integracion/test_historial_rutas.py (rollback con fallo inyectado tras actualizar el campo y tras anexar el evento, rollback ante un CHECK real de la base, rechazo de metadatos incompletos, inmutabilidad ante UPDATE, DELETE e INSERT OR REPLACE, fechas con huso no UTC normalizadas y orden determinista por fecha+secuencia, no-op al repetir la ruta vigente, y reapertura de una BD de la migración 1).
 - SI-SE-ROMPE: el mapeo vigente deja de ser auditable o el historial declara un cambio que nunca ocurrió.
+- NOTA-PARA-B09: las operaciones auditadas se invocan por separado — `transaccion()` abre BEGIN IMMEDIATE y no anida; B09 no debe envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia.
 - VERIFICADO: 2026-09-24
 
 ## CONTRACT-cambios-por-hash

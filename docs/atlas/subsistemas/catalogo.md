@@ -63,6 +63,13 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   `origen_cambio="importacion"` con actor y motivación del importador; el
   descubrimiento automático usa actor y origen `sistema` con motivación opcional. La
   autenticación del actor queda fuera de alcance (DECLARADO EN DOCUMENTACIÓN, B30 §Brief).
+- B09 llama a las operaciones auditadas **por separado**: cada llamada a
+  `crear_campo` o `cambiar_ruta_extraccion` abre y cierra su propia transacción
+  (`BEGIN IMMEDIATE`, que no anida), así que B09 no debe envolverlas en otra
+  `transaccion()` propia ni combinar varias en un mismo bloque: una importación de
+  mapeo es una secuencia de operaciones auditadas, cada una atómica por sí misma
+  (DECLARADO EN DOCUMENTACIÓN, CONTRACT-historial-rutas-atomico y la ficha de
+  INTF-catalogo-rutas-extraccion).
 
 ## Limitaciones conocidas
 

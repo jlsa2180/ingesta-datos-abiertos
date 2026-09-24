@@ -1,6 +1,6 @@
 simbolo	tipo	ruta	linea	subsistema
 abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	181	almacenamiento
-aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	141	almacenamiento
+aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	159	almacenamiento
 CampoRegistro	clase	src/ingesta/almacenamiento/modelos.py	113	almacenamiento
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	49	almacenamiento
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
@@ -22,7 +22,7 @@ FilaDatos	clase	src/ingesta/almacenamiento/modelos.py	17	almacenamiento
 Fuente	clase	src/ingesta/nucleo/ejecutor.py	22	nucleo
 hash_archivo	funcion	src/ingesta/nucleo/cambios.py	44	nucleo
 hash_fila	funcion	src/ingesta/nucleo/cambios.py	12	nucleo
-MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	21	almacenamiento
+MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	22	almacenamiento
 MixinVersiones	clase	src/ingesta/almacenamiento/_versiones.py	9	almacenamiento
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
 OrigenRegistro	clase	src/ingesta/almacenamiento/modelos.py	66	almacenamiento
@@ -32,7 +32,7 @@ Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	16	almacenamiento
 ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	33	almacenamiento
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	38	almacenamiento
-transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	128	almacenamiento
+transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	146	almacenamiento
 validar_contexto_cambio	funcion	src/ingesta/catalogo/rutas.py	49	catalogo
 VersionAEscribir	clase	src/ingesta/almacenamiento/destino.py	24	almacenamiento
 VersionRegistro	clase	src/ingesta/almacenamiento/modelos.py	169	almacenamiento

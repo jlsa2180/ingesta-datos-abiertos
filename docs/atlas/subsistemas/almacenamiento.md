@@ -58,7 +58,7 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 |---|---|---|---|---|
 | Nueva migración de esquema | `migraciones.py` (añadir a `MIGRACIONES`, nunca editar una aplicada) | `make test` + abrir BD vieja y nueva | CONTRACT-esquema-versionado | pérdida de datos al reabrir; idempotencia |
 | Nueva columna de entidad | `migraciones.py` + `modelos.py` + `_catalogo.py` o `_versiones.py` (según la entidad) | test_repositorio | CONTRACT-esquema-versionado | desalineo registro↔columna |
-| Historial de rutas de extracción (B30) | `migraciones.py` (migración 2, no editable ya) + `_catalogo.py` (`cambiar_ruta_extraccion`, `historial_rutas_extraccion`) + puerto en `catalogo` | test_historial_rutas + test_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado | actualizar la ruta sin evento o aceptar un evento incompleto |
+| Historial de rutas de extracción (B30) | `migraciones.py` (migración 2: tabla, secuencia y triggers UPDATE/DELETE/REPLACE) + `_catalogo.py` (`cambiar_ruta_extraccion`, `historial_rutas_extraccion`) + puerto en `catalogo` | test_historial_rutas + test_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado | actualizar la ruta sin evento, aceptar un evento incompleto o reescribir uno por REPLACE |
 | Cambio en la escritura de datos | `destino_sqlite.py`, `destino_csv.py` | test_transaccion (P07) + test_destinos | CONTRACT-publicacion-atomica, P13 | romper atomicidad o paridad entre destinos |
 | Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
 | Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (B22) | test_repositorio::versiones_max | NFR6 | nada en duro |
@@ -89,15 +89,33 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
   CONFIRMADO POR PRUEBA (`test_repositorio.py::test_rechaza_origen_que_ocuparia_la_historica_de_otro_publicado`).
 - El historial de rutas es **append-only e inmutable también en el plano de control**: la
   migración 2 crea `campo_ruta_evento` con triggers que abortan cualquier `UPDATE` o
-  `DELETE`, y `crear_campo`/`cambiar_ruta_extraccion` confirman ruta e evento en la misma
-  `transaccion()` (validación previa, nada a medias ante fallo inyectado). CONFIRMADO EN
-  CÓDIGO (`migraciones.py:99`, `_catalogo.py:217`), CONFIRMADO POR PRUEBA
+  `DELETE` y un trigger `BEFORE INSERT` que rechaza un `id` ya existente o una colisión
+  de `UNIQUE (campo_id, secuencia)`: así un `INSERT OR REPLACE`/`REPLACE` no puede
+  reescribir un evento (sin él, SQLite resuelve el REPLACE borrando la fila y los
+  triggers de DELETE no llegan a dispararse con `recursive_triggers` off).
+  `crear_campo`/`cambiar_ruta_extraccion` confirman ruta e evento en la misma
+  `transaccion()` (validación previa, nada a medias ante fallo inyectado o CHECK real).
+  CONFIRMADO EN CÓDIGO (`migraciones.py:101`, `_catalogo.py:218`), CONFIRMADO POR PRUEBA
   (test_historial_rutas.py::test_los_eventos_rechazan_update_y_delete_en_el_plano,
-  ::test_un_fallo_entre_actualizar_el_campo_y_anexar_el_evento_hace_rollback).
-- La consulta del historial ordena por `fecha, rowid`: cronología determinista con
-  desempate estable por orden de anexo, y devuelve registros inmutables de
-  `catalogo`, nunca filas SQL. CONFIRMADO EN CÓDIGO (`_catalogo.py:250`),
-  CONFIRMADO POR PRUEBA (test_historial_rutas.py::test_el_desempate_a_igual_fecha_es_estable_por_insercion).
+  ::test_insert_or_replace_no_reescribe_un_evento_existente,
+  ::test_un_fallo_entre_actualizar_el_campo_y_anexar_el_evento_hace_rollback,
+  ::test_un_check_real_de_la_base_hace_rollback).
+- La consulta del historial ordena por `fecha, secuencia`: la fecha se persiste
+  normalizada a UTC (un reloj con cualquier huso da el mismo orden cronológico) y el
+  desempate es la `secuencia`, un consecutivo explícito del campo calculado dentro del
+  `BEGIN IMMEDIATE`, no el `rowid` (que SQLite no promete conservar en VACUUM en tablas
+  sin clave entera). Devuelve registros inmutables de `catalogo`, nunca filas SQL.
+  CONFIRMADO EN CÓDIGO (`_catalogo.py:256`, `_catalogo.py:276`, `_catalogo.py:329`),
+  CONFIRMADO POR PRUEBA
+  (test_historial_rutas.py::test_un_reloj_con_huso_distinto_de_utc_se_normaliza_y_se_ordenan_bien,
+  ::test_el_desempate_a_igual_fecha_es_estable_por_insercion,
+  ::test_la_secuencia_es_un_consecutivo_explicito_del_campo).
+- `cambiar_ruta_extraccion` lee la ruta vigente **dentro** del `BEGIN IMMEDIATE`
+  (otro proceso no puede colar un cambio entre la lectura y la escritura: la cadena del
+  historial no se encadena contra una ruta obsoleta) y, si la ruta nueva es idéntica a
+  la vigente, es un **no-op**: devuelve el campo sin anexar evento. CONFIRMADO EN CÓDIGO
+  (`_catalogo.py:218`), CONFIRMADO POR PRUEBA
+  (test_historial_rutas.py::test_cambiar_a_la_misma_ruta_es_un_no_op_sin_evento).
 
 ## Limitaciones conocidas
 

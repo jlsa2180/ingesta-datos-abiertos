@@ -100,17 +100,21 @@ Veredicto: CAMBIOS   (bloqueante: 1; el resto, menores para esta ronda o notas)
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
 - Añadido: historial inmutable y consultable de `Campo.ruta_extraccion`: migración 2
-  (`campo_ruta_evento`, con triggers que rechazan UPDATE y DELETE), puerto
-  INTF-catalogo-rutas-extraccion en `catalogo` (`PuertoRutasExtraccion`,
+  (`campo_ruta_evento`, con triggers que rechazan UPDATE, DELETE y cualquier
+  `INSERT OR REPLACE`/`REPLACE` que repita un identificador o la secuencia del campo),
+  puerto INTF-catalogo-rutas-extraccion en `catalogo` (`PuertoRutasExtraccion`,
   `EventoRutaExtraccion`, `ORIGENES_CAMBIO`, `validar_contexto_cambio`) y en
   `Repositorio`: `cambiar_ruta_extraccion` y `historial_rutas_extraccion`.
 - Impacto en comportamiento: `crear_campo` anexa ahora el primer evento del historial en
   la misma transacción del alta (actor/origen `sistema` por defecto; `importacion`/`manual`
   exigen motivación); cambiar una ruta exige actor y motivación no vacíos y origen válido,
-  y confirma ruta y evento juntos (rollback en ambos sentidos); la consulta devuelve
-  registros inmutables en orden cronológico determinista (fecha + rowid). Los campos
+  lee la ruta vigente dentro de la transacción y confirma ruta y evento juntos (rollback
+  en ambos sentidos y ante un CHECK real de la base); repetir la ruta vigente es un no-op
+  sin evento; la consulta devuelve registros inmutables en orden cronológico determinista
+  (fechas persistidas en UTC, desempate por `secuencia` explícita, no rowid). Los campos
   creados antes de la migración no inventan eventos (historial vacío hasta su primer
-  cambio). `fuentes` puede consumir el puerto de `catalogo` sin SQL.
+  cambio). `fuentes` puede consumir el puerto de `catalogo` sin SQL; B09 debe invocar
+  las operaciones auditadas por separado, sin envolverlas en otra transacción.
 - Atlas actualizado: generado · subsistemas/catalogo.md (nueva) · subsistemas/almacenamiento.md ·
   INTERFACES (INTF-catalogo-rutas-extraccion, API-almacenamiento-repositorio) ·
   CONTRATOS CONTRACT-historial-rutas-atomico · INDEX.md. Nota: `modelos.py`,
@@ -125,3 +129,5 @@ Veredicto: CAMBIOS   (bloqueante: 1; el resto, menores para esta ronda o notas)
   ⏱ proceso: 15 min · 📖 leídos: ESTADO, roadmap F01, B09, definición técnica (arquitectura/modelo), SUB-almacenamiento, interfaces, contratos, dependencias, `_catalogo.py`, modelos y migraciones · ⚠️ fricción: la regla previa prohibía `fuentes` → `catalogo` pese a que B09 ya debía entregar cambios al catálogo
 - 2026-09-24 · Implementados los ocho criterios: migración 2 aditiva con triggers de inmutabilidad, alta con primer evento atómico, cambio transaccional con validación previa, consulta cronológica (fecha + rowid) con tipos congelados, y pruebas de rollback con fallo inyectado, UPDATE/DELETE rechazados y reapertura de una BD de la migración 1. B09 sigue detenida con CAMBIOS, sin tocar.
   ⏱ proceso: 95 min · 📖 leídos: ficha desarrollador, B30, SUB-almacenamiento, SUB-catalogo (plantilla), INTERFACES, CONTRATOS, DEPENDENCIAS, INDEX, definición técnica §Arquitectura/§Modelo, ADR-0003, `_catalogo.py`, `_versiones.py`, `migraciones.py`, `modelos.py`, `repositorio.py`, test_repositorio, test_fachada_repositorio, conftest/ayudas, kit.mk, atlas.py · ⚠️ fricción: la superficie pública fija por test (B29) y la ordenación de imports de ruff exigieron ajustes menores; el evento guarda `rowid` como desempate, decisión documentada en el atlas.
+- 2026-09-24 · Ronda 2, corrijo los 6 hallazgos y la nota: (1) migración 2 editada antes de publicarse (decisión del PO) con trigger BEFORE INSERT que rechaza id repetido y la colisión de `UNIQUE (campo_id, secuencia)` — por ahí escapaba un REPLACE con id nuevo — más pruebas de REPLACE por ambas vías; (2) pruebas nuevas de rollback tras anexar el evento y ante el CHECK real de `origen_cambio` (saltando la validación previa); (3) fechas normalizadas a UTC al persistir y un reloj sin huso se rechaza; prueba con relojes +05:00 y −03:00; (4) desempate por `secuencia` explícita, no rowid; (5) la lectura de la ruta vigente pasa dentro del `BEGIN IMMEDIATE`; (6) repetir la ruta vigente es no-op sin evento (probado también None→None); (7) nota para B09 documentada en contrato, interfaz y SUB-catalogo. B09 sigue detenida.
+  ⏱ proceso: 40 min · 📖 leídos: ESTADO, ficha desarrollador, B30 (ronda 1), SUB-almacenamiento, SUB-catalogo, CONTRACT-historial-rutas-atomico, INTF-catalogo-rutas-extraccion, `migraciones.py`, `_catalogo.py`, `rutas.py`, `repositorio.py`, test_historial_rutas, conftest · ⚠️ fricción: el contrato estrenó el campo `NOTA-PARA-B09` (el kit no valida campos de CONTRATOS.md); si el Validador prefiere otro sitio, se mueve.

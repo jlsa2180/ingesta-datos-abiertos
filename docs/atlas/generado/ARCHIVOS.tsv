@@ -1,13 +1,13 @@
 ruta	subsistema	tipo	lineas	responsabilidad
 src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
 src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	50	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
-src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	312	Catálogo del plano de control: altas y consultas de destinos, carpetas, orígenes y campos.
+src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	341	Catálogo del plano de control: altas y consultas de destinos, carpetas, orígenes y campos.
 src/ingesta/almacenamiento/_versiones.py	almacenamiento	codigo	142	Versiones y estado de filas del plano de control: alta, consulta y compensación de publicaciones.
 src/ingesta/almacenamiento/destino.py	almacenamiento	codigo	196	Interfaz Destino (plano de datos por origen), escritura atómica de versión y ayuda de columnas.
 src/ingesta/almacenamiento/destino_csv.py	almacenamiento	codigo	152	Destino csv: vigente.csv por origen y versiones/<version>.csv solo con política historico.
 src/ingesta/almacenamiento/destino_sqlite.py	almacenamiento	codigo	133	Destino sqlite_interna: tabla por origen con filas vigentes e historico en la SQLite interna.
 src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	40	Única puerta de entrada para formar identificadores SQL (tablas, columnas) desde texto libre.
-src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	159	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
+src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	177	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
 src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	192	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	109	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	140	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
@@ -31,7 +31,7 @@ tests/fixtures/worldbank/README.md	pruebas	prueba	11	sin-descripcion
 tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
-tests/integracion/test_historial_rutas.py	pruebas	prueba	298	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
+tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/unit/test_fachada_repositorio.py	pruebas	prueba	58	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
