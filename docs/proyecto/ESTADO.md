@@ -1,8 +1,8 @@
-# Estado del proyecto (GENERADO 2026-09-23 — no editar)
+# Estado del proyecto (GENERADO 2026-09-24 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** [2026-09-23](diario/2026-09-23.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** [2026-09-24](diario/2026-09-24.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
@@ -31,13 +30,13 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 18 % / 0 % |
-| Semáforo (SPI) | ⚪ sin datos — |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-18 (+14 d) |
+| Avance F01 (trabajo / tiempo) | 18 % / 2 % |
+| Semáforo (SPI) | 🟢 7.41 |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-19 (+15 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
-| Cumplimiento del plan diario (10 días) | 33 % |
+| Cumplimiento del plan diario (10 días) | 60 % |
 | Retrabajo (tarjetas con >1 ronda) | 27 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
@@ -51,7 +50,7 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 6 commit(s) de main sin respaldar en 'origin': `make respaldo`
+- ⚠️ kit 1.14.0 instalado; hay 1.14.1 en el origen: `make actualizar-kit`
 
 ## Siguientes IDs libres
 

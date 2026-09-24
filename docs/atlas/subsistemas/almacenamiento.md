@@ -5,7 +5,7 @@ RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
 RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas y escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`
 DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`
-USADO-POR: nucleo (B20 ejecuta ingestas vía `publicar_version`/`Repositorio`), web (B23 consultará catálogo/estado), catalogo (consultas)
+USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`), web (B23 consultará catálogo/estado), catalogo (consultas)
 PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/unit/test_fachada_repositorio.py (API de la fachada)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D11, NFR4, NFR6
 RIESGO: alto
@@ -21,7 +21,8 @@ Dos planos con frontera clara (ADR-0005):
 - **Plano de datos** (interfaz `Destino`): filas vigentes de cada origen, historial si la política
   es `historico`, y exportación CSV de lo vigente.
 
-**No hace:** detección de cambios ni conteos de filas nuevas/cambiadas/eliminadas (B20); conexiones
+**No hace:** detección de cambios ni conteos de filas nuevas/cambiadas/eliminadas (los calcula
+el ejecutor de `nucleo` contra el `EstadoFila`); conexiones
 externas `bd_externa` (B27, F03); HTTP (fuentes); ni exponer SQL fuera del subsistema (`nucleo` no
 toca SQL: `make atlas-check` lo vigila).
 

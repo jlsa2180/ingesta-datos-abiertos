@@ -1,4 +1,4 @@
-# Indicadores del proyecto (GENERADO 2026-09-23 — no editar)
+# Indicadores del proyecto (GENERADO 2026-09-24 — no editar)
 
 > `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
 
@@ -6,13 +6,13 @@
 
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
-| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-23 | +0 d | ⚪ |
-| F01 MVP núcleo de ingesta | en curso | 3/17 | 18 % | 0 % | — | 2026-11-04 | 2026-11-18 | +14 d | ⚪ sin datos |
-| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-09-27 | — | ⚪ sin datos |
-| F03 Escala y base de conocimiento | pendiente | 0/2 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
+| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-24 | +1 d | ⚪ |
+| F01 MVP núcleo de ingesta | en curso | 3/17 | 18 % | 2 % | 7.41 | 2026-11-04 | 2026-11-19 | +15 d | 🟢 |
+| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-09-28 | — | ⚪ sin datos |
+| F03 Escala y base de conocimiento | pendiente | 0/2 | 0 % | — | — | — | 2026-10-02 | — | ⚪ sin datos |
 | F04 Interfaz para no técnicos | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
-| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-09-27 | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-09-28 | — | ⚪ sin datos |
 
 ## Flujo
 
@@ -21,7 +21,7 @@
 | Lead time (creada → cierre) | 2 d | 2 d |
 | Cycle time (inicio → cierre) | 0 d | 2 d |
 
-WIP medio (según diarios): 0 · Tarjetas cerradas en total: 11
+WIP medio (según diarios): 0.4 · Tarjetas cerradas en total: 11
 
 | Semana (lunes) | Cerradas |
 |---|---|
@@ -38,7 +38,7 @@ WIP medio (según diarios): 0 · Tarjetas cerradas en total: 11
 
 ## Plan diario
 
-Cumplimiento (últimos 10 diarios): 1/3 = 33 % · Días registrados: 2
+Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 3
 
 ## Calidad
 

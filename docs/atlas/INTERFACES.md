@@ -15,7 +15,9 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 |---|---|---|---|---|---|
 | API-almacenamiento-repositorio | `Repositorio` | clase (fachada del plano de control) | almacenamiento | experimental | [↓](#api-almacenamiento-repositorio) |
 | API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
+| API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | funcion | nucleo | experimental | [↓](#api-nucleo-ejecutar-ingesta) |
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
+| INTF-nucleo-fuente | `Fuente` | interfaz (implementable) | nucleo | experimental | [↓](#intf-nucleo-fuente) |
 
 ## Fichas
 
@@ -31,7 +33,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ERRORES: `ValueError` en valores fuera de catálogo (p. ej. política de versiones) o límite sin configurar; `KeyError` si no existe la entidad.
 - EFECTOS: crea el fichero y aplica migraciones al instanciarse; escribe en SQLite en modo WAL.
 - CONCURRENCIA: no segura entre procesos (monousuario); una conexión por instancia.
-- USADO-POR: nucleo/B20 (vía `publicar_version` y consultas de estado), web/B23, catalogo (consultas).
+- USADO-POR: nucleo (el ejecutor, vía `publicar_version` y consultas de estado), web/B23, catalogo (consultas).
 - PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py; tests/unit/test_fachada_repositorio.py fija la superficie pública
 - CONTRATOS: CONTRACT-esquema-versionado, CONTRACT-identificadores-sql
 - COMPATIBILIDAD: el esquema solo evoluciona con migraciones; los registros de `modelos.py` son públicos pero añadiremos, no cambiaremos, campos.
@@ -51,7 +53,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ERRORES: `NotImplementedError` para `bd_externa`; cualquier excepción del bloque deja el sistema como estaba (no hay publicación parcial).
 - EFECTOS: inserta `VersionDatos` (vigente; anterior deja de serlo), reemplaza `EstadoFila`, escribe el destino y aplica retención.
 - CONCURRENCIA: una publicación cada vez por origen (monousuario).
-- USADO-POR: nucleo/B20 (fin de una ingesta con cambios).
+- USADO-POR: nucleo (`ejecutar_ingesta`, fin de una ingesta con cambios).
 - PROBADO-POR: tests/integracion/test_transaccion.py (P07), test_destinos.py
 - CONTRATOS: CONTRACT-publicacion-atomica, CONTRACT-destinos-paridad
 - COMPATIBILIDAD: los avisos son texto para humanos y para la ejecución; su formato puede cambiar.
@@ -78,4 +80,44 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - COMPATIBILIDAD: la interfaz se amplía con métodos nuevos con valores por defecto razonables; no se retiran métodos sin ADR.
 - NO-DEBE: una implementación escribir fuera de su ubicación derivada del nombre normalizado del origen.
 - RIESGO: alto
+- VERIFICADO: 2026-09-23
+
+### API-nucleo-ejecutar-ingesta
+
+- ID: API-nucleo-ejecutar-ingesta
+- RUTA: src/ingesta/nucleo/ejecutor.py:45
+- ESTADO: produccion
+- FIRMA: `ejecutar_ingesta(repositorio, origen, fuente, *, destino=None, tipo="manual") -> ResumenIngesta`
+- PROPOSITO: ejecutar la ingesta de un origen: extrae las filas con la `Fuente`, detecta cambios por hash contra el estado de filas y, si los hay, publica la versión nueva de forma atómica (vía `publicar_version`); deja la `Ejecucion` cerrada en un estado final con conteos.
+- ENTRADAS / SALIDAS: `Repositorio` y `OrigenRegistro` del plano de control; `Fuente` (protocolo); destino inyectable (por defecto, el del origen con `abrir_destino`); devuelve `ResumenIngesta` (ejecución cerrada + avisos de publicación).
+- PRECONDICIONES: origen registrado con destino existente y retención definida (origen o global); la `Fuente` entrega filas con valores JSON-serializables y con los campos declarados en `Origen.clave`.
+- ERRORES: no lanza por fallos de la ingesta: los registra cerrando la ejecución en `error` (`detalle_error` con tipo y mensaje, sin conteos parciales). Estados finales exactos: `ok_sin_cambios`, `ok_con_cambios`, `error`.
+- EFECTOS: inserta y cierra `Ejecucion`; si hay cambios publica `VersionDatos` + `EstadoFila` y escribe el destino; si no, o si falla, la versión anterior sigue vigente.
+- CONCURRENCIA: monousuario; una ejecución cada vez por origen.
+- USADO-POR: web/B23 (ejecución manual), config/B22 (tipo `programada`); hoy, las pruebas e2e.
+- PROBADO-POR: tests/e2e/test_cambio_detectado.py (P01 y conteos de P13)
+- CONTRATOS: CONTRACT-cambios-por-hash, CONTRACT-publicacion-atomica, CONTRACT-destinos-paridad
+- COMPATIBILIDAD: `ResumenIngesta` es un registro congelado; se ampliará añadiendo campos, no cambiándolos.
+- NO-DEBE: tocar SQL ni HTTP directo; implementar retención (delega en B21); calcular la clave con algo que no sea `Origen.clave`.
+- RIESGO: alto
+- VERIFICADO: 2026-09-23
+
+### INTF-nucleo-fuente
+
+- ID: INTF-nucleo-fuente
+- RUTA: src/ingesta/nucleo/ejecutor.py:22
+- ESTADO: produccion
+- FIRMA: `Fuente` (Protocol): `leer(origen: OrigenRegistro) -> Iterable[Mapping[str, object]]`
+- PROPOSITO: lo que nucleo le pide a un conector: recorrer las filas crudas de un origen, sin persistir nada.
+- IMPLEMENTACIONES: los conectores de `fuentes` (B09: json_api, ckan, socrata, archivo_csv, archivo_excel, tabla_html); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
+- COMO-EXTENDER: implementar `leer` con la firma dada; al ser un protocolo estructural, los conectores no importan nucleo para satisfacerlo.
+- ENTRADAS / SALIDAS: el origen registrado; mapeos columna→valor JSON-serializables (nulos y tipos conservados por el conector).
+- ERRORES: cualquier excepción de la extracción la registra `ejecutar_ingesta` cerrando la ejecución en `error`; la fila que falte un campo de `Origen.clave` o traiga valores no serializables provoca ese camino.
+- CONCURRENCIA: una lectura cada vez por origen (monousuario).
+- USADO-POR: API-nucleo-ejecutar-ingesta; implementado por B09 y las fuentes falsas de las pruebas.
+- PROBADO-POR: tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
+- CONTRATOS: CONTRACT-cambios-por-hash
+- COMPATIBILIDAD: un solo método (`leer`); ampliarlo exigirá tocar todos los conectores.
+- NO-DEBE: persistir (regla de `fuentes`) ni llamar a la red en las pruebas (fixtures).
+- RIESGO: medio
 - VERIFICADO: 2026-09-23
