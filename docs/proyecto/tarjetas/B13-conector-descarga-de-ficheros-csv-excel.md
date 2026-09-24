@@ -101,6 +101,45 @@ P11 permanece pendiente (faltan B12 y B22); no se ha modificado código ni escri
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 2 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (integración externa nueva + descarga HTTP/XLSX)   Commit/rama revisada: ce10d31 · feat/B13-archivos-csv-xlsx vs main (correcciones en 4b0664e)
+Verificación: make verificar test → verde (exit 0; 0 errores, 3 avisos ajenos: CE1, CE3, NFR3; 228 pruebas; cobertura 97 %, archivo.py 98 %; atlas OK)
+Criterios de la tarjeta: 1-7 ✓ (5 ahora cumple «después de validar el archivo»; 2 y 3 cubren también el contenido XLSX expandido)
+Checklist de lineamientos: ✓ 1-8
+
+Reproducido (sondas propias con respx y catálogo espía, sin red; ningún fichero del repo tocado):
+ · H1 (ronda 1) CERRADO. CSV `a,b`, mapeo {"x":"a","y":"zz"} + espía → ErrorRespuesta y el catálogo recibe 0 llamadas
+   (ni siquiera campos_de). Control con mapeo válido: campos_de + crear. `_seleccion_de` resuelve antes de `_entregar_campos`.
+ · H2 (ronda 1) CERRADO. XLSX construido con una celda de 200 MiB de espacios (208 KB comprimido, límite 1 MiB) →
+   ErrorTamano («expande 209731467 bytes descomprimidos») con `load_workbook` sin llamar (patch comprobado) y 0 restos
+   en el directorio temporal. Control: XLSX válido dentro del límite se lee bien.
+ · Evasión por cabecera ZIP mentirosa (file_size=1000 sobre 50 MiB reales, ambas cabeceras, límite 1 MiB): no
+   pasa; zipfile lo corta con «Bad CRC-32» → ErrorRespuesta, RSS máx. 158 MiB, sin restos. El sumatorio de file_size es un
+   control suficiente porque zipfile no lee más de lo declarado.
+ · ZIP legible que no es libro (solo hola.txt) → ErrorRespuesta; ZIP corrupto (basura con firma PK) y ZIP truncado
+   (límite alto) → ErrorRespuesta («not a zip»); en todos, sin temporales.
+ · BOM: sin declarar, primera clave '﻿a' (documentado como decisión en CONTRATOS/ficha/comentarios; sin
+   autodetección por diseño); con `codificacion: utf-8-sig` → {'a','b'} correcto. H3 CERRADO.
+ · Error en fila posterior (fila con 3 celdas tras cabecera de 2) + espía: ErrorRespuesta tras `campos_de`+`crear`,
+   es decir, el mapeo ya entregado. Coherente con H4 (aceptado por diseño de streaming, documentado en CONTRATOS y
+   docstring). H4 CERRADO como nota, sin cambio.
+ · Regresión: Content-Length excesivo y chunks sobre el límite siguen dando ErrorTamano; temporales limpios en éxito
+   y error; hoja inexistente, cabecera inválida, fechas XLSX y demás hallazgos validados en ronda 1 siguen igual (suite
+   de 75 pruebas de test_archivo.py en verde, incluidas las nuevas: catálogo espía con mapeo mixto, ZIP sin libro,
+   XLSX compresible construido en la prueba).
+ · archivo.py queda en 400 líneas (umbral del atlas, sin aviso); helpers de celdas movidos a _celdas_archivo.py
+   (100 % cobertura) — cohesión correcta, sin deuda de tamaño.
+
+Hallazgos:
+ Ninguno bloqueante. (nota, sin cambio) archivo.py importa `_entero_de` con prefijo privado desde
+ _config_archivo.py: aceptable dentro del mismo paquete privado; si B22/otro conector lo reutiliza, valorar
+ renombrarlo sin guion bajo. (nota para B22) el momento de entrega del mapeo respecto a errores de filas posteriores
+ queda por decidir con el PO si se quiere transaccional.
+
+P11 permanece pendiente (faltan B12 y B22); no se ha modificado código ni escrito APROBADO.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
