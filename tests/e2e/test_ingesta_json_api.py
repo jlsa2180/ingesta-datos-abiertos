@@ -1,0 +1,100 @@
+# P11 (solo la parte local): ingesta de punta a punta del origen World Bank con el
+# conector json_api real y el núcleo de B20 — respx sirve la fixture versionada, no hay
+# red. No declara P11 completa: falta integrar B13, B12 y B22.
+
+import json
+from datetime import timedelta
+from pathlib import Path
+
+from httpx import Response
+
+from ingesta.almacenamiento import tabla_datos
+from ingesta.fuentes import FuenteJsonApi
+from ingesta.nucleo import ejecutar_ingesta
+
+URL = "https://api.worldbank.test/v2/country/all/indicator/SP.POP.TOTL"
+FIXTURES = Path(__file__).parent.parent / "fixtures" / "worldbank"
+
+DECLARADA = {
+    "ruta_registros": "[1]",
+    "parametros": {"formato": "json"},
+    "paginacion": {
+        "parametro_pagina": "page",
+        "parametro_tamano": "per_page",
+        "tamano_pagina": 2,
+    },
+    "mapeo": {"pais": "country.value", "anio": "date", "poblacion": "value"},
+}
+
+
+def fixture(nombre: str) -> dict | list:
+    return json.loads((FIXTURES / nombre).read_text(encoding="utf-8"))
+
+
+def conteos(resumen):
+    ejecucion = resumen.ejecucion
+    return (
+        ejecucion.resultado,
+        ejecucion.filas_nuevas,
+        ejecucion.filas_cambiadas,
+        ejecucion.filas_eliminadas,
+    )
+
+
+def test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo(
+    repo, reloj, respx_mock
+):
+    pagina_2_cambiada = fixture("pagina_2.json")
+    pagina_2_cambiada[1][0]["value"] = 68_200_000  # Francia cambia de población
+    respx_mock.get(URL).mock(
+        side_effect=[
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=fixture("pagina_2.json")),
+            Response(200, json=fixture("pagina_vacia.json")),
+            # segunda ejecución: mismos datos → sin cambios; tercera: una fila cambiada
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=fixture("pagina_2.json")),
+            Response(200, json=fixture("pagina_vacia.json")),
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=pagina_2_cambiada),
+            Response(200, json=fixture("pagina_vacia.json")),
+        ]
+    )
+    origen = repo.crear_origen(
+        "worldbank_poblacion",
+        "json_api",
+        url=URL,
+        configuracion_extraccion=DECLARADA,
+        clave=("pais", "anio"),
+        cortesia={"timeout": 5},
+    )
+    # el Repositorio satisface ReceptorCampos de forma estructural: por ahí se entrega
+    # el mapeo de campos, sin que fuentes persista nada por su cuenta
+    fuente = FuenteJsonApi(receptor_campos=repo)
+
+    primera = ejecutar_ingesta(repo, origen, fuente)
+
+    assert conteos(primera) == ("ok_con_cambios", 3, 0, 0)
+    campos = {c.nombre_tecnico: c.ruta_extraccion for c in repo.campos_de(origen.id)}
+    assert campos == {"pais": "country.value", "anio": "date", "poblacion": "value"}
+    filas = {
+        fila["pais"]: fila
+        for fila in repo.conexion.execute(
+            f"SELECT pais, anio, poblacion,"
+            f" typeof(anio) AS t_anio, typeof(poblacion) AS t_poblacion"
+            f' FROM "{tabla_datos(origen.nombre)}"'
+        ).fetchall()
+    }
+    # el destino distingue el número del texto y conserva el nulo de Alemania
+    assert filas["España"]["t_anio"] == "text" and filas["España"]["anio"] == "2023"
+    assert filas["España"]["t_poblacion"] == "integer" and filas["España"]["poblacion"] == 48373361
+    assert filas["Alemania"]["poblacion"] is None
+
+    reloj.avanzar(timedelta(minutes=1))
+    sin_cambios = ejecutar_ingesta(repo, origen, fuente)
+    assert conteos(sin_cambios) == ("ok_sin_cambios", 0, 0, 0)
+    assert len(repo.campos_de(origen.id)) == 3  # la relectura no duplica el mapeo
+
+    reloj.avanzar(timedelta(minutes=1))
+    con_cambio = ejecutar_ingesta(repo, origen, fuente)
+    assert conteos(con_cambio) == ("ok_con_cambios", 0, 1, 0)
