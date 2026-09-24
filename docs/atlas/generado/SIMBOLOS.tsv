@@ -5,6 +5,7 @@ CampoRegistro	clase	src/ingesta/almacenamiento/modelos.py	113	almacenamiento
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	49	almacenamiento
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
 columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	72	almacenamiento
+ConfiguracionJsonApi	clase	src/ingesta/fuentes/_config.py	76	fuentes
 Destino	clase	src/ingesta/almacenamiento/destino.py	137	almacenamiento
 DestinoCsv	clase	src/ingesta/almacenamiento/destino_csv.py	76	almacenamiento
 DestinoRegistro	clase	src/ingesta/almacenamiento/modelos.py	26	almacenamiento
@@ -13,6 +14,13 @@ Deteccion	clase	src/ingesta/nucleo/cambios.py	54	nucleo
 detectar_cambios	funcion	src/ingesta/nucleo/cambios.py	69	nucleo
 EjecucionRegistro	clase	src/ingesta/almacenamiento/modelos.py	138	almacenamiento
 ejecutar_ingesta	funcion	src/ingesta/nucleo/ejecutor.py	45	nucleo
+ErrorConfiguracion	clase	src/ingesta/fuentes/_config.py	31	fuentes
+ErrorDato	clase	src/ingesta/fuentes/_config.py	51	fuentes
+ErrorHttp	clase	src/ingesta/fuentes/_config.py	43	fuentes
+ErrorLectura	clase	src/ingesta/fuentes/_config.py	35	fuentes
+ErrorPaginacion	clase	src/ingesta/fuentes/_config.py	55	fuentes
+ErrorRed	clase	src/ingesta/fuentes/_config.py	39	fuentes
+ErrorRespuesta	clase	src/ingesta/fuentes/_config.py	47	fuentes
 escribir_csv	funcion	src/ingesta/almacenamiento/destino.py	81	almacenamiento
 EscrituraCsv	clase	src/ingesta/almacenamiento/destino_csv.py	13	almacenamiento
 EscrituraDestino	clase	src/ingesta/almacenamiento/destino.py	93	almacenamiento
@@ -20,12 +28,15 @@ EscrituraSqlite	clase	src/ingesta/almacenamiento/destino_sqlite.py	21	almacenami
 EventoRutaExtraccion	clase	src/ingesta/catalogo/rutas.py	15	catalogo
 FilaDatos	clase	src/ingesta/almacenamiento/modelos.py	17	almacenamiento
 Fuente	clase	src/ingesta/nucleo/ejecutor.py	22	nucleo
+FuenteJsonApi	clase	src/ingesta/fuentes/json_api.py	29	fuentes
 hash_archivo	funcion	src/ingesta/nucleo/cambios.py	44	nucleo
 hash_fila	funcion	src/ingesta/nucleo/cambios.py	12	nucleo
 MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	22	almacenamiento
 MixinVersiones	clase	src/ingesta/almacenamiento/_versiones.py	9	almacenamiento
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
+OrigenJsonApi	clase	src/ingesta/fuentes/_config.py	87	fuentes
 OrigenRegistro	clase	src/ingesta/almacenamiento/modelos.py	66	almacenamiento
+Paginacion	clase	src/ingesta/fuentes/_config.py	60	fuentes
 publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamiento
 PuertoRutasExtraccion	clase	src/ingesta/catalogo/rutas.py	75	catalogo
 Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	16	almacenamiento
@@ -33,6 +44,7 @@ ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	33	almacenamiento
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	38	almacenamiento
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	146	almacenamiento
+validar_configuracion	funcion	src/ingesta/fuentes/_config.py	97	fuentes
 validar_contexto_cambio	funcion	src/ingesta/catalogo/rutas.py	49	catalogo
 VersionAEscribir	clase	src/ingesta/almacenamiento/destino.py	24	almacenamiento
 VersionRegistro	clase	src/ingesta/almacenamiento/modelos.py	169	almacenamiento

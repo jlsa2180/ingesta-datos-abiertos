@@ -18,7 +18,6 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
 | API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | funcion | nucleo | experimental | [↓](#api-nucleo-ejecutar-ingesta) |
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
-| INTF-fuentes-receptor-campos | `ReceptorCampos` | interfaz (implementable) | fuentes | experimental | [↓](#intf-fuentes-receptor-campos) |
 | INTF-nucleo-fuente | `Fuente` | interfaz (implementable) | nucleo | experimental | [↓](#intf-nucleo-fuente) |
 
 ## Fichas
@@ -48,12 +47,12 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ID: INTF-catalogo-rutas-extraccion
 - RUTA: src/ingesta/catalogo/rutas.py:75
 - ESTADO: experimental
-- FIRMA: `PuertoRutasExtraccion` (Protocol, runtime-checkable): `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True, actor="sistema", motivacion="", origen_cambio="sistema")`, `cambiar_ruta_extraccion(campo_id, ruta_nueva, *, actor, motivacion, origen_cambio)`, `historial_rutas_extraccion(campo_id) -> list[EventoRutaExtraccion]`; tipos en `ingesta.catalogo` (`EventoRutaExtraccion` congelado, `ORIGENES_CAMBIO = ("manual","importacion","sistema")`, `validar_contexto_cambio`)
-- PROPOSITO: permitir que `fuentes` entregue cambios de mapeo al catálogo sin importar SQL ni `almacenamiento`.
+- FIRMA: `PuertoRutasExtraccion` (Protocol, runtime-checkable): `campos_de(origen_id) -> list[CampoRegistro]`, `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True, actor="sistema", motivacion="", origen_cambio="sistema")`, `cambiar_ruta_extraccion(campo_id, ruta_nueva, *, actor, motivacion, origen_cambio)`, `historial_rutas_extraccion(campo_id) -> list[EventoRutaExtraccion]`; tipos en `ingesta.catalogo` (`EventoRutaExtraccion` congelado, `ORIGENES_CAMBIO = ("manual","importacion","sistema")`, `validar_contexto_cambio`)
+- PROPOSITO: permitir que `fuentes` entregue y cuadre su mapeo con el catálogo —consulta lo existente, alta de lo que falta y actualización de rutas— sin importar SQL ni `almacenamiento`.
 - IMPLEMENTACION: `Repositorio` (almacenamiento) sobre el plano de control; la consulta y los eventos usan los tipos de este puerto.
 - EFECTOS: cada alta o cambio confirma la ruta vigente y su evento en una sola transacción; el historial queda append-only (rechaza UPDATE y DELETE, y también INSERT OR REPLACE/REPLACE: un trigger BEFORE INSERT corta cualquier insert que repita un id o la secuencia del campo); las fechas se persisten normalizadas a UTC y la consulta ordena por fecha + secuencia explícita; cambiar a la ruta ya vigente es un no-op sin evento.
-- USADO-POR: B09 y futuros importadores/editores de mapeos (B09 debe invocar las operaciones auditadas por separado: `transaccion()` usa BEGIN IMMEDIATE y no anida, así que no envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia); implementado por almacenamiento (`_catalogo.py`).
-- PROBADO-POR: tests/integracion/test_historial_rutas.py (incluye la conformidad estructural del `Repositorio` con el protocolo).
+- USADO-POR: B09 (`FuenteJsonApi` entrega el mapeo tras validar la primera página: crea los campos que faltan, actualiza solo `ruta_extraccion` de los existentes —nunca `nombre_visible` ni `incluido`— y rechaza colisiones normalizadas antes de escribir; invoca las operaciones auditadas por separado: `transaccion()` usa BEGIN IMMEDIATE y no anida, así que no envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia) y futuros importadores/editores de mapeos (B23); implementado por almacenamiento (`_catalogo.py`).
+- PROBADO-POR: tests/integracion/test_historial_rutas.py (incluye la conformidad estructural del `Repositorio` con el protocolo); tests/integracion/test_json_api.py (el doble del conector satisface el puerto) y tests/e2e/test_ingesta_json_api.py (con el `Repositorio` real).
 - CONTRATOS: CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado
 - NO-DEBE: exponer conexiones, sentencias o filas SQL; permitir reescribir o borrar eventos.
 - RIESGO: alto
@@ -99,26 +98,6 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: una implementación escribir fuera de su ubicación derivada del nombre normalizado del origen.
 - RIESGO: alto
 - VERIFICADO: 2026-09-23
-
-### INTF-fuentes-receptor-campos
-
-- ID: INTF-fuentes-receptor-campos
-- RUTA: src/ingesta/fuentes/_config.py:92
-- ESTADO: produccion
-- FIRMA: `ReceptorCampos` (Protocol): `campos_de(origen_id) -> Iterable` · `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True)`
-- PROPOSITO: la parte del catálogo que un conector necesita para entregar el mapeo de `Campo` del `Origen`, sin que `fuentes` importe `almacenamiento` (regla de dependencia); quien ensambla la ingesta inyecta el receptor.
-- IMPLEMENTACIONES: `Repositorio` (estructural: sus `campos_de`/`crear_campo` cumplen la firma); `ReceptorFalso` en las pruebas.
-- COMO-EXTENDER: mantener la forma exacta de las dos llamadas; el conector solo crea los campos que faltan y nunca reescribe los existentes (nombre_visible/incluido son del usuario).
-- ENTRADAS / SALIDAS: id del origen y nombre técnico; alta con `ruta_extraccion` (la ruta declarativa del mapeo).
-- ERRORES: los del catálogo (`KeyError`, `ValueError`).
-- CONCURRENCIA: monousuario.
-- USADO-POR: `FuenteJsonApi` (`_entregar_campos`); B23 lo cableará al instanciar conectores.
-- PROBADO-POR: tests/integracion/test_json_api.py (alta sin duplicar), tests/e2e/test_ingesta_json_api.py (con el `Repositorio` real)
-- CONTRATOS: CONTRACT-json-api-declarativa
-- COMPATIBILIDAD: protocolo estructural; ampliarlo exigirá tocar los receptores y los conectores que lo usan.
-- NO-DEBE: usarse para escribir datos (solo metadatos de campos); `fuentes` no importa `almacenamiento` para satisfacerlo.
-- RIESGO: medio
-- VERIFICADO: 2026-09-24
 
 ### API-nucleo-ejecutar-ingesta
 

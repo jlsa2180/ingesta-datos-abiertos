@@ -12,9 +12,11 @@ src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	192	Registros del pl
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	109	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	140	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/catalogo/__init__.py	catalogo	codigo	19	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
-src/ingesta/catalogo/rutas.py	catalogo	codigo	113	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
+src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
 src/ingesta/config/__init__.py	config	codigo	4	Configuración parametrizable (NFR6) e i18n (NFR2).
-src/ingesta/fuentes/__init__.py	fuentes	codigo	4	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/fuentes/__init__.py	fuentes	codigo	36	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/fuentes/_config.py	fuentes	codigo	298	Configuración declarativa del conector json_api: errores, protocolos y la validación
+src/ingesta/fuentes/json_api.py	fuentes	codigo	252	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
 src/ingesta/nucleo/__init__.py	nucleo	codigo	18	Ejecución de ingestas, programación por origen y detección de cambios por hash.
 src/ingesta/nucleo/cambios.py	nucleo	codigo	117	Detección de cambios por hash: clave canónica desde Origen.clave, hash determinista de fila
 src/ingesta/nucleo/ejecutor.py	nucleo	codigo	124	Ejecución de una ingesta: extrae vía una Fuente, detecta cambios por hash y publica la
@@ -22,16 +24,22 @@ src/ingesta/web/__init__.py	web	codigo	4	Interfaz web local (FastAPI + Jinja2): 
 tests/conftest.py	pruebas	prueba	28	Utilidades compartidas de las pruebas: reloj inyectable; respx se usa vía su fixture respx_mock.
 tests/e2e/conftest.py	pruebas	prueba	14	Fixtures de las pruebas e2e del núcleo.
 tests/e2e/test_cambio_detectado.py	pruebas	prueba	260	P01 y P13 (conteos): ingesta de punta a punta con una Fuente falsa — cambio detectado,
-tests/fixtures/README.md	pruebas	prueba	18	sin-descripcion
+tests/e2e/test_ingesta_json_api.py	pruebas	prueba	133	P11 (solo la parte local): ingesta de punta a punta del origen World Bank con el
+tests/fixtures/README.md	pruebas	prueba	20	sin-descripcion
 tests/fixtures/hdx/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/nyc_socrata/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/owid_csv/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/wikipedia_tabla/README.md	pruebas	prueba	11	sin-descripcion
-tests/fixtures/worldbank/README.md	pruebas	prueba	11	sin-descripcion
+tests/fixtures/worldbank/README.md	pruebas	prueba	21	sin-descripcion
+tests/fixtures/worldbank/malformado.json	pruebas	prueba	1	sin-descripcion
+tests/fixtures/worldbank/pagina_1.json	pruebas	prueba	25	sin-descripcion
+tests/fixtures/worldbank/pagina_2.json	pruebas	prueba	15	sin-descripcion
+tests/fixtures/worldbank/pagina_vacia.json	pruebas	prueba	4	sin-descripcion
 tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
+tests/integracion/test_json_api.py	pruebas	prueba	727	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/unit/test_fachada_repositorio.py	pruebas	prueba	58	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).

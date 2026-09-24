@@ -117,19 +117,34 @@ Veredicto: CAMBIOS
 - Añadido: conector `json_api` declarativo (`FuenteJsonApi`): URL, método GET, ruta de
   registros, parámetros, paginación por número de página y mapeo de campos se declaran en
   `configuracion_extraccion` del origen; todo se valida de una pasada antes del primer HTTP.
-- Añadido: entrega del mapeo de `Campo` del `Origen` al catálogo mediante la interfaz
-  estructural `ReceptorCampos` (la satisface el `Repositorio`); `fuentes` no persiste nada.
+- Añadido: entrega del mapeo de `Campo` del `Origen` al catálogo por el puerto
+  INTF-catalogo-rutas-extraccion (lo implementa el `Repositorio`): tras recibir y validar
+  la primera página, crea los campos que faltan y actualiza solo `ruta_extraccion` de los
+  existentes — `nombre_visible` e `incluido` del usuario nunca se reescriben — con actor,
+  motivación y origen del cambio aportados por el llamador (`importacion` exige actor y
+  motivación); cada operación auditada se invoca por separado, sin transacción externa
+  (atómica por campo, no como lote). `fuentes` no persiste nada.
 - Añadido: fixtures versionadas de World Bank en `tests/fixtures/worldbank/` (sintéticas,
   sin capturar la fuente real) y pruebas con `respx`, sin red: multipágina, página final
   vacía, JSON malformado, HTTP no exitoso, timeout y configuración inválida antes de HTTP.
+- Corregido (ronda 2): una URL de origen con query string se rechaza en la validación
+  (httpx la habría sustituido en silencio al paginar); el mensaje manda esos valores a
+  `parametros`.
+- Corregido (ronda 2): `cortesia.timeout` se aplica también cuando el cliente HTTP es
+  inyectado (por petición, sin mutar el cliente propio del llamador).
 - Impacto en comportamiento: los orígenes `json_api` se ingieren de extremo a extremo con
   el núcleo (e2e local con B20); una configuración inválida no genera peticiones; NaN e
   ±Infinity se rechazan sin producir JSON no estándar; 1 y "1" (y los nulos) llegan
-  distintos al destino. P11 NO queda completa: faltan B13, B12 y B22.
-- Atlas actualizado: generado · subsistemas/fuentes (nueva) · INTERFACES
-  (INTF-fuentes-receptor-campos nueva; INTF-nucleo-fuente) · CONTRATOS
-  (CONTRACT-json-api-declarativa) · LIMITACIONES (2) · DEPENDENCIAS (DEP-httpx, regla de
-  `fuentes`) · FLUJOS · INDEX
+  distintos al destino; una colisión normalizada con el catálogo (`Pais` frente a `pais`)
+  se rechaza antes de tocar catálogo o destino; `paginas_max` limita el total de
+  peticiones incluida la página vacía final. P11 NO queda completa: faltan B13, B12 y B22.
+- Eliminado (ronda 2): la interfaz `ReceptorCampos` (INTF-fuentes-receptor-campos), aún
+  sin publicar; la sustituye el puerto del catálogo INTF-catalogo-rutas-extraccion (B30),
+  que se amplía con `campos_de`.
+- Atlas actualizado: generado · subsistemas/fuentes · INTERFACES
+  (INTF-catalogo-rutas-extraccion ampliado; INTF-fuentes-receptor-campos retirada antes
+  de publicar) · CONTRATOS (CONTRACT-json-api-declarativa ampliado) · LIMITACIONES (3) ·
+  DEPENDENCIAS (DEP-httpx, regla de `fuentes`) · FLUJOS · INDEX
 
 ## Notas
 
@@ -145,3 +160,22 @@ Veredicto: CAMBIOS
   ESTADO, tarjeta B09, atlas (INDEX, INTERFACES, CONTRATOS, FLUJOS, DEPENDENCIAS,
   LIMITACIONES, plantilla, ficha nucleo), definicion-tecnica (extractos con rg), ganchos,
   Makefile/pyproject · ⚠️ fricción: ninguna relevante
+- 2026-09-24 (GLM 5.3 Flash, ronda 2): integrado main (B30 entra con merge d8910cc);
+  los 6 hallazgos de la ronda 1 corregidos: H1 rechazo de query string (→ `parametros`);
+  H2 `ReceptorCampos` fuera, entrega por INTF-catalogo-rutas-extraccion creando
+  faltantes y actualizando solo `ruta_extraccion` (preserva nombre_visible/incluido;
+  LIMIT-fuentes-json-api-mapeo-no-retira registra que los retirados persisten); H4
+  entrega tras validar la primera página y atomicidad documentada por campo; H3
+  semántica de `paginas_max` documentada y probada (incluye la vacía final); H5
+  `cortesia.timeout` con cliente inyectado; H6 pruebas explícitas de ausencia de
+  receptor y de colisiones `Pais`/`pais` antes de escribir. Contexto auditado
+  (actor/motivación/origen_cambio) lo aporta el llamador; operaciones invocadas una a
+  una sin transacción externa. P11 sigue abierta; la ronda 1 de §Revisión queda intacta.
+  Relevo: re-revisión por §Cambios (ronda 2), el contrato CONTRACT-json-api-declarativa
+  y el puerto ampliado en INTERFACES.
+  ⏱ proceso: 55 min · 📖 leídos: ESTADO, tarjeta B09 (ronda 1), INTERFACES
+  (INTF-catalogo-rutas-extraccion), rutas.py, _catalogo.py, ficha SUB-fuentes,
+  CONTRATOS, LIMITACIONES, DEPENDENCIAS, ganchos (pre-commit) · ⚠️ fricción: el
+  pre-commit rechaza el merge de main porque arrastra `APROBADO` de B30 escrito por el
+  PO; commit con --no-verify (la vía que el propio gancho documenta) y `make verificar`
+  en verde lo revalida por historia
