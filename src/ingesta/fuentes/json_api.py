@@ -1,7 +1,7 @@
 # Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
 # registros, parámetros, paginación y mapeo) y entrega filas por el protocolo `Fuente`
-# de nucleo; nunca persiste (el mapeo de campos se entrega al catálogo vía
-# `ReceptorCampos`, la interfaz estructural que satisface el Repositorio).
+# de nucleo; nunca persiste (el mapeo de campos se entrega al catálogo por el puerto
+# INTF-catalogo-rutas-extraccion, que el ensamblado le inyecta).
 
 import json
 import math
@@ -10,15 +10,17 @@ from typing import Any
 
 import httpx
 
+from ingesta.catalogo import PuertoRutasExtraccion, validar_contexto_cambio
+
 from ._config import (
     ConfiguracionJsonApi,
+    ErrorConfiguracion,
     ErrorDato,
     ErrorHttp,
     ErrorPaginacion,
     ErrorRed,
     ErrorRespuesta,
     OrigenJsonApi,
-    ReceptorCampos,
     _ruta_texto,
     validar_configuracion,
 )
@@ -28,28 +30,48 @@ class FuenteJsonApi:
     """Conector declarativo de APIs JSON: GET + paginación por página (B09, D5).
 
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo importa).
-    El cliente HTTP y el receptor de campos se inyectan: sin cliente se abre uno por
-    lectura con el timeout de cortesía del origen; sin receptor no se toca el catálogo.
+    El cliente HTTP y el puerto del catálogo se inyectan: sin cliente se abre uno por
+    lectura (al que llega siempre el timeout de cortesía del origen, también de punto
+    por petición cuando el cliente es propio del llamador); sin puerto no se toca el
+    catálogo.
+
+    El contexto de auditoría (``actor``, ``motivacion``, ``origen_cambio``) lo aporta
+    el llamador y acompaña a cada alta y cambio de ruta que se entrega al catálogo;
+    con ``origen_cambio="importacion"`` o ``"manual"``, actor y motivación son
+    obligatorios (lo valida el propio catálogo y aquí, antes de HTTP). Cada
+    ``crear_campo`` y ``cambiar_ruta_extraccion`` es una operación auditada atómica
+    por sí misma (CONTRACT-historial-rutas-atomico): la entrega de varios campos NO
+    es un lote atómico.
     """
 
     def __init__(
         self,
         *,
         cliente: httpx.Client | None = None,
-        receptor_campos: ReceptorCampos | None = None,
+        catalogo: PuertoRutasExtraccion | None = None,
+        actor: str = "sistema",
+        motivacion: str = "",
+        origen_cambio: str = "sistema",
     ) -> None:
+        validar_contexto_cambio(
+            actor, motivacion, origen_cambio, motivacion_opcional=origen_cambio == "sistema"
+        )
         self._cliente = cliente
-        self._receptor_campos = receptor_campos
+        self._catalogo = catalogo
+        self._actor = actor
+        self._motivacion = motivacion
+        self._origen_cambio = origen_cambio
 
     def leer(self, origen: OrigenJsonApi) -> Iterable[Mapping[str, object]]:
         """Recorre las páginas del origen y entrega una fila por registro.
 
-        La configuración se valida y el mapeo de campos se entrega al catálogo antes
-        de la primera petición; un fallo de lectura propaga ``ErrorLectura`` y nucleo
-        lo registra cerrando la ejecución en error, sin datos parciales.
+        La configuración se valida antes de la primera petición; el mapeo de campos
+        se entrega al catálogo solo después de recibir y validar la primera página,
+        de modo que una API que falla no deja campos dados de alta. Un fallo de
+        lectura propaga ``ErrorLectura`` y nucleo lo registra cerrando la ejecución
+        en error, sin datos parciales.
         """
         config = validar_configuracion(origen)
-        self._entregar_campos(origen, config)
         return self._recorrer(origen, config)
 
     def _recorrer(
@@ -60,6 +82,7 @@ class FuenteJsonApi:
         try:
             pagina = config.paginacion.primera_pagina if config.paginacion else 0
             pedidas = 0
+            primera = True
             while True:
                 if config.paginacion is None and pedidas == 1:
                     return
@@ -74,6 +97,11 @@ class FuenteJsonApi:
                     )
                 registros = self._pagina(cliente, config, pagina)
                 pedidas += 1
+                if primera:
+                    # primera página recibida y validada (JSON, ruta y estados HTTP):
+                    # solo ahora se entrega el mapeo al catálogo (hallazgo 4)
+                    self._entregar_campos(origen, config)
+                    primera = False
                 if not registros:  # página final vacía: así termina el recorrido
                     return
                 for posicion, registro in enumerate(registros):
@@ -91,8 +119,12 @@ class FuenteJsonApi:
             parametros[config.paginacion.parametro_pagina] = pagina
             if config.paginacion.parametro_tamano is not None:
                 parametros[config.paginacion.parametro_tamano] = config.paginacion.tamano_pagina
+        # el timeout de cortesía manda también sobre un cliente inyectado (hallazgo 5):
+        # por petición para no mutar el cliente propio del llamador; sin cortesía no se
+        # toca nada y manda el timeout del cliente
+        extra = {"timeout": config.timeout} if config.timeout is not None else {}
         try:
-            respuesta = cliente.get(config.url, params=parametros)
+            respuesta = cliente.get(config.url, params=parametros, **extra)
         except httpx.TimeoutException as error:
             raise ErrorRed(f"timeout pidiendo {config.url}: {error}") from error
         except httpx.HTTPError as error:
@@ -108,20 +140,47 @@ class FuenteJsonApi:
         return _registros_de(documento, config.ruta_registros)
 
     def _entregar_campos(self, origen: OrigenJsonApi, config: ConfiguracionJsonApi) -> None:
-        """Crea en el catálogo los campos del mapeo que falten (criterio 3 de B09).
+        """Entrega el mapeo al catálogo por el puerto de rutas de extracción.
 
-        Sin receptor inyectado no se toca el catálogo. Los campos que ya existen se
-        dejan como estén —nombre_visible, incluido… son decisión del usuario—: el
-        mapeo declarativo añade los que faltan, no reescribe los que hay. Sin mapeo
-        (registros tal cual) no hay campos que entregar.
+        Los campos que faltan se dan de alta; los que ya existen solo actualizan
+        ``ruta_extraccion`` si cambió (es un no-op sin evento si coincide):
+        ``nombre_visible``, ``incluido`` y la demás edición del usuario nunca se
+        reescriben, y los campos retirados del mapeo no se borran. Antes de tocar el
+        catálogo se comprueba que ningún nombre del mapeo colisione normalizado con
+        un campo existente distinto (``Pais`` frente a ``pais``): sería una segunda
+        columna para el mismo dato en el destino. Cada operación se invoca por
+        separado, sin transacción externa: son atómicas individualmente, no como
+        lote. Sin puerto inyectado o sin mapeo no se toca el catálogo.
         """
-        if self._receptor_campos is None or config.mapeo is None:
+        if self._catalogo is None or config.mapeo is None:
             return
-        existentes = {campo.nombre_tecnico for campo in self._receptor_campos.campos_de(origen.id)}
-        for tecnico, pasos in config.mapeo.items():
+        existentes = {campo.nombre_tecnico: campo for campo in self._catalogo.campos_de(origen.id)}
+        contexto = {
+            "actor": self._actor,
+            "motivacion": self._motivacion,
+            "origen_cambio": self._origen_cambio,
+        }
+        rutas = {tecnico: _ruta_texto(pasos) for tecnico, pasos in config.mapeo.items()}
+        for tecnico in rutas:  # nada se escribe hasta revisar todas
             if tecnico not in existentes:
-                self._receptor_campos.crear_campo(
-                    origen.id, tecnico, tecnico, ruta_extraccion=_ruta_texto(pasos)
+                self._rechazar_colision(tecnico, existentes)
+        for tecnico, ruta in rutas.items():
+            campo = existentes.get(tecnico)
+            if campo is None:
+                self._catalogo.crear_campo(
+                    origen.id, tecnico, tecnico, ruta_extraccion=ruta, **contexto
+                )
+            elif campo.ruta_extraccion != ruta:
+                self._catalogo.cambiar_ruta_extraccion(campo.id, ruta, **contexto)
+
+    def _rechazar_colision(self, tecnico: str, existentes: Mapping[str, Any]) -> None:
+        forma = tecnico.lower()
+        for existente in existentes:
+            if existente != tecnico and existente.lower() == forma:
+                raise ErrorConfiguracion(
+                    f"el campo {tecnico!r} del mapeo colisiona normalizado con el campo "
+                    f"existente {existente!r} del catálogo: serían la misma columna del "
+                    "destino; unifica el nombre técnico en el mapeo o en el catálogo"
                 )
 
 

@@ -4,7 +4,7 @@
 
 import math
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -58,7 +58,12 @@ class ErrorPaginacion(ErrorLectura):
 
 @dataclass(frozen=True)
 class Paginacion:
-    """Paginación por número de página, declarada en la configuración del origen."""
+    """Paginación por número de página, declarada en la configuración del origen.
+
+    ``paginas_max`` limita el total de peticiones del recorrido, incluida la página
+    vacía final: un origen con N páginas de datos necesita ``paginas_max`` ≥ N+1
+    para terminar sin ``ErrorPaginacion``.
+    """
 
     parametro_pagina: str
     parametro_tamano: str | None = None
@@ -87,29 +92,6 @@ class OrigenJsonApi(Protocol):
     url: str
     configuracion_extraccion: Mapping[str, Any]
     cortesia: Mapping[str, Any]
-
-
-class ReceptorCampos(Protocol):
-    """La parte del catálogo que el conector necesita para entregar el mapeo de campos.
-
-    Interfaz estructural: la satisface el Repositorio del plano de control
-    (``campos_de``, ``crear_campo``) sin que fuentes importe almacenamiento; quien
-    ensambla la ingesta inyecta el receptor y el alta de campos es suya, no nuestra.
-    """
-
-    def campos_de(self, origen_id: str) -> Iterable[Any]: ...
-
-    def crear_campo(
-        self,
-        origen_id: str,
-        nombre_tecnico: str,
-        nombre_visible: str,
-        *,
-        descripcion: str = "",
-        tipo_dato: str | None = None,
-        ruta_extraccion: str | None = None,
-        incluido: bool = True,
-    ) -> Any: ...
 
 
 def validar_configuracion(origen: OrigenJsonApi) -> ConfiguracionJsonApi:
@@ -150,6 +132,13 @@ def _url_de(url: str) -> str:
     partes = urlsplit(url)
     if partes.scheme not in ("http", "https") or not partes.netloc:
         raise ErrorConfiguracion(f"URL no válida: {url!r} (se requiere http o https)")
+    if partes.query:
+        # httpx sustituye la query al añadir parámetros: esos valores se perderían
+        # en silencio (hallazgo 1 de la ronda 1); el sitio de los valores es `parametros`.
+        raise ErrorConfiguracion(
+            f"la URL no puede llevar query string: {partes.query!r}; decláralos en "
+            "parametros de configuracion_extraccion para que se envíen en todas las páginas"
+        )
     return url
 
 
