@@ -1,8 +1,8 @@
-# Estado del proyecto (GENERADO 2026-09-23 — no editar)
+# Estado del proyecto (GENERADO 2026-09-24 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** [2026-09-23](diario/2026-09-23.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** [2026-09-24](diario/2026-09-24.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -30,9 +30,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 18 % / 0 % |
-| Semáforo (SPI) | ⚪ sin datos — |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-18 (+14 d) |
+| Avance F01 (trabajo / tiempo) | 18 % / 2 % |
+| Semáforo (SPI) | 🟢 7.41 |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-19 (+15 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
@@ -50,6 +50,7 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
+- ⚠️ kit 1.14.0 instalado; hay 1.14.1 en el origen: `make actualizar-kit`
 
 ## Siguientes IDs libres
 
