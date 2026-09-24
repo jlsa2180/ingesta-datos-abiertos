@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B20](tarjetas/B20-nucleo-ejecucion-de-una-ingesta-y-deteccion-de-cam.md) | Núcleo: ejecución de una ingesta y detección de cambios por hash | funcionalidad | F01 | CE2, NFR4 | P01, P12, P13 | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | — |  |
+—
 
 ## Listo (1/5)
 
@@ -40,13 +38,14 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (3)
+## Hecho (4)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B19](tarjetas/B19-esqueleto-del-repo-pyproject-modulos-vacios-y-help.md) | Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | 2026-09-23 | ✓ |
 | [B21](tarjetas/B21-almacenamiento-repositorio-sqlite-wal-exportacion-.md) | Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) | funcionalidad | F01 | O3, NFR4 | P07, P13 | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | 2026-09-23 | ✓ |
 | [B29](tarjetas/B29-refactorizar-repositorio-de-almacenamiento-antes-d.md) | Refactorizar repositorio de almacenamiento antes de B20 | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-09-23 | 2026-09-23 | 2026-09-23 | ✓ |
+| [B20](tarjetas/B20-nucleo-ejecucion-de-una-ingesta-y-deteccion-de-cam.md) | Núcleo: ejecución de una ingesta y detección de cambios por hash | funcionalidad | F01 | CE2, NFR4 | P01, P12, P13 | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | 2026-09-24 | ✓ |
 
 ## Histórico
 
