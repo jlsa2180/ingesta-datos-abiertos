@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B13** — Conector: descarga de ficheros CSV/Excel · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B13** — Conector: descarga de ficheros CSV/Excel · prioridad 6
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 

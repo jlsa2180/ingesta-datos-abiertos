@@ -5,105 +5,30 @@
 # persistencia para nada: el límite `tamano_maximo_fuente` llega inyectado de
 # `Configuracion` al construirlo.
 
-import codecs
 import csv
 import math
 import os
 import tempfile
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
-from urllib.parse import urlsplit
+from typing import Any
 
 import httpx
 from openpyxl import load_workbook
 
 from ingesta.catalogo import PuertoRutasExtraccion, validar_contexto_cambio
 
-from ._config import (
-    _CLAVE_TECNICA,
-    ErrorConfiguracion,
-    ErrorDato,
-    ErrorHttp,
-    ErrorLectura,
-    ErrorRed,
-    ErrorRespuesta,
-    _rechazar_claves_desconocidas,
-    _timeout_de,
+from ._config import ErrorConfiguracion, ErrorDato, ErrorHttp, ErrorRed, ErrorRespuesta
+from ._config_archivo import (
+    FORMATO_CSV,
+    ConfiguracionArchivo,
+    ErrorTamano,
+    OrigenArchivo,
+    _entero_de,
+    validar_configuracion,
 )
 from .json_api import MOTIVACION_AUTOMATICA
-
-FORMATO_CSV = "csv"
-FORMATO_EXCEL = "xlsx"
-_TIPOS = {"archivo_csv": FORMATO_CSV, "archivo_excel": FORMATO_EXCEL}
-_CLAVES_CSV = ("separador", "codificacion", "fila_cabecera", "mapeo")
-_CLAVES_EXCEL = ("hoja", "fila_cabecera", "mapeo")
-_EXCLUSIVAS_CSV = ("separador", "codificacion")
-
-
-class ErrorTamano(ErrorLectura):
-    """La descarga supera ``tamano_maximo_fuente``: se aborta antes de parsear."""
-
-
-@dataclass(frozen=True)
-class ConfiguracionArchivo:
-    """La configuración declarativa ya validada, con el formato derivado del tipo."""
-
-    url: str
-    formato: str  # FORMATO_CSV | FORMATO_EXCEL, derivado de Origen.tipo
-    fila_cabecera: int
-    mapeo: dict[str, str] | None
-    separador: str = ","
-    codificacion: str = "utf-8"
-    hoja: str | int | None = None  # solo XLSX: nombre o índice; None = primera hoja
-    timeout: httpx.Timeout | None = None
-
-
-class OrigenArchivo(Protocol):
-    """Lo que el conector lee de un origen registrado (la forma de ``OrigenRegistro``)."""
-
-    id: str
-    tipo: str
-    url: str
-    configuracion_extraccion: Mapping[str, Any]
-    cortesia: Mapping[str, Any]
-
-
-def validar_configuracion(origen: OrigenArchivo) -> ConfiguracionArchivo:
-    """Valida de una pasada toda la configuración declarativa del origen, antes de HTTP.
-
-    El tipo del origen fija el formato (``archivo_csv`` o ``archivo_excel``): las
-    claves exclusivas del otro formato se rechazan por su nombre y las desconocidas
-    también. En CSV se valida el separador (un carácter) y la codificación (existe);
-    en XLSX, la hoja (nombre no vacío o índice ≥ 0). El URL admite query string: no
-    hay parámetros declarativos que la pisen.
-    """
-    formato = _TIPOS.get(origen.tipo)
-    if formato is None:
-        raise ErrorConfiguracion(
-            f"el conector archivo no gestiona el tipo de origen {origen.tipo!r} "
-            "(solo archivo_csv y archivo_excel)"
-        )
-    declarada = origen.configuracion_extraccion
-    _rechazar_exclusivas(declarada, formato)
-    _rechazar_claves_desconocidas(
-        declarada,
-        _CLAVES_CSV if formato == FORMATO_CSV else _CLAVES_EXCEL,
-        "configuracion_extraccion",
-    )
-    es_csv = formato == FORMATO_CSV
-    return ConfiguracionArchivo(
-        url=_url_de(origen.url),
-        formato=formato,
-        fila_cabecera=_fila_cabecera_de(declarada),
-        mapeo=_mapeo_de(declarada),
-        separador=_separador_de(declarada) if es_csv else ",",
-        codificacion=_codificacion_de(declarada) if es_csv else "utf-8",
-        hoja=_hoja_de(declarada) if not es_csv else None,
-        timeout=_timeout_de(origen),
-    )
 
 
 class FuenteArchivo:
@@ -111,32 +36,21 @@ class FuenteArchivo:
 
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo
     importa). Cliente HTTP, puerto del catálogo y límite ``tamano_maximo_fuente``
-    (positivo, desde ``Configuracion``: B22 lo cableará con la configuración
-    global) se inyectan al construir: nada consulta persistencia aquí. El timeout
-    de cortesía del origen se aplica en cada petición, tanto con el cliente propio
-    como con uno inyectado.
+    (positivo, desde ``Configuracion``: B22 lo cableará) se inyectan al construir:
+    nada consulta persistencia aquí. Detalle completo en
+    CONTRACT-archivo-declarativa (docs/atlas/CONTRATOS.md): resumen —
 
-    La configuración se valida entera antes del primer HTTP. La descarga va por
-    streaming al fichero temporal que el parser necesita: el límite se comprueba
-    contra ``Content-Length`` si existe y también sobre los bytes acumulados (para
-    cabeceras ausentes o falsas), de modo que se aborta antes de parsear y el
-    temporal se limpia siempre, también ante error. CSV se lee con la biblioteca
-    estándar y XLSX con openpyxl en ``read_only=True, data_only=True``; CSV y XLSX
-    con el mismo contenido producen los mismos registros: claves de texto, celda
-    vacía como nulo, tipos sin coaccionar (el número 1 y el texto "1" siguen siendo
-    distintos) y nada que JSON no permita (NaN, Infinity, fechas).
-
-    El contexto de auditoría (``actor``, ``motivacion``, ``origen_cambio``) lo
-    aporta el llamador y acompaña a cada alta y cambio de ruta que se entrega al
-    catálogo; con ``origen_cambio="importacion"`` o ``"manual"``, actor y motivación
-    son obligatorios. En el flujo automático (``origen_cambio="sistema"``), una
-    motivación sin declarar se sustituye por ``MOTIVACION_AUTOMATICA``. El mapeo se
-    entrega solo después de descargar y validar la estructura del fichero (cabecera
-    y columnas del mapeo): antes se planifican todas las altas y cambios y se
-    valida su contexto, de modo que nada quede escrito a medias. Cada
-    ``crear_campo`` y ``cambiar_ruta_extraccion`` es una operación auditada atómica
-    por sí misma (CONTRACT-historial-rutas-atomico): la entrega NO es un lote
-    atómico y no se envuelve en transacción alguna.
+    - la configuración se valida entera antes del primer HTTP (``validar_configuracion``);
+    - la descarga va por streaming al temporal que el parser necesita, con el límite
+      comprobado contra ``Content-Length`` y también sobre los bytes acumulados:
+      se aborta antes de parsear y el temporal se limpia siempre, también ante error;
+    - CSV (stdlib) y XLSX (openpyxl ``read_only=True, data_only=True``) con el mismo
+      contenido producen los mismos registros: claves de texto, celda vacía como
+      nulo, tipos sin coaccionar y nada que JSON no permita;
+    - el mapeo se entrega al catálogo solo tras descargar y validar la estructura del
+      fichero, con el plan previo de B09 (nada escrito a medias, contexto auditado,
+      motivación automática en el flujo ``sistema``); cada operación del catálogo es
+      atómica por sí misma y la entrega NO es un lote (no hay transacción externa).
     """
 
     def __init__(
@@ -482,104 +396,3 @@ def _sin_relleno(fila: tuple[Any, ...]) -> tuple[Any, ...]:
     while final and fila[final - 1] is None:
         final -= 1
     return fila[:final]
-
-
-def _rechazar_exclusivas(declarada: Mapping[str, Any], formato: str) -> None:
-    """Las opciones del otro formato se rechazan por su nombre, no como «desconocidas»."""
-    exclusivas = _EXCLUSIVAS_CSV if formato == FORMATO_EXCEL else ("hoja",)
-    formato_otro = FORMATO_CSV if formato == FORMATO_EXCEL else FORMATO_EXCEL
-    for clave in exclusivas:
-        if clave in declarada:
-            raise ErrorConfiguracion(
-                f"la clave {clave!r} es exclusiva del formato {formato_otro} y este origen no lo es"
-            )
-
-
-def _url_de(url: str) -> str:
-    if not isinstance(url, str) or not url or any(c.isspace() for c in url):
-        raise ErrorConfiguracion(f"URL no válida: {url!r}")
-    partes = urlsplit(url)
-    if partes.scheme not in ("http", "https") or not partes.netloc:
-        raise ErrorConfiguracion(f"URL no válida: {url!r} (se requiere http o https)")
-    return url
-
-
-def _fila_cabecera_de(config: Mapping[str, Any]) -> int:
-    valor = config.get("fila_cabecera", 0)
-    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 0:
-        raise ErrorConfiguracion(f"fila_cabecera debe ser un entero ≥ 0: {valor!r}")
-    return valor
-
-
-def _separador_de(config: Mapping[str, Any]) -> str:
-    separador = config.get("separador", ",")
-    if not isinstance(separador, str) or len(separador) != 1:
-        raise ErrorConfiguracion(
-            f"separador debe ser un carácter, no {separador!r} (sin autodetección)"
-        )
-    return separador
-
-
-def _codificacion_de(config: Mapping[str, Any]) -> str:
-    codificacion = config.get("codificacion", "utf-8")
-    if not isinstance(codificacion, str) or not codificacion.strip():
-        raise ErrorConfiguracion(f"codificacion debe ser el nombre de un codec: {codificacion!r}")
-    try:
-        codecs.lookup(codificacion)
-    except LookupError as error:
-        raise ErrorConfiguracion(
-            f"codificacion desconocida: {codificacion!r} (sin autodetección)"
-        ) from error
-    return codificacion
-
-
-def _hoja_de(config: Mapping[str, Any]) -> str | int | None:
-    hoja = config.get("hoja")
-    if hoja is None:
-        return None
-    if isinstance(hoja, str):
-        if not hoja.strip():
-            raise ErrorConfiguracion(f"hoja no puede ser un nombre vacío: {hoja!r}")
-        return hoja
-    if isinstance(hoja, bool) or not isinstance(hoja, int) or hoja < 0:
-        raise ErrorConfiguracion(f"hoja debe ser un nombre o un índice entero ≥ 0: {hoja!r}")
-    return hoja
-
-
-def _mapeo_de(config: Mapping[str, Any]) -> dict[str, str] | None:
-    if "mapeo" not in config:
-        return None
-    mapeo = config["mapeo"]
-    if not isinstance(mapeo, Mapping):
-        raise ErrorConfiguracion("mapeo debe ser un objeto campo_técnico → columna")
-    if not mapeo:
-        raise ErrorConfiguracion("mapeo vacío: omítelo para pasar todas las columnas")
-    vistos: dict[str, str] = {}
-    resuelto: dict[str, str] = {}
-    for tecnico, columna in mapeo.items():
-        if not isinstance(tecnico, str) or not _CLAVE_TECNICA.fullmatch(tecnico):
-            raise ErrorConfiguracion(
-                f"nombre técnico de campo no válido: {tecnico!r} (letras, dígitos y _)"
-            )
-        forma = tecnico.lower()
-        if forma in vistos:
-            raise ErrorConfiguracion(
-                f"los campos {vistos[forma]!r} y {tecnico!r} normalizan a la misma columna"
-            )
-        vistos[forma] = tecnico
-        if not isinstance(columna, str) or not columna.strip():
-            raise ErrorConfiguracion(
-                f"la columna de {tecnico!r} debe ser el nombre de la cabecera, no {columna!r}"
-            )
-        resuelto[tecnico] = columna
-    return resuelto
-
-
-def _entero_de(valor: str | None) -> int | None:
-    """El entero de una cabecera HTTP, o ``None`` si falta o miente (no es número)."""
-    if valor is None:
-        return None
-    try:
-        return int(valor)
-    except ValueError:
-        return None

@@ -14,8 +14,10 @@ src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	140	Fachada del 
 src/ingesta/catalogo/__init__.py	catalogo	codigo	19	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
 src/ingesta/config/__init__.py	config	codigo	4	Configuración parametrizable (NFR6) e i18n (NFR2).
-src/ingesta/fuentes/__init__.py	fuentes	codigo	37	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/fuentes/__init__.py	fuentes	codigo	47	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_config.py	fuentes	codigo	298	Configuración declarativa del conector json_api: errores, protocolos y la validación
+src/ingesta/fuentes/_config_archivo.py	fuentes	codigo	190	Configuración declarativa del conector archivo: errores, protocolos y la validación
+src/ingesta/fuentes/archivo.py	fuentes	codigo	398	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
 src/ingesta/fuentes/json_api.py	fuentes	codigo	301	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
 src/ingesta/nucleo/__init__.py	nucleo	codigo	18	Ejecución de ingestas, programación por origen y detección de cambios por hash.
 src/ingesta/nucleo/cambios.py	nucleo	codigo	117	Detección de cambios por hash: clave canónica desde Origen.clave, hash determinista de fila
@@ -24,11 +26,15 @@ src/ingesta/web/__init__.py	web	codigo	4	Interfaz web local (FastAPI + Jinja2): 
 tests/conftest.py	pruebas	prueba	28	Utilidades compartidas de las pruebas: reloj inyectable; respx se usa vía su fixture respx_mock.
 tests/e2e/conftest.py	pruebas	prueba	14	Fixtures de las pruebas e2e del núcleo.
 tests/e2e/test_cambio_detectado.py	pruebas	prueba	260	P01 y P13 (conteos): ingesta de punta a punta con una Fuente falsa — cambio detectado,
+tests/e2e/test_ingesta_archivo.py	pruebas	prueba	160	P11 (solo la parte local): ingesta de punta a punta del origen OWID (CSV publicado)
 tests/e2e/test_ingesta_json_api.py	pruebas	prueba	185	P11 (solo la parte local): ingesta de punta a punta del origen World Bank con el
-tests/fixtures/README.md	pruebas	prueba	20	sin-descripcion
+tests/fixtures/README.md	pruebas	prueba	21	sin-descripcion
 tests/fixtures/hdx/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/nyc_socrata/README.md	pruebas	prueba	11	sin-descripcion
-tests/fixtures/owid_csv/README.md	pruebas	prueba	11	sin-descripcion
+tests/fixtures/owid_csv/README.md	pruebas	prueba	17	sin-descripcion
+tests/fixtures/owid_csv/muestra.csv	pruebas	prueba	5	sin-descripcion
+tests/fixtures/owid_xlsx/README.md	pruebas	prueba	19	sin-descripcion
+tests/fixtures/owid_xlsx/muestra.xlsx	pruebas	prueba	135	sin-descripcion
 tests/fixtures/wikipedia_tabla/README.md	pruebas	prueba	11	sin-descripcion
 tests/fixtures/worldbank/README.md	pruebas	prueba	21	sin-descripcion
 tests/fixtures/worldbank/malformado.json	pruebas	prueba	1	sin-descripcion
@@ -37,6 +43,7 @@ tests/fixtures/worldbank/pagina_2.json	pruebas	prueba	15	sin-descripcion
 tests/fixtures/worldbank/pagina_vacia.json	pruebas	prueba	4	sin-descripcion
 tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
+tests/integracion/test_archivo.py	pruebas	prueba	645	B13 / P11 (parte del conector): el conector archivo contra las fixtures versionadas
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	764	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
