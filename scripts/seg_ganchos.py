@@ -43,8 +43,8 @@ def estado() -> int:
 
 
 # ---------------------------------------------------------------- pre-commit
-def preparados() -> list[str]:
-    return [f for f in git("diff", "--cached", "--name-only", "--diff-filter=ACMR").splitlines() if f]
+def preparados(filtro: str = "ACMR") -> list[str]:
+    return [f for f in git("diff", "--cached", "--name-only", f"--diff-filter={filtro}").splitlines() if f]
 
 
 def pre_commit() -> int:
@@ -54,10 +54,11 @@ def pre_commit() -> int:
     fs = preparados()
     fallos = []
 
-    for f in fs:
+    # Solo las modificaciones: instalar el kit y traer ficheros nuevos de una versión son altas.
+    for f in preparados("MRD"):
         if GESTIONADO.match(f):
             fallos.append(f"{f}: lo gestiona el kit. Cámbialo en el repo del kit y trae la versión "
-                          "con `make actualizar-kit`.")
+                          "con `make actualizar-kit` (y regístralo con `make registrar-kit`).")
 
     if any(f.startswith(f"{proy}/tarjetas/") for f in fs):
         import seguimiento
