@@ -56,6 +56,26 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Validador (IA, distinto del Desarrollador)   Modo: completa   Commit/rama revisada: 1cbc02a (entrega funcional) · feat/B20-nucleo-ingesta, sobre main 1c9106e (0 commits por detrás); ce135f4 solo añade diario
+Verificación: make verificar test → verde (0 errores, 4 avisos ajenos: CE1/CE3/NFR3 y kit 1.14.1 disponible; ATLAS OK; 61 tests pasan, cobertura nucleo 100 %, total 98 %)
+Reproducido: P01 (test_un_cambio_en_la_fuente_produce_ok_con_cambios_con_los_conteos_exactos) · P12 (10 tests unitarios con Hypothesis, verdes) · P13 conteos (test_los_mismos_conteos_con_sqlite_interna_y_csv: igual resultado, conteos, hash de archivo y estado de filas) y su corte a mitad en integracion/test_destinos (B21)
+Criterios de la tarjeta: cumplidos
+  1. Clave leída de Origen.clave (ejecutor.py pasa origen.clave; no hay constante global; un test con clave anio/poblacion lo prueba); hash SHA-256 de JSON canónico con columnas ordenadas; sin clave el hash hace de clave y «cambiada» no existe. Probado además con un sondeo propio: reordenar filas y columnas → ok_sin_cambios.
+  2. Estados finales exactos; en error los conteos quedan a None; entrada vacía → error por política explícita, primera ingesta vacía incluida; duplicadas (también idénticas) → error listándolas, sin versión ni estado escritos. Conteos exactos nueva/cambiada/eliminada verificados (2/1/1 con es cambiada, fr eliminada, it y pt nuevas).
+  3. Paridad sqlite_interna/csv con la misma entrada en dos pasos.
+  4. Fallo al publicar (destino que corta) → error, versión vigente y EstadoFila intactos; solo se llama a publicar_version (B21), sin método nuevo en el plano de control.
+  5. solo_ultima deja una versión vigente; historico con versiones_max=2 retira la más antigua vía B21; hash_archivo registrado en ambas.
+Arquitectura: nucleo sin SQL ni HTTP (rg sin coincidencias; atlas --check OK); importa solo de almacenamiento y depende de un Protocol Fuente.
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+  1. (menor) La clave canónica no distingue el tipo: id 1 e id "1" (o None y "null") dan la misma clave y se rechazan como duplicadas (falso duplicado, error registrado, nunca colapso silencioso). Sondeado. Nota para el conector JSON (B09): normalizar el tipo de la clave, o incluir el tipo en la clave canónica en una tarjeta futura.
+  2. (menor) Valores NaN/Infinity se aceptan y se serializan como «NaN» (JSON no estándar); es determinista pero un NaN cambia el hash de forma poco útil. Nota para B09/B13: los conectores deben normalizar nulos y no finitos (el docstring ya lo exige).
+  3. (menor) La atomicidad ante fallo del destino se prueba en nucleo solo con sqlite_interna; el corte del CSV se prueba en B21 (test_destinos), no a través de ejecutar_ingesta. Cubierto en la práctica por reutilizar publicar_version; valorar una prueba e2e con csv al llegar B22.
+  4. (menor) Si cerrar_ejecucion fallase tras publicar, la ejecución quedaría abierta sin resultado; caso remoto, fuera del alcance de B20 (nota para B24 si se decide barrer ejecuciones huérfanas).
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
