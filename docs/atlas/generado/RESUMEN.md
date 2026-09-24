@@ -10,12 +10,12 @@
 | catalogo | 1 | 0 |
 | config | 1 | 0 |
 | fuentes | 1 | 0 |
-| nucleo | 1 | 0 |
+| nucleo | 3 | 0 |
 | paquete | 1 | 0 |
-| pruebas | 0 | 14 |
+| pruebas | 0 | 17 |
 | web | 1 | 0 |
 
-Símbolos públicos: 26 · Dependencias internas: 0 · Relaciones prueba→código: 1
+Símbolos públicos: 34 · Dependencias internas: 0 · Relaciones prueba→código: 1
 
 ## Dependencias entre subsistemas
 

@@ -1,6 +1,6 @@
 # B20 — Núcleo: ejecución de una ingesta y detección de cambios por hash
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 4
@@ -61,9 +61,10 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: `nucleo.ejecutar_ingesta` (`ejecutor.py`): ejecuta la ingesta de un origen con cualquier `Fuente` y deja la `Ejecucion` terminada exactamente en `ok_sin_cambios`, `ok_con_cambios` o `error`, con totales completos de filas nuevas, cambiadas y eliminadas (en `error`, ningún conteo parcial y la versión anterior sigue vigente).
+- Añadido: `nucleo.cambios`: clave canónica leída siempre de `Origen.clave` (sin clave, el hash de fila hace de clave y no existe la categoría «cambiada»); hash de fila y de archivo deterministas (SHA-256 sobre JSON canónico; el orden de columnas y de filas no cuenta); entrada vacía → `error` por política explícita (no elimina lo ingerido); claves duplicadas → rechazo registrado listándolas.
+- Impacto en comportamiento: primera pieza funcional del núcleo sobre el esqueleto de B19/B21. P01 pasa (cambio con las tres categorías), P12 con Hypothesis y los conteos de P13 (misma detección con `sqlite_interna` y `csv`). La coordinación atómica y la retención siguen enteramente en `publicar_version` (B21); el hash de archivo queda registrado en `VersionDatos` con ambas políticas; el id de versión lo genera el ejecutor y es único en todo el plano de control.
+- Atlas actualizado: generado · subsistemas/nucleo.md (nueva) y subsistemas/almacenamiento.md (referencias a B20 en presente) · INTERFACES API-nucleo-ejecutar-ingesta e INTF-nucleo-fuente · CONTRATOS CONTRACT-cambios-por-hash · FLUJOS FLOW-ingesta-con-cambio · LIMITACIONES LIMIT-nucleo-avisos-sin-persistir
 
 ## Notas
 
@@ -72,3 +73,5 @@ Veredicto: pendiente
 - 2026-09-21 · Nueva en la migración: alcance de F01 sin tarjeta en v1.0.
 - 2026-09-22 · Hallazgo 4 de la revisión de B02: la PoC guardaba `origen.clave`, pero calculaba con una constante global; B20 debe leer siempre la clave configurada en `Origen`.
 - 2026-09-22 · Hallazgo 5 de la revisión de B02: una entrada vacía provocaba `IndexError` antes de registrar la ejecución y las claves duplicadas se colapsaban silenciosamente; B20 debe definir la política de vacío y registrar el rechazo de duplicados.
+- 2026-09-23 · Implementado en feat/B20-nucleo-ingesta (cobertura de nucleo 100 %; 61 tests en verde). Decisiones de política: entrada vacía → `error` (una extracción vacía se trata como fallo de la fuente, no como borrado) y claves duplicadas → `error` listándolas (ni colapso ni "gana la primera"). La clave canónica lleva prefijo de longitud por campo (imposible colisionar por separadores); por eso las claves del estado de filas se ven como `2:es`. Colaboración con `Repositorio` exactamente la prevista (B29): `iniciar/cerrar_ejecucion`, `estado_fila`, `destino` y `publicar_version`; no se añadió ningún método nuevo al plano de control. Los avisos de evolución de columnas no caben en `Ejecucion` (sin columna): vuelven en `ResumenIngesta.avisos`, registrado como LIMIT-nucleo-avisos-sin-persistir para B23.
+  ⏱ proceso: 55 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, rol Desarrollador, ESTADO, tarjeta B20, SUB-almacenamiento, INDEX, INTERFACES, CONTRATOS, FLUJOS, LIMITACIONES, definicion-tecnica §Modelo de datos, ADR-0005, plan-pruebas, lineamientos §Revisión, glosario, código de almacenamiento y tests · ⚠️ fricción: los primeros tests asumieron claves sin prefijo (`es` vs `2:es`) y el test de paridad comparó `version_id` (único por origen, como debe ser); ambos se corrigieron en el mismo bucle.

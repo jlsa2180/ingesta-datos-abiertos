@@ -12,6 +12,7 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 | CONTRACT-publicacion-atomica | Una versión se publica completa o no se publica: destino + EstadoFila quedan como estaban ante fallo | `src/ingesta/almacenamiento/publicar.py:12` | tests/integracion/test_transaccion.py, test_destinos.py | alto |
 | CONTRACT-esquema-versionado | El esquema del plano de control solo cambia con migraciones nuevas y ordenadas; una aplicada nunca se edita | `src/ingesta/almacenamiento/migraciones.py:93` | tests/integracion/test_repositorio.py | alto |
 | CONTRACT-destinos-paridad | La exportación de lo vigente da las mismas columnas y filas sea cual sea el destino | `src/ingesta/almacenamiento/destino.py` (`_evolucionar_columnas` compartida) | tests/integracion/test_destinos.py | medio |
+| CONTRACT-cambios-por-hash | La clave de fila sale siempre de `Origen.clave` (o del hash de fila si no hay); el hash es determinista; la ejecución termina en un estado final exacto con conteos completos | `src/ingesta/nucleo/cambios.py`, `src/ingesta/nucleo/ejecutor.py` | tests/unit/test_hash.py (P12), tests/e2e/test_cambio_detectado.py (P01) | alto |
 
 ## CONTRACT-identificadores-sql
 
@@ -55,4 +56,15 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 - SE-HACE-CUMPLIR-EN: evolución de columnas compartida por ambos destinos; cabecera de `vigente.csv` que evoluciona como la tabla.
 - PROBADO-POR: tests/integracion/test_destinos.py::test_exportacion_identica_con_cualquier_destino, ::test_columna_nueva_y_desaparecida_en_sqlite_con_historico, ::test_columna_desaparecida_se_conserva_vacia_en_csv
 - SI-SE-ROMPE: los informes dependen del destino elegido; P13 deja de pasar.
+- VERIFICADO: 2026-09-23
+
+## CONTRACT-cambios-por-hash
+
+- ID: CONTRACT-cambios-por-hash
+- RUTA: src/ingesta/nucleo/cambios.py
+- ENUNCIADO: la clave de fila se forma siempre con los campos de `Origen.clave` (sin clave declarada, el hash de fila hace de clave y no existe «cambiada»); el hash de fila y de archivo son deterministas (mismo contenido → mismo hash; el orden de columnas y de filas no cuenta); una ejecución termina exactamente en `ok_sin_cambios`, `ok_con_cambios` o `error`, con totales completos — en `error` sin conteos parciales y con la versión anterior intacta; la entrada vacía termina en `error` (política explícita, no elimina) y las claves duplicadas se rechazan listándolas.
+- POR-QUE: CE2 y D5 (cambios por hash archivo → fila); hallazgos 4 y 5 de la revisión de B02 (clave global y colapso silencioso de duplicados); NFR4 (nada parcial visible).
+- SE-HACE-CUMPLIR-EN: `cambios.py` (hash y detección), `ejecutor.py` (estados finales, políticas y registro de la ejecución).
+- PROBADO-POR: tests/unit/test_hash.py (P12, Hypothesis), tests/e2e/test_cambio_detectado.py (P01 y conteos de P13)
+- SI-SE-ROMPE: cambios fantasma o silenciados, conteos que divergen entre destinos (P13), filas duplicadas colapsadas sin aviso, borrado total por una extracción vacía accidental.
 - VERIFICADO: 2026-09-23
