@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B29** — Refactorizar repositorio de almacenamiento antes de B20 · ronda 2
 
 ## Bloqueadas
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B29** — Refactorizar repositorio de almacenamiento antes de B20 · prioridad 3
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 

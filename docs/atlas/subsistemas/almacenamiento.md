@@ -6,7 +6,7 @@ ESTADO: produccion
 RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas y escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`
 DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`
 USADO-POR: nucleo (B20 ejecuta ingestas vía `publicar_version`/`Repositorio`), web (B23 consultará catálogo/estado), catalogo (consultas)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/unit/test_fachada_repositorio.py (API de la fachada)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D11, NFR4, NFR6
 RIESGO: alto
 VERIFICADO: 2026-09-23
@@ -32,10 +32,16 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Papel | Ficheros |
 |---|---|
 | Fachada (`__all__`) | `__init__.py` |
-| Lógica principal | `repositorio.py` (plano de control), `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
+| Fachada del plano de control | `repositorio.py` (clase `Repositorio`: núcleo, ejecuciones y configuración) |
+| Catálogo del plano de control (privado) | `_catalogo.py` (altas y consultas de destinos, carpetas, orígenes y campos) |
+| Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
+| Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
 | Infraestructura | `migraciones.py` (esquema versionado), `identificadores.py` (normalización SQL) |
+
+`Repositorio` es la fachada pública: `_catalogo.py` y `_versiones.py` son mixins privados de esa
+misma clase (comparten su conexión y su `transaccion()`); no se importan fuera del subsistema.
 
 ## Interfaces que expone
 
@@ -50,7 +56,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Tipo de cambio | Ficheros a inspeccionar | Pruebas mínimas | Contratos / flujos afectados | Riesgos |
 |---|---|---|---|---|
 | Nueva migración de esquema | `migraciones.py` (añadir a `MIGRACIONES`, nunca editar una aplicada) | `make test` + abrir BD vieja y nueva | CONTRACT-esquema-versionado | pérdida de datos al reabrir; idempotencia |
-| Nueva columna de entidad | `migraciones.py` + `modelos.py` + `repositorio.py` | test_repositorio | CONTRACT-esquema-versionado | desalineo registro↔columna |
+| Nueva columna de entidad | `migraciones.py` + `modelos.py` + `_catalogo.py` o `_versiones.py` (según la entidad) | test_repositorio | CONTRACT-esquema-versionado | desalineo registro↔columna |
 | Cambio en la escritura de datos | `destino_sqlite.py`, `destino_csv.py` | test_transaccion (P07) + test_destinos | CONTRACT-publicacion-atomica, P13 | romper atomicidad o paridad entre destinos |
 | Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
 | Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (B22) | test_repositorio::versiones_max | NFR6 | nada en duro |
@@ -70,14 +76,14 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
   nada en duro). CONFIRMADO EN CÓDIGO (`repositorio.py` `versiones_max_de`).
 - El id de versión lo aporta quien orquesta y es único en todo el plano de control: es el mismo en
   `version_datos.id`, `_version` de las filas, `estado_fila.version_id` y el fichero `versiones/<id>.csv`.
-  CONFIRMADO EN CÓDIGO (`repositorio.py` `registrar_version`).
+  CONFIRMADO EN CÓDIGO (`_versiones.py` `registrar_version`).
 - Ubicaciones derivadas del **nombre** del origen normalizado (`datos_worldbank`,
   `<carpeta>/worldbank/vigente.csv`): renombrar un origen cambiaría su ubicación física. No hay API de
   renombrado; si B23 la añade, debe migrar la ubicación. DECLARADO EN DOCUMENTACIÓN (esta ficha).
 - El sufijo `__historico` está **reservado**: `crear_origen` rechaza un nombre cuya forma normalizada
   es la de otro origen o la de otro más ese sufijo, en cualquier orden de creación (si no, la tabla
   de datos de uno sería la histórica del otro). La reserva vale sea cual sea la política o el destino.
-  CONFIRMADO EN CÓDIGO (`repositorio.py` `crear_origen`, `identificadores.py` `SUFIJO_HISTORICO`),
+  CONFIRMADO EN CÓDIGO (`_catalogo.py` `crear_origen`, `identificadores.py` `SUFIJO_HISTORICO`),
   CONFIRMADO POR PRUEBA (`test_repositorio.py::test_rechaza_origen_que_ocuparia_la_historica_de_otro_publicado`).
 
 ## Limitaciones conocidas

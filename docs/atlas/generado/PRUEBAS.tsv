@@ -1,1 +1,2 @@
 prueba	subsistema	prueba_a
+tests/unit/test_fachada_repositorio.py	pruebas	src/ingesta/almacenamiento/repositorio.py

@@ -22,17 +22,17 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### API-almacenamiento-repositorio
 
 - ID: API-almacenamiento-repositorio
-- RUTA: src/ingesta/almacenamiento/repositorio.py:19
+- RUTA: src/ingesta/almacenamiento/repositorio.py:16
 - ESTADO: produccion
 - FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
-- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion.
+- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion. Internamente la clase se compone de los módulos privados `_catalogo.py` (destinos, carpetas, orígenes y campos) y `_versiones.py` (`VersionDatos`/`EstadoFila`); esa partición no es API y puede cambiar sin aviso.
 - ENTRADAS / SALIDAS: ruta de fichero SQLite y reloj inyectable; registros de `modelos.py` como salida (nunca filas crudas).
 - PRECONDICIONES: una instancia por proceso (edición monousuario); llamar `transaccion()` para escrituras coordinadas con el destino `sqlite_interna`.
 - ERRORES: `ValueError` en valores fuera de catálogo (p. ej. política de versiones) o límite sin configurar; `KeyError` si no existe la entidad.
 - EFECTOS: crea el fichero y aplica migraciones al instanciarse; escribe en SQLite en modo WAL.
 - CONCURRENCIA: no segura entre procesos (monousuario); una conexión por instancia.
 - USADO-POR: nucleo/B20 (vía `publicar_version` y consultas de estado), web/B23, catalogo (consultas).
-- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py
+- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py; tests/unit/test_fachada_repositorio.py fija la superficie pública
 - CONTRATOS: CONTRACT-esquema-versionado, CONTRACT-identificadores-sql
 - COMPATIBILIDAD: el esquema solo evoluciona con migraciones; los registros de `modelos.py` son públicos pero añadiremos, no cambiaremos, campos.
 - NO-DEBE: exponerse SQL crudo fuera de `almacenamiento`; `nucleo` y `web` no importan `sqlite3`.
