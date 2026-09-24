@@ -6,16 +6,16 @@
 
 | Subsistema | Código | Pruebas |
 |---|---|---|
-| almacenamiento | 9 | 0 |
+| almacenamiento | 11 | 0 |
 | catalogo | 1 | 0 |
 | config | 1 | 0 |
 | fuentes | 1 | 0 |
 | nucleo | 1 | 0 |
 | paquete | 1 | 0 |
-| pruebas | 0 | 13 |
+| pruebas | 0 | 14 |
 | web | 1 | 0 |
 
-Símbolos públicos: 24 · Dependencias internas: 0 · Relaciones prueba→código: 0
+Símbolos públicos: 26 · Dependencias internas: 0 · Relaciones prueba→código: 1
 
 ## Dependencias entre subsistemas
 
@@ -26,5 +26,4 @@ Símbolos públicos: 24 · Dependencias internas: 0 · Relaciones prueba→códi
 
 - Ficheros sin subsistema asignado: 0
 - Ficheros de código sin comentario de responsabilidad en la 1.ª línea: 0
-- Ficheros de más de 400 líneas (partir: cuestan más a personas e IAs): 1
-  - `src/ingesta/almacenamiento/repositorio.py` (462)
+- Ficheros de más de 400 líneas (partir: cuestan más a personas e IAs): 0

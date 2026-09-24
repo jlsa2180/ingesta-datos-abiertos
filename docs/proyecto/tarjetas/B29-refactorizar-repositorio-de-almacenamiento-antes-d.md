@@ -1,6 +1,6 @@
 # B29 — Refactorizar repositorio de almacenamiento antes de B20
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 3
@@ -62,13 +62,15 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- sin cambios visibles: refactor interno del subsistema `almacenamiento`; `Repositorio` conserva su ruta de importación, constructor, métodos públicos, firmas, SQL, migraciones y semántica transaccional
+- Impacto en comportamiento: ninguno; los 38 tests heredados de B21 pasan sin modificaciones funcionales y se añaden 4 pruebas estructurales que fijan la fachada (`tests/unit/test_fachada_repositorio.py`). `repositorio.py` queda en 140 líneas (antes 462) y `make verificar` ya no muestra el aviso de fichero mayor de 400 líneas
+- Atlas actualizado: generado · subsistemas/almacenamiento.md (papeles, CHANGE-MAP, reglas) · INTERFACES.md (API-almacenamiento-repositorio) · CONTRATOS: ninguno
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
+- 2026-09-23 · `repositorio.py` (462 líneas) dividido en dos módulos privados cohesivos: `_catalogo.py` (destinos, carpetas, orígenes y campos) y `_versiones.py` (`VersionDatos`/`EstadoFila`, incluida la compensación de publicaciones). Los métodos se movieron literalmente a mixins privados de la misma clase, así que no cambia SQL, orden de operaciones ni frontera transaccional (`publicar.py` y `destino.py` siguen importando `Repositorio` desde `.repositorio`). El ID `LIMIT-almacenamiento-csv-un-escritor` ya consta exacto en LIMITACIONES.md y en la ficha SUB-almacenamiento (lo corrigió el Coordinador al preparar B29, bda2f1e); la forma con espacio solo queda en §Revisión de B21, acta histórica que no se edita. B20 sigue Listo y sin iniciar.
+  ⏱ proceso: 45 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, rol Desarrollador, ESTADO, tarjeta B29, SUB-almacenamiento, API-almacenamiento-repositorio, lineamientos-desarrollo §Revisión, operativa-agentes §Relevo, código de almacenamiento y tests · ⚠️ fricción: la corrección del ID ya estaba hecha al preparar la tarjeta, así que aquí solo cabía verificarla; menor: mi test de superficie pública omitió `origen` y lo ajusté antes del commit.
 - 2026-09-23 · Preparada a partir de los dos hallazgos menores de la ronda 3 de B21; prioridad anterior a B20 para retirar la deuda antes de ampliar el repositorio. B20 permanece Listo y sin iniciar.
   ⏱ proceso: 10 min · 📖 leídos: ESTADO, roadmap F01, rol Coordinador, marco de trabajo, B20, B21, SUB-almacenamiento, API-almacenamiento-repositorio y contratos de almacenamiento · ⚠️ fricción: la tarjeta ya estaba generada como borrador sin completar
