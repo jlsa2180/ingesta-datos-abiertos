@@ -1,6 +1,6 @@
 # B13 — Conector: descarga de ficheros CSV/Excel
 
-ESTADO: En revisión
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 6
