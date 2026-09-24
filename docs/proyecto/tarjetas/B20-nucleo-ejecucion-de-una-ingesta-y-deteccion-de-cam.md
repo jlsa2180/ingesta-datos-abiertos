@@ -1,17 +1,17 @@
 # B20 — Núcleo: ejecución de una ingesta y detección de cambios por hash
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 4
 CUBRE: CE2, NFR4
 PRUEBAS: P01, P12, P13
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
+INICIO: 2026-09-23
 CIERRE: —
-RAMA: —
+RAMA: feat/B20-nucleo-ingesta
 BLOQUEO: —
 APROBADO: —
 VERSION: —
