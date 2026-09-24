@@ -14,7 +14,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | ID | Nombre | Tipo | Subsistema | Estabilidad | Ficha |
 |---|---|---|---|---|---|
 | API-almacenamiento-repositorio | `Repositorio` | clase (fachada del plano de control) | almacenamiento | experimental | [↓](#api-almacenamiento-repositorio) |
-| INTF-catalogo-rutas-extraccion | puerto de cambios e historial de rutas | protocolo | catalogo | futuro (B30) | [↓](#intf-catalogo-rutas-extraccion) |
+| INTF-catalogo-rutas-extraccion | puerto de cambios e historial de rutas | protocolo | catalogo | experimental | [↓](#intf-catalogo-rutas-extraccion) |
 | API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
 | API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | funcion | nucleo | experimental | [↓](#api-nucleo-ejecutar-ingesta) |
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
@@ -27,35 +27,36 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ID: API-almacenamiento-repositorio
 - RUTA: src/ingesta/almacenamiento/repositorio.py:16
 - ESTADO: produccion
-- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
-- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion. Internamente la clase se compone de los módulos privados `_catalogo.py` (destinos, carpetas, orígenes y campos) y `_versiones.py` (`VersionDatos`/`EstadoFila`); esa partición no es API y puede cambiar sin aviso.
+- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo` con contexto del evento inicial, `cambiar_ruta_extraccion`, `historial_rutas_extraccion`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
+- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion. Internamente la clase se compone de los módulos privados `_catalogo.py` (destinos, carpetas, orígenes, campos e historial de rutas) y `_versiones.py` (`VersionDatos`/`EstadoFila`); esa partición no es API y puede cambiar sin aviso.
 - ENTRADAS / SALIDAS: ruta de fichero SQLite y reloj inyectable; registros de `modelos.py` como salida (nunca filas crudas).
 - PRECONDICIONES: una instancia por proceso (edición monousuario); llamar `transaccion()` para escrituras coordinadas con el destino `sqlite_interna`.
 - ERRORES: `ValueError` en valores fuera de catálogo (p. ej. política de versiones) o límite sin configurar; `KeyError` si no existe la entidad.
 - EFECTOS: crea el fichero y aplica migraciones al instanciarse; escribe en SQLite en modo WAL.
 - CONCURRENCIA: no segura entre procesos (monousuario); una conexión por instancia.
-- USADO-POR: nucleo (el ejecutor, vía `publicar_version` y consultas de estado), web/B23, catalogo (consultas).
-- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py; tests/unit/test_fachada_repositorio.py fija la superficie pública
+- USADO-POR: nucleo (el ejecutor, vía `publicar_version` y consultas de estado), web/B23; implementa INTF-catalogo-rutas-extraccion.
+- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py, test_historial_rutas.py; tests/unit/test_fachada_repositorio.py fija la superficie pública
 - CONTRATOS: CONTRACT-esquema-versionado, CONTRACT-identificadores-sql
 - COMPATIBILIDAD: el esquema solo evoluciona con migraciones; los registros de `modelos.py` son públicos pero añadiremos, no cambiaremos, campos.
 - NO-DEBE: exponerse SQL crudo fuera de `almacenamiento`; `nucleo` y `web` no importan `sqlite3`.
 - RIESGO: alto
-- VERIFICADO: 2026-09-23
+- VERIFICADO: 2026-09-24
 
 ### INTF-catalogo-rutas-extraccion
 
 - ID: INTF-catalogo-rutas-extraccion
-- RUTA: src/ingesta/catalogo/
+- RUTA: src/ingesta/catalogo/rutas.py:75
 - ESTADO: experimental
-- IMPLEMENTACION: FUTURO, NO IMPLEMENTADO; B30
-- FIRMA: puerto para alta de campo, cambio transaccional de `ruta_extraccion` y consulta cronológica de eventos; recibe actor, motivación y origen `manual|importacion|sistema`
+- FIRMA: `PuertoRutasExtraccion` (Protocol, runtime-checkable): `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True, actor="sistema", motivacion="", origen_cambio="sistema")`, `cambiar_ruta_extraccion(campo_id, ruta_nueva, *, actor, motivacion, origen_cambio)`, `historial_rutas_extraccion(campo_id) -> list[EventoRutaExtraccion]`; tipos en `ingesta.catalogo` (`EventoRutaExtraccion` congelado, `ORIGENES_CAMBIO = ("manual","importacion","sistema")`, `validar_contexto_cambio`)
 - PROPOSITO: permitir que `fuentes` entregue cambios de mapeo al catálogo sin importar SQL ni `almacenamiento`.
-- EFECTOS: la implementación del plano de control actualiza la ruta vigente y anexa su evento en una sola transacción.
-- USADO-POR: B09 y futuros importadores/editores de mapeos.
+- IMPLEMENTACION: `Repositorio` (almacenamiento) sobre el plano de control; la consulta y los eventos usan los tipos de este puerto.
+- EFECTOS: cada alta o cambio confirma la ruta vigente y su evento en una sola transacción; el historial queda append-only (rechaza UPDATE y DELETE, y también INSERT OR REPLACE/REPLACE: un trigger BEFORE INSERT corta cualquier insert que repita un id o la secuencia del campo); las fechas se persisten normalizadas a UTC y la consulta ordena por fecha + secuencia explícita; cambiar a la ruta ya vigente es un no-op sin evento.
+- USADO-POR: B09 y futuros importadores/editores de mapeos (B09 debe invocar las operaciones auditadas por separado: `transaccion()` usa BEGIN IMMEDIATE y no anida, así que no envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia); implementado por almacenamiento (`_catalogo.py`).
+- PROBADO-POR: tests/integracion/test_historial_rutas.py (incluye la conformidad estructural del `Repositorio` con el protocolo).
 - CONTRATOS: CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado
 - NO-DEBE: exponer conexiones, sentencias o filas SQL; permitir reescribir o borrar eventos.
 - RIESGO: alto
-- VERIFICADO: 2026-09-24 (alcance definido por B30; implementación pendiente)
+- VERIFICADO: 2026-09-24
 
 ### API-almacenamiento-publicar-version
 
