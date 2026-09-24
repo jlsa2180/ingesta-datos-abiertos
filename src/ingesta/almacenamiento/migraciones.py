@@ -92,6 +92,35 @@ MIGRACIONES: tuple[tuple[int, tuple[str, ...]], ...] = (
                VALUES ('sqlite-interna', 'SQLite interna', 'sqlite_interna', '{}', NULL, 1)""",
         ),
     ),
+    (
+        2,
+        (
+            # B30: historial inmutable de Campo.ruta_extraccion (CONTRACT-historial-rutas-atomico).
+            """CREATE TABLE campo_ruta_evento (
+                id TEXT PRIMARY KEY,
+                campo_id TEXT NOT NULL REFERENCES campo(id),
+                origen_id TEXT NOT NULL REFERENCES origen(id),
+                ruta_anterior TEXT,
+                ruta_nueva TEXT,
+                fecha TEXT NOT NULL,
+                actor TEXT NOT NULL CHECK (length(trim(actor)) > 0),
+                motivacion TEXT NOT NULL DEFAULT '',
+                origen_cambio TEXT NOT NULL
+                    CHECK (origen_cambio IN ('manual','importacion','sistema'))
+            )""",
+            "CREATE INDEX idx_campo_ruta_evento ON campo_ruta_evento(campo_id, fecha)",
+            """CREATE TRIGGER campo_ruta_evento_no_actualizar
+               BEFORE UPDATE ON campo_ruta_evento
+               BEGIN
+                   SELECT RAISE(ABORT, 'campo_ruta_evento es inmutable: no se permite UPDATE');
+               END""",
+            """CREATE TRIGGER campo_ruta_evento_no_borrar
+               BEFORE DELETE ON campo_ruta_evento
+               BEGIN
+                   SELECT RAISE(ABORT, 'campo_ruta_evento es append-only: no se permite DELETE');
+               END""",
+        ),
+    ),
 )
 
 
