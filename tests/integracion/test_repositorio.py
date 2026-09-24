@@ -147,3 +147,75 @@ def test_nombre_de_origen_hostil_no_inyecta_sql(repo):
     assert len(filas) == 1 and filas[0]["_clave"] == "es"
     origen_sanidad = repo.conexion.execute("SELECT COUNT(*) AS n FROM origen").fetchone()
     assert origen_sanidad["n"] == 1  # la tabla «origen» sobrevivió al intento de inyección
+
+
+def test_rechaza_origenes_cuya_forma_normalizada_ya_existe(repo):
+    año = origen_simple(repo, "Año")
+    carpeta = repo.crear_destino("Carpeta", "csv", configuracion={"carpeta": "/tmp/export"})
+    origen_simple(repo, "Máquina", destino_id=carpeta.id)
+
+    with pytest.raises(ValueError, match="colisiona"):  # sqlite: misma tabla datos_ano
+        repo.crear_origen("ano", "json_api")
+    with pytest.raises(ValueError, match="colisiona"):  # csv: misma carpeta maquina/
+        repo.crear_origen("maquina", "json_api", destino_id=carpeta.id)
+    with pytest.raises(ValueError, match="colisiona"):
+        repo.crear_origen("AÑO", "json_api")
+
+    assert repo.origen(año.id).nombre == "Año"  # el primero no se vio afectado
+    assert repo.conexion.execute("SELECT COUNT(*) AS n FROM origen").fetchone()["n"] == 2
+
+
+def test_aislamiento_entre_origenes_parecidos_en_ambos_destinos(tmp_path, repo):
+    COLUMNAS = ("pais", "poblacion")
+    carpeta = repo.crear_destino(
+        "Carpeta", "csv", configuracion={"carpeta": str(tmp_path / "datos")}
+    )
+    singular = origen_simple(repo, "Año")  # tabla datos_ano
+    plural = origen_simple(repo, "Años")  # tabla datos_anos
+    canon = origen_simple(repo, "Cañón", destino_id=carpeta.id)  # carpeta canon/
+    canones = origen_simple(repo, "cañones", destino_id=carpeta.id)  # carpeta canones/
+
+    for origen, clave in ((singular, "es"), (plural, "fr"), (canon, "it"), (canones, "de")):
+        destino = abrir_destino(repo.destino(origen.destino_id), repo)
+        publicar_version(repo, destino, version_de(origen, f"v-{clave}", COLUMNAS, [clave]))
+
+    # cada uno escribe y lee en su tabla y en su carpeta; publicar uno no borra al otro
+    assert {
+        f["_clave"] for f in repo.conexion.execute(f'SELECT * FROM "{tabla_datos("Año")}"')
+    } == {"es"}
+    assert {
+        f["_clave"] for f in repo.conexion.execute(f'SELECT * FROM "{tabla_datos("Años")}"')
+    } == {"fr"}
+    assert set(repo.estado_fila(singular.id)) == {"es"}
+    assert set(repo.estado_fila(plural.id)) == {"fr"}
+    assert (tmp_path / "datos" / "canon" / "vigente.csv").read_text(encoding="utf-8").splitlines()[
+        1:
+    ] == ["pais-it,poblacion-it"]
+    lineas_canones = (
+        (tmp_path / "datos" / "canones" / "vigente.csv").read_text(encoding="utf-8").splitlines()
+    )
+    assert lineas_canones[1:] == ["pais-de,poblacion-de"]
+
+
+def test_id_de_version_que_colisiona_al_normalizar_se_rechaza(repo):
+    origen = origen_simple(repo, "ids_version")
+    destino_interno = abrir_destino(repo.destino(origen.destino_id), repo)
+    publicar_version(repo, destino_interno, version_de(origen, "A-1", ("pais",), ["es"]))
+
+    with pytest.raises(ValueError, match="colisiona"):  # «a_1» acabaría en el mismo fichero
+        publicar_version(repo, destino_interno, version_de(origen, "a_1", ("pais",), ["fr"]))
+    assert set(repo.estado_fila(origen.id)) == {"es"}  # el rechazo no dejó nada a medias
+
+    publicar_version(repo, destino_interno, version_de(origen, "a-2", ("pais",), ["de"]))
+    assert [v.id for v in repo.versiones(origen.id)] == ["A-1", "a-2"]
+
+
+def test_id_de_version_duplicado_en_el_plano_se_rechaza(repo):
+    uno = origen_simple(repo, "id_repetido_1")
+    otro = origen_simple(repo, "id_repetido_2")
+    destino = abrir_destino(repo.destino(uno.destino_id), repo)
+    publicar_version(repo, destino, version_de(uno, "v1", ("pais",), ["es"]))
+
+    with pytest.raises(ValueError, match="ya está registrado"):
+        publicar_version(repo, destino, version_de(otro, "v1", ("pais",), ["fr"]))
+    assert repo.estado_fila(otro.id) == {}

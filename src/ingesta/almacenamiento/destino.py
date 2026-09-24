@@ -2,6 +2,7 @@
 
 import csv
 from abc import ABC, abstractmethod
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,10 @@ from .modelos import POLITICAS_VERSIONES, FilaDatos
 if TYPE_CHECKING:
     from .modelos import DestinoRegistro
     from .repositorio import Repositorio
+
+# Metacolumnas técnicas de las tablas del destino sqlite_interna, por lista explícita:
+# cualquier otro nombre (incluso empezando por «_», como el de la columna «2023») es datos.
+_COLUMNAS_META = ("_clave", "_hash", "_version")
 
 
 @dataclass(frozen=True)
@@ -29,6 +34,13 @@ class VersionAEscribir:
     def __post_init__(self) -> None:
         if self.politica_versiones not in POLITICAS_VERSIONES:
             raise ValueError(f"Política de versiones no válida: {self.politica_versiones!r}")
+        conteo = Counter(fila.clave for fila in self.filas)
+        repetidas = sorted(clave for clave, veces in conteo.items() if veces > 1)
+        if repetidas:
+            raise ValueError(
+                f"Filas con clave repetida dentro de la versión: {repetidas}. "
+                "La clave debe identificar una sola fila; revisa la clave definida para el origen."
+            )
 
 
 def _evolucionar_columnas(
@@ -58,11 +70,11 @@ def _citar(columnas: Iterable[str]) -> str:
 
 
 def columnas_de_tabla(conexion, tabla: str) -> list[str]:
-    """Columnas de datos de una tabla (sin las metacolumnas ``_clave``/``_hash``/``_version``)."""
+    """Columnas de datos de una tabla (sin las metacolumnas de ``_COLUMNAS_META``)."""
     return [
         fila["name"]
         for fila in conexion.execute("SELECT name FROM pragma_table_info(?)", (tabla,))
-        if not fila["name"].startswith("_")
+        if fila["name"] not in _COLUMNAS_META
     ]
 
 
@@ -114,6 +126,13 @@ class EscrituraDestino(ABC):
     def _descartar(self) -> None:  # noqa: B027 — gancho opcional: no todo destino guarda estado
         """Deshace lo posible ante un fallo; por defecto nada (la transacción revierte)."""
 
+    def deshacer(self) -> None:  # noqa: B027 — gancho opcional: solo el csv renombra ficheros
+        """Compensa una confirmación ya aplicada, por si el plano de control falla después.
+
+        Solo lo usa ``publicar_version`` con destinos no transaccionales (csv): si el
+        renombrado llegó a confirmar ficheros y algo falla después, aquí se retiran.
+        """
+
 
 class Destino(ABC):
     """Plano de datos de uno o varios orígenes (ADR-0005): sqlite_interna, csv, bd_externa."""
@@ -144,11 +163,18 @@ class Destino(ABC):
         """Normaliza las columnas de la versión; devuelve (normalizadas, normalizada→original).
 
         Única vía para convertir nombres de la fuente en identificadores SQL seguros;
-        detecta colisiones tras normalizar (dos nombres que caerían en la misma columna).
+        rechaza las que colisionan entre sí tras normalizar y las que caerían sobre una
+        metacolumna reservada (``_clave``, ``_hash``, ``_version``).
         """
         normalizadas = tuple(normalizar_identificador(c) for c in escritura.columnas)
         if len(set(normalizadas)) != len(normalizadas):
             raise ValueError(f"Columnas que colisionan al normalizar: {escritura.columnas}")
+        for original, normalizada in zip(escritura.columnas, normalizadas, strict=True):
+            if normalizada in _COLUMNAS_META:
+                raise ValueError(
+                    f"La columna {original!r} normaliza a la metacolumna reservada "
+                    f"{normalizada!r}: renómbrala en la fuente o exclúyela del origen"
+                )
         return normalizadas, dict(zip(normalizadas, escritura.columnas, strict=True))
 
 

@@ -1,13 +1,18 @@
 # P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 
+import os as os_real
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
-from ayudas import origen_simple, version_de
+from ayudas import FilaDatos, origen_simple, version_de
 from test_transaccion import DestinoQueCorta
 
 from ingesta.almacenamiento import (
+    DestinoCsv,
+    VersionAEscribir,
     abrir_destino,
+    destino_csv,
     publicar_version,
     tabla_datos,
     tabla_historico,
@@ -131,6 +136,135 @@ def test_columnas_que_colisionan_al_normalizar_se_rechazan(repo):
     origen = origen_simple(repo, "colision")
     with pytest.raises(ValueError, match="colisionan"):
         publicar(repo, origen, "v1", columnas=("Año", "año"))
+
+
+def test_columna_que_empieza_por_digito_sobrevive_dos_publicaciones(repo):
+    # «2023» normaliza a «_2023»: no es metacolumna (son lista explícita) y la segunda
+    # publicación no debe intentar re-crear la columna
+    origen = origen_simple(repo, "digitos")
+    publicar(repo, origen, "v1", columnas=("2023",))
+    avisos = publicar(repo, origen, "v2", columnas=("2023", "pais"), claves=["de"])
+
+    assert avisos == ["columna nueva: 'pais'"]
+    columnas = [
+        f["name"]
+        for f in repo.conexion.execute(
+            "SELECT name FROM pragma_table_info(?)", (tabla_datos(origen.nombre),)
+        )
+    ]
+    assert columnas == ["_clave", "_hash", "_version", "_2023", "pais"]
+
+
+def test_nombres_reservados_no_ocupan_las_metacolumnas(repo):
+    # ninguna fuente puede ocupar las metacolumnas: «_clave» normaliza a «clave» (datos)
+    # y «2023» a «_2023»; las reservadas solo las escribe el almacenamiento
+    origen = origen_simple(repo, "reservadas")
+    avisos = publicar(repo, origen, "v1", columnas=("_clave", "_hash", "2023"))
+
+    assert avisos == []
+    columnas = [
+        f["name"]
+        for f in repo.conexion.execute(
+            "SELECT name FROM pragma_table_info(?)", (tabla_datos(origen.nombre),)
+        )
+    ]
+    assert columnas == ["_clave", "_hash", "_version", "clave", "hash", "_2023"]
+    fila = repo.conexion.execute(f'SELECT * FROM "{tabla_datos(origen.nombre)}"').fetchone()
+    assert (fila["_clave"], fila["clave"]) == ("es", "_clave-es")  # la meta es la del sistema
+    assert (fila["hash"], fila["_2023"]) == ("_hash-es", "2023-es")
+
+
+def test_claves_repetidas_en_la_version_se_rechazan_antes_de_escribir(repo):
+    origen = origen_simple(repo, "claves_repetidas")
+    with pytest.raises(ValueError, match="clave repetida"):
+        VersionAEscribir(
+            origen_id=origen.id,
+            version_id="v1",
+            hash_archivo="hash-v1",
+            columnas=("pais",),
+            filas=(
+                FilaDatos(clave="es", hash="h1", valores={"pais": "uno"}),
+                FilaDatos(clave="es", hash="h2", valores={"pais": "otro"}),
+            ),
+        )
+    # el rechazo ocurre al construir la versión: nada escrito en el destino
+    assert (
+        repo.conexion.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (tabla_datos(origen.nombre),),
+        ).fetchone()
+        is None
+    )
+
+
+def test_retencion_fallida_tras_confirmar_no_revierte_lo_publicado(
+    tmp_path, repo, reloj, monkeypatch
+):
+    registro_csv = repo.crear_destino(
+        "Carpeta", "csv", configuracion={"carpeta": str(tmp_path / "datos")}
+    )
+    origen = origen_simple(
+        repo, "retencion_fallida", destino_id=registro_csv.id, politica="historico", versiones_max=2
+    )
+    publicar(repo, origen, "v1", claves=["k1"])
+    reloj.avanzar(timedelta(minutes=1))
+    publicar(repo, origen, "v2", claves=["k2"])
+    reloj.avanzar(timedelta(minutes=1))
+
+    def eliminar_roto(self, origen_nombre, version_id):
+        raise OSError("fichero bloqueado (inyectado)")
+
+    monkeypatch.setattr(DestinoCsv, "eliminar_version", eliminar_roto)
+    avisos = publicar(repo, origen, "v3", claves=["k3"])
+
+    # el fallo retirando la v1 llega como aviso, no como excepción: la v3 quedó publicada
+    assert any(a.startswith("retención incompleta") for a in avisos)
+    vigente = repo.version_vigente(origen.id)
+    assert (vigente.id, vigente.n_filas) == ("v3", 1)
+    assert set(repo.estado_fila(origen.id)) == {"k3"}
+    lineas = (
+        (tmp_path / "datos" / "retencion_fallida" / "vigente.csv")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    assert lineas[1:] == ["pais-k3,poblacion-k3"]
+    # la v1 que no pudo retirarse sigue en su carpeta (mejor esfuerzo, nunca revierte)
+    assert {f.name for f in (tmp_path / "datos" / "retencion_fallida" / "versiones").iterdir()} == {
+        "v1.csv",
+        "v2.csv",
+        "v3.csv",
+    }
+
+
+def test_renombrado_fallido_tras_confirmar_compensa_el_plano(tmp_path, repo, reloj, monkeypatch):
+    registro_csv = repo.crear_destino(
+        "Carpeta", "csv", configuracion={"carpeta": str(tmp_path / "datos")}
+    )
+    origen = origen_simple(
+        repo, "renombrado_roto", destino_id=registro_csv.id, politica="historico"
+    )
+    publicar(repo, origen, "v1", claves=["es", "fr"])
+    carpeta = tmp_path / "datos" / "renombrado_roto"
+    vigente_antes = (carpeta / "vigente.csv").read_text(encoding="utf-8")
+    reloj.avanzar(timedelta(minutes=1))
+
+    def replace_roto(temporal, final):
+        if str(final).endswith("vigente.csv"):  # la v2 de versiones/ sí llegó a renombrarse
+            raise OSError("disco lleno (inyectado)")
+        return os_real.replace(temporal, final)
+
+    monkeypatch.setattr(destino_csv, "os", SimpleNamespace(replace=replace_roto))
+    with pytest.raises(OSError, match="inyectado"):
+        publicar(repo, origen, "v2", claves=["de", "it"])
+
+    # el COMMIT había confirmado la v2: la compensación devuelve el plano a la v1…
+    assert repo.version_vigente(origen.id).id == "v1"
+    assert [v.id for v in repo.versiones(origen.id)] == ["v1"]
+    assert repo.estado_fila(origen.id) == {"es": ("h-es", "v1"), "fr": ("h-fr", "v1")}
+    # …y el disco quedó como estaba: vigente v1, sin la v2 renombrada ni temporales
+    assert (carpeta / "vigente.csv").read_text(encoding="utf-8") == vigente_antes
+    assert {f.name for f in (carpeta / "versiones").iterdir()} == {"v1.csv"}
+    assert list(carpeta.rglob("*.tmp")) == []
 
 
 def test_versiones_max_retira_la_mas_antigua_y_salva_la_vigente(tmp_path, repo, reloj):

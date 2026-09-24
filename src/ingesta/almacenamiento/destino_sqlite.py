@@ -4,6 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from .destino import (
+    _COLUMNAS_META,
     Destino,
     EscrituraDestino,
     VersionAEscribir,
@@ -15,7 +16,6 @@ from .destino import (
 from .identificadores import tabla_datos, tabla_historico
 
 _COLUMNA_CLAVE = "_clave TEXT NOT NULL PRIMARY KEY"
-_COLUMNAS_META = ("_clave", "_hash", "_version")
 
 
 class EscrituraSqlite(EscrituraDestino):

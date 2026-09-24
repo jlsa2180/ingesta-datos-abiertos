@@ -139,40 +139,51 @@ class Repositorio:
         versiones_max: int | None = None,
         credenciales_ref: str | None = None,
     ) -> OrigenRegistro:
-        """Registra un origen; sin ``destino_id`` sus datos van al destino por defecto."""
+        """Registra un origen; sin ``destino_id`` sus datos van al destino por defecto.
+
+        Rechaza un nombre cuya forma normalizada ya tenga otro origen: tabla y carpeta
+        se derivan de esa forma y dos orígenes con ella compartirían ubicación física.
+        """
         if not nombre:
             raise ValueError("El origen necesita nombre")
         if politica_versiones not in POLITICAS_VERSIONES:
             raise ValueError(f"Política de versiones no válida: {politica_versiones!r}")
-        normalizar_identificador(nombre)  # la tabla/fichero del origen se formará con su nombre
+        forma = normalizar_identificador(nombre)  # la tabla/fichero del origen se formará con él
         destino_id = destino_id or self.destino_por_defecto().id
         instante = self._ahora().isoformat()
-        self._conexion.execute(
-            """INSERT INTO origen (id, nombre, descripcion, carpeta_id, tipo, url,
-                   configuracion_extraccion, programacion_activa, frecuencia, politica_versiones,
-                   cortesia, destino_id, clave, versiones_max, credenciales_ref,
-                   creado_en, actualizado_en, ultimo_error)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)""",
-            (
-                _nuevo_id(),
-                nombre,
-                descripcion,
-                carpeta_id,
-                tipo,
-                url,
-                json.dumps(configuracion_extraccion or {}, ensure_ascii=False),
-                int(programacion_activa),
-                frecuencia,
-                politica_versiones,
-                json.dumps(cortesia or {}, ensure_ascii=False),
-                destino_id,
-                json.dumps(list(clave), ensure_ascii=False),
-                versiones_max,
-                credenciales_ref,
-                instante,
-                instante,
-            ),
-        )
+        with self.transaccion():  # la comprobación de colisión y el alta, atómicas
+            for fila in self._conexion.execute("SELECT nombre FROM origen"):
+                if normalizar_identificador(fila["nombre"]) == forma:
+                    raise ValueError(
+                        f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: "
+                        f"ambos normalizan a {forma!r} y compartirían tabla y carpeta"
+                    )
+            self._conexion.execute(
+                """INSERT INTO origen (id, nombre, descripcion, carpeta_id, tipo, url,
+                       configuracion_extraccion, programacion_activa, frecuencia,
+                       politica_versiones, cortesia, destino_id, clave, versiones_max,
+                       credenciales_ref, creado_en, actualizado_en, ultimo_error)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)""",
+                (
+                    _nuevo_id(),
+                    nombre,
+                    descripcion,
+                    carpeta_id,
+                    tipo,
+                    url,
+                    json.dumps(configuracion_extraccion or {}, ensure_ascii=False),
+                    int(programacion_activa),
+                    frecuencia,
+                    politica_versiones,
+                    json.dumps(cortesia or {}, ensure_ascii=False),
+                    destino_id,
+                    json.dumps(list(clave), ensure_ascii=False),
+                    versiones_max,
+                    credenciales_ref,
+                    instante,
+                    instante,
+                ),
+            )
         return self.origen(_ultimo_id(self._conexion, "origen"))
 
     def origen(self, origen_id: str) -> OrigenRegistro:
@@ -287,8 +298,25 @@ class Repositorio:
         """Da de alta una versión con el id dado y la marca vigente; la anterior deja de serlo.
 
         El id lo aporta quien orquesta (B20) y es el mismo que marcan las filas del destino
-        (``_version``), el ``EstadoFila`` y el fichero de versión: una sola identidad.
+        (``_version``), el ``EstadoFila`` y el fichero de versión: una sola identidad. Se
+        rechaza un id ya registrado y uno que, normalizado, colisione con otra versión del
+        mismo origen: el fichero ``versiones/<id>.csv`` perdería la distinción.
         """
+        forma = normalizar_identificador(version_id)  # el id acaba en versiones/<id>.csv
+        if self._conexion.execute(
+            "SELECT 1 FROM version_datos WHERE id = ?", (version_id,)
+        ).fetchone():
+            raise ValueError(
+                f"El id de versión {version_id!r} ya está registrado en el plano de control"
+            )
+        for fila in self._conexion.execute(
+            "SELECT id FROM version_datos WHERE origen_id = ?", (origen_id,)
+        ):
+            if normalizar_identificador(fila["id"]) == forma:
+                raise ValueError(
+                    f"El id de versión {version_id!r} colisiona con {fila['id']!r} al "
+                    f"normalizarlo ({forma!r}): elige un id que los distinga"
+                )
         self._conexion.execute(
             "UPDATE version_datos SET vigente = 0 WHERE origen_id = ? AND vigente = 1",
             (origen_id,),
@@ -351,6 +379,36 @@ class Repositorio:
                 (origen_id,),
             )
         }
+
+    def revertir_publicacion(
+        self,
+        origen_id: str,
+        *,
+        version_id: str,
+        version_previa_id: str | None,
+        estado_previo: dict[str, tuple[str, str]],
+    ) -> None:
+        """Compensa una publicación a medias en un destino no transaccional (csv).
+
+        Quita del plano la versión nueva y restaura la vigencia y el estado de filas
+        anteriores, dejando el plano coherente con el destino, que quedó como estaba.
+        La usa ``publicar_version`` cuando el renombrado falla tras el COMMIT.
+        """
+        with self.transaccion():
+            # el estado de filas primero: referencia a la versión que luego se retira (FK)
+            self._conexion.execute("DELETE FROM estado_fila WHERE origen_id = ?", (origen_id,))
+            self._conexion.executemany(
+                "INSERT INTO estado_fila (origen_id, clave, hash, version_id) VALUES (?, ?, ?, ?)",
+                [
+                    (origen_id, clave, hash_fila, version)
+                    for clave, (hash_fila, version) in estado_previo.items()
+                ],
+            )
+            self._conexion.execute("DELETE FROM version_datos WHERE id = ?", (version_id,))
+            if version_previa_id is not None:
+                self._conexion.execute(
+                    "UPDATE version_datos SET vigente = 1 WHERE id = ?", (version_previa_id,)
+                )
 
     # -- configuración
 

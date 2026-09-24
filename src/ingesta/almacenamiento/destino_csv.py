@@ -25,18 +25,18 @@ class EscrituraCsv(EscrituraDestino):
         self._columnas, self._original_de = Destino.columnas_de(escritura)
         self._finales: tuple[str, ...] = ()
         self._temporales: list[Path] = []
+        self._confirmados: list[Path] = []
 
     def _preparar(self) -> None:
         self._carpeta.mkdir(parents=True, exist_ok=True)
         previas = _cabecera(self._carpeta / VIGENTE)
         self._finales, avisos = _evolucionar_columnas(previas, self._columnas, avisar=bool(previas))
         self.avisos.extend(avisos)
-        return self
 
     def aplicar(self) -> None:
-        self._temporales.append(self._carpeta / f"{VIGENTE}.tmp")
+        temporal_vigente = self._carpeta / f"{VIGENTE}.tmp"
         _escribir(
-            self._temporales[0],
+            temporal_vigente,
             self._finales,
             self._columnas,
             self._original_de,
@@ -46,14 +46,27 @@ class EscrituraCsv(EscrituraDestino):
             nombre = f"{normalizar_identificador(self._escritura.version_id)}.csv"
             temporal = self._carpeta / "versiones" / f"{nombre}.tmp"
             temporal.parent.mkdir(parents=True, exist_ok=True)
-            self._temporales.append(temporal)
             _escribir(
                 temporal, self._columnas, self._columnas, self._original_de, self._escritura.filas
             )
+            self._temporales.append(temporal)
+        # el vigente queda el último de la cola: renombrarlo es lo que hace visible la versión
+        self._temporales.append(temporal_vigente)
 
     def _confirmar(self) -> None:
+        # en orden: primero las versiones históricas y el vigente al final; así un fallo
+        # a mitad solo deja ficheros nuevos sin referenciar, que deshacer() retira.
         for temporal in self._temporales:
-            os.replace(temporal, temporal.with_suffix(""))
+            final = temporal.with_suffix("")
+            os.replace(temporal, final)
+            self._confirmados.append(final)
+
+    def deshacer(self) -> None:
+        """Retira lo que el renombrado confirmó y los temporales que quedaron pendientes."""
+        for final in self._confirmados:
+            final.unlink(missing_ok=True)
+        self._confirmados.clear()
+        self._descartar()
 
     def _descartar(self) -> None:
         for temporal in self._temporales:
