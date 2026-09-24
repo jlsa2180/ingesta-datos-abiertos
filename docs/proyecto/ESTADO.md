@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- —
+- **B22** — Scheduler por origen con configuración parametrizable · prioridad 7
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -54,7 +54,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 10 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
