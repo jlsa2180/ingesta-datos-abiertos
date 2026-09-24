@@ -6,9 +6,7 @@
 # `Configuracion` al construirlo.
 
 import csv
-import math
-import os
-import tempfile
+import zipfile
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack, closing
 from pathlib import Path
@@ -19,7 +17,8 @@ from openpyxl import load_workbook
 
 from ingesta.catalogo import PuertoRutasExtraccion, validar_contexto_cambio
 
-from ._config import ErrorConfiguracion, ErrorDato, ErrorHttp, ErrorRed, ErrorRespuesta
+from ._celdas_archivo import sin_relleno, temporal, valor_csv, valor_xlsx
+from ._config import ErrorConfiguracion, ErrorHttp, ErrorRed, ErrorRespuesta
 from ._config_archivo import (
     FORMATO_CSV,
     ConfiguracionArchivo,
@@ -41,16 +40,22 @@ class FuenteArchivo:
     CONTRACT-archivo-declarativa (docs/atlas/CONTRATOS.md): resumen —
 
     - la configuración se valida entera antes del primer HTTP (``validar_configuracion``);
+      sin autodetección: un CSV con BOM exige declarar ``codificacion: utf-8-sig``;
     - la descarga va por streaming al temporal que el parser necesita, con el límite
-      comprobado contra ``Content-Length`` y también sobre los bytes acumulados:
-      se aborta antes de parsear y el temporal se limpia siempre, también ante error;
+      comprobado contra ``Content-Length`` y también sobre los bytes acumulados;
+      en XLSX el límite cubre además el contenido descomprimido (el fichero es un
+      ZIP y openpyxl lo expande sin tope propio): se aborta antes de parsear y el
+      temporal se limpia siempre, también ante error;
     - CSV (stdlib) y XLSX (openpyxl ``read_only=True, data_only=True``) con el mismo
       contenido producen los mismos registros: claves de texto, celda vacía como
       nulo, tipos sin coaccionar y nada que JSON no permita;
-    - el mapeo se entrega al catálogo solo tras descargar y validar la estructura del
-      fichero, con el plan previo de B09 (nada escrito a medias, contexto auditado,
-      motivación automática en el flujo ``sistema``); cada operación del catálogo es
-      atómica por sí misma y la entrega NO es un lote (no hay transacción externa).
+    - el mapeo se resuelve contra la cabecera y se entrega al catálogo solo tras
+      descargar y validar la estructura del fichero, con el plan previo de B09
+      (nada escrito a medias, contexto auditado, motivación automática en el flujo
+      ``sistema``); cada operación del catálogo es atómica por sí misma y la entrega
+      NO es un lote (no hay transacción externa). Se entrega tras la estructura, no
+      tras leer el fichero entero: un error en filas posteriores puede llegar con el
+      mapeo ya dado de alta; no se materializa el fichero completo para evitarlo.
     """
 
     def __init__(
@@ -87,9 +92,10 @@ class FuenteArchivo:
         """Descarga el fichero del origen y entrega una fila por línea/fila de datos.
 
         La configuración se valida antes de la primera petición; el mapeo de campos
-        se entrega al catálogo solo después de descargar y validar la estructura del
-        fichero. Un fallo de lectura propaga un error de la familia ``ErrorLectura``
-        y nucleo lo registra cerrando la ejecución en error, sin datos parciales.
+        se resuelve contra la cabecera y se entrega al catálogo solo después de
+        descargar y validar la estructura del fichero. Un fallo de lectura propaga
+        un error de la familia ``ErrorLectura`` y nucleo lo registra cerrando la
+        ejecución en error, sin datos parciales.
         """
         config = validar_configuracion(origen)
         return self._recorrer(origen, config)
@@ -99,15 +105,15 @@ class FuenteArchivo:
     ) -> Iterator[Mapping[str, object]]:
         cliente_propio = self._cliente is None
         cliente = self._cliente or httpx.Client(timeout=config.timeout)
-        ruta = _temporal(config.formato)
+        ruta = temporal(config.formato)
         try:
             self._descargar(cliente, config, ruta)
             with ExitStack() as pila:
                 brutas, cabecera, normalizar = self._abrir(config, ruta, pila)
-                # estructura descargada y validada (cabecera y mapeo): solo ahora se
-                # entrega el mapeo al catálogo
+                # mapeo resuelto contra la cabecera: la entrega al catálogo no va a medias
+                seleccion = self._seleccion_de(cabecera, config)
                 self._entregar_campos(origen, config)
-                yield from self._datos(brutas, cabecera, config, normalizar)
+                yield from self._datos(brutas, cabecera, config, normalizar, seleccion)
         except (UnicodeDecodeError, csv.Error) as error:
             raise ErrorRespuesta(
                 f"el contenido de {config.url} no se pudo leer como CSV con la "
@@ -167,13 +173,18 @@ class FuenteArchivo:
         función que normaliza cada celda del formato."""
         if config.formato == FORMATO_CSV:
             # el fichero lo gestiona la pila del recorrido (SIM115): se cierra al
-            # salir del with de _recorrer; strict rechaza el quoting malformado
+            # salir del with de _recorrer; strict rechaza el quoting malformado;
+            # sin autodetección: un BOM exige declarar utf-8-sig (si no queda
+            # dentro de la primera clave)
             fichero = pila.enter_context(
                 open(ruta, encoding=config.codificacion, newline="")  # noqa: SIM115
             )
             brutas: Iterator[Any] = csv.reader(fichero, delimiter=config.separador, strict=True)
-            normalizar = self._valor_csv
+            normalizar = valor_csv
         else:
+            # el límite manda también sobre lo descomprimido, antes de que openpyxl
+            # expanda el ZIP
+            self._limitar_xlsx(ruta, config)
             try:
                 libro = load_workbook(ruta, read_only=True, data_only=True)
             except Exception as error:  # openpyxl abre una zoo (BadZipFile, InvalidFileException…)
@@ -185,12 +196,34 @@ class FuenteArchivo:
             # relleno final no son celdas presentes, se recorta (una celda vacía
             # intermedia o un vacío explícito de CSV siguen siendo celdas)
             brutas = (
-                _sin_relleno(fila)
+                sin_relleno(fila)
                 for fila in self._hoja_de(libro, config).iter_rows(values_only=True)
             )
-            normalizar = self._valor_xlsx
+            normalizar = valor_xlsx
         cabecera = self._cabecera_de(brutas, config)
         return brutas, cabecera, normalizar
+
+    def _limitar_xlsx(self, ruta: str, config: ConfiguracionArchivo) -> None:
+        """Acota el contenido descomprimido del XLSX con ``tamano_maximo_fuente``.
+
+        Un XLSX es un ZIP y openpyxl lo expande sin tope propio: una descarga
+        dentro del límite puede ocupar gigas en memoria (contenido muy
+        compresible). Se suma el tamaño descomprimido de las entradas del ZIP;
+        un superávit aborta con ``ErrorTamano`` y un ZIP ilegible es
+        ``ErrorRespuesta``, igual que el resto de contenido corrupto.
+        """
+        try:
+            with zipfile.ZipFile(ruta) as comprimido:
+                expandido = sum(entrada.file_size for entrada in comprimido.infolist())
+        except zipfile.BadZipFile as error:
+            raise ErrorRespuesta(
+                f"el XLSX de {config.url} no es legible (contenido corrupto): {error}"
+            ) from error
+        if expandido > self._tamano_maximo:
+            raise ErrorTamano(
+                f"el XLSX de {config.url} expande {expandido} bytes descomprimidos y "
+                f"supera tamano_maximo_fuente={self._tamano_maximo}"
+            )
 
     @staticmethod
     def _hoja_de(libro: Any, config: ConfiguracionArchivo) -> Any:
@@ -235,32 +268,44 @@ class FuenteArchivo:
             )
         return nombres
 
+    @staticmethod
+    def _seleccion_de(cabecera: list[str], config: ConfiguracionArchivo) -> list[int]:
+        """Resuelve contra la cabecera las posiciones que alimentan cada registro.
+
+        Sin mapeo pasan todas las columnas con su nombre de cabecera; con mapeo,
+        la posición de cada columna declarada. Un mapeo hacia una columna que no
+        está falla aquí, ANTES de entregar nada al catálogo: el alta no se hace
+        a medias.
+        """
+        if config.mapeo is None:
+            return list(range(len(cabecera)))
+        posicion_de = {nombre: posicion for posicion, nombre in enumerate(cabecera)}
+        faltan = [columna for columna in config.mapeo.values() if columna not in posicion_de]
+        if faltan:
+            raise ErrorRespuesta(
+                f"el mapeo declara columnas que no están en la cabecera: {faltan} "
+                f"(cabecera: {cabecera})"
+            )
+        return [posicion_de[columna] for columna in config.mapeo.values()]
+
     def _datos(
         self,
         brutas: Iterator[Any],
         cabecera: list[str],
         config: ConfiguracionArchivo,
         normalizar: Any,
+        seleccion: list[int],
     ) -> Iterator[dict[str, object]]:
-        """Entrega las filas de datos ya normalizadas y con el mapeo aplicado.
+        """Entrega las filas de datos ya normalizadas y con la selección aplicada.
 
+        ``seleccion`` es la que resolvió ``_seleccion_de`` contra la cabecera.
         Una fila con más celdas que la cabecera se rechaza; las celdas ausentes se
         completan con ``None`` y una fila toda vacía (línea en blanco del CSV, fila
-        sin contenido del XLSX) se salta. Sin mapeo pasan todas las columnas con su
-        nombre de cabecera; con mapeo, solo las declaradas renombradas a su campo
-        técnico.
+        sin contenido del XLSX) se salta. Los errores de filas posteriores (una
+        fila irregular, una celda no serializable) pueden llegar con el mapeo ya
+        entregado al catálogo: es el momento que fija ``_recorrer``, no se
+        materializa el fichero entero para retrasar la entrega.
         """
-        if config.mapeo is None:
-            seleccion = list(range(len(cabecera)))
-        else:
-            posicion_de = {nombre: posicion for posicion, nombre in enumerate(cabecera)}
-            faltan = [columna for columna in config.mapeo.values() if columna not in posicion_de]
-            if faltan:
-                raise ErrorRespuesta(
-                    f"el mapeo declara columnas que no están en la cabecera: {faltan} "
-                    f"(cabecera: {cabecera})"
-                )
-            seleccion = [posicion_de[columna] for columna in config.mapeo.values()]
         for numero, celdas in enumerate(brutas, start=config.fila_cabecera + 1):
             if len(celdas) > len(cabecera):
                 raise ErrorRespuesta(
@@ -277,38 +322,10 @@ class FuenteArchivo:
             else:
                 yield dict(zip(config.mapeo, elegidos, strict=True))
 
-    @staticmethod
-    def _valor_csv(celda: str, numero: int, posicion: int) -> object:
-        """La celda vacía de un CSV es un nulo: así coincide con la celda vacía de XLSX."""
-        return None if celda == "" else celda
-
-    @staticmethod
-    def _valor_xlsx(celda: Any, numero: int, posicion: int) -> object:
-        """Conserva tipos y nulos JSON tal cual y rechaza lo que JSON no permite.
-
-        El número 1 y el texto "1" siguen siendo distintos: nada se coerciona (así
-        son equivalentes un CSV y un XLSX con el mismo contenido textual). NaN e
-        Infinity no son JSON (RFC 8259) y las fechas de Excel no serializan: se
-        rechazan con error explícito (``data_only=True`` ya entrega el valor
-        calculado de las fórmulas, no la fórmula).
-        """
-        if celda is None or isinstance(celda, (str, bool, int)):
-            return celda
-        if isinstance(celda, float):
-            if not math.isfinite(celda):
-                raise ErrorDato(
-                    f"la celda {posicion} de la fila {numero} es {celda}: JSON no "
-                    "permite NaN ni Infinity"
-                )
-            return celda
-        raise ErrorDato(
-            f"la celda {posicion} de la fila {numero} es de tipo "
-            f"{type(celda).__name__}: no es serializable a JSON"
-        )
-
     def _entregar_campos(self, origen: OrigenArchivo, config: ConfiguracionArchivo) -> None:
         """Entrega el mapeo al catálogo por el puerto de rutas de extracción.
 
+        Llega llamado con el mapeo ya resuelto contra la cabecera (``_recorrer``).
         Igual que B09: los campos que faltan se dan de alta con la columna como
         ``ruta_extraccion``; los que ya existen solo actualizan la ruta si cambió
         (no-op sin evento si coincide): ``nombre_visible``, ``incluido`` y la demás
@@ -381,18 +398,3 @@ class FuenteArchivo:
                     f"existente {existente!r} del catálogo: serían la misma columna del "
                     "destino; unifica el nombre técnico en el mapeo o en el catálogo"
                 )
-
-
-def _temporal(formato: str) -> str:
-    """Un fichero temporal vacío para la descarga; ``_recorrer`` lo borra siempre."""
-    descriptor, ruta = tempfile.mkstemp(suffix=f".{formato}")
-    os.close(descriptor)
-    return ruta
-
-
-def _sin_relleno(fila: tuple[Any, ...]) -> tuple[Any, ...]:
-    """Recorta los ``None`` finales que read_only añade hasta el ancho de la hoja."""
-    final = len(fila)
-    while final and fila[final - 1] is None:
-        final -= 1
-    return fila[:final]

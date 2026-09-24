@@ -30,7 +30,7 @@ EscrituraSqlite	clase	src/ingesta/almacenamiento/destino_sqlite.py	21	almacenami
 EventoRutaExtraccion	clase	src/ingesta/catalogo/rutas.py	15	catalogo
 FilaDatos	clase	src/ingesta/almacenamiento/modelos.py	17	almacenamiento
 Fuente	clase	src/ingesta/nucleo/ejecutor.py	22	nucleo
-FuenteArchivo	clase	src/ingesta/fuentes/archivo.py	34	fuentes
+FuenteArchivo	clase	src/ingesta/fuentes/archivo.py	33	fuentes
 FuenteJsonApi	clase	src/ingesta/fuentes/json_api.py	36	fuentes
 hash_archivo	funcion	src/ingesta/nucleo/cambios.py	44	nucleo
 hash_fila	funcion	src/ingesta/nucleo/cambios.py	12	nucleo
@@ -45,11 +45,15 @@ publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamient
 PuertoRutasExtraccion	clase	src/ingesta/catalogo/rutas.py	75	catalogo
 Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	16	almacenamiento
 ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
+sin_relleno	funcion	src/ingesta/fuentes/_celdas_archivo.py	50	fuentes
 tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	33	almacenamiento
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	38	almacenamiento
+temporal	funcion	src/ingesta/fuentes/_celdas_archivo.py	43	fuentes
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	146	almacenamiento
 validar_configuracion	funcion	src/ingesta/fuentes/_config.py	97	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_archivo.py	57	fuentes
 validar_contexto_cambio	funcion	src/ingesta/catalogo/rutas.py	49	catalogo
+valor_csv	funcion	src/ingesta/fuentes/_celdas_archivo.py	14	fuentes
+valor_xlsx	funcion	src/ingesta/fuentes/_celdas_archivo.py	19	fuentes
 VersionAEscribir	clase	src/ingesta/almacenamiento/destino.py	24	almacenamiento
 VersionRegistro	clase	src/ingesta/almacenamiento/modelos.py	169	almacenamiento

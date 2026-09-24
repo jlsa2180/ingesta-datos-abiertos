@@ -2,6 +2,7 @@
 # de OWID servidas por respx o por un cliente de streaming falso — nunca hay red real.
 
 import tempfile
+import zipfile
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -24,6 +25,7 @@ from ingesta.fuentes import (
     ErrorTamano,
     FuenteArchivo,
 )
+from ingesta.fuentes._celdas_archivo import valor_xlsx  # NaN no sobrevive a un .xlsx real
 
 URL = "https://owid.test/muestras/owid-co2-data.csv"
 LIMITE = 100_000
@@ -407,6 +409,44 @@ def test_un_contenido_xlsx_corrupto_da_error_de_respuesta(respx_mock):
         )
 
 
+def test_un_zip_valido_que_no_es_xlsx_da_error_de_respuesta(respx_mock):
+    # ZIP legible (pasa el control del contenido descomprimido) pero sin libro:
+    # openpyxl no lo abre y es el mismo ErrorRespuesta de contenido corrupto
+    buffer = BytesIO()
+    with zipfile.ZipFile(buffer, "w") as comprimido:
+        comprimido.writestr("leeme.txt", "esto no es un libro")
+    fichero(respx_mock, buffer.getvalue())
+
+    with pytest.raises(ErrorRespuesta, match="corrupto"):
+        list(
+            FuenteArchivo(tamano_maximo_fuente=LIMITE).leer(
+                origen(tipo="archivo_excel", configuracion_extraccion={"hoja": "Datos"})
+            )
+        )
+
+
+def test_un_xlsx_muy_compresible_que_expande_del_limite_aborta_antes_de_parsear(temporales):
+    # una celda de 2 MiB con el mismo carácter comprime a pocas centenas de bytes:
+    # la descarga cabe de sobra en el límite y el que para es el XLSX descomprimido
+    libro = Workbook()
+    libro.active.append(["country", "0" * 2_000_000])
+    buffer = BytesIO()
+    libro.save(buffer)
+    comprimido = buffer.getvalue()
+    assert len(comprimido) < 10_000
+
+    cliente = ClienteFalso([comprimido], content_length=len(comprimido))
+
+    with pytest.raises(ErrorTamano, match="expande"):
+        list(
+            FuenteArchivo(tamano_maximo_fuente=10_000, cliente=cliente).leer(
+                origen(tipo="archivo_excel")
+            )
+        )
+
+    assert temporales and all(not Path(ruta).exists() for ruta in temporales)
+
+
 @pytest.mark.parametrize(
     "cabecera, detalle",
     [
@@ -458,6 +498,20 @@ def test_separador_y_codificacion_declarados_se_respetan(respx_mock):
     assert filas == [{"país": "España", "año": "2023"}]
 
 
+def test_un_csv_con_bom_se_lee_declarando_utf_8_sig(respx_mock):
+    # no hay autodetección: el BOM exige su codec (con utf-8 a secas quedaría
+    # dentro de la primera clave, \ufeffa)
+    fichero(respx_mock, b"\xef\xbb\xbfa,b\n1,2\n")
+
+    filas = list(
+        FuenteArchivo(tamano_maximo_fuente=LIMITE).leer(
+            origen(configuracion_extraccion={"codificacion": "utf-8-sig"})
+        )
+    )
+
+    assert filas == [{"a": "1", "b": "2"}]
+
+
 def test_los_valores_xlsx_conservan_tipos(respx_mock):
     contenido = bytes_xlsx(
         {"Datos": [["texto", "numero", "flotante", "bandera"], ["a", 1, 2.5, True]]}
@@ -476,14 +530,12 @@ def test_los_valores_xlsx_conservan_tipos(respx_mock):
 
 
 def test_los_valores_no_finitos_o_no_serializables_se_rechazan():
-    normalizar = FuenteArchivo._valor_xlsx
-
     with pytest.raises(ErrorDato, match="NaN ni Infinity"):
-        normalizar(float("nan"), 2, 1)
+        valor_xlsx(float("nan"), 2, 1)
     with pytest.raises(ErrorDato, match="NaN ni Infinity"):
-        normalizar(float("inf"), 2, 1)
+        valor_xlsx(float("inf"), 2, 1)
     with pytest.raises(ErrorDato, match="no es serializable"):
-        normalizar(datetime(2026, 1, 1, tzinfo=UTC), 2, 1)
+        valor_xlsx(datetime(2026, 1, 1, tzinfo=UTC), 2, 1)
 
 
 def test_el_mapeo_selecciona_y_renombra_columnas(respx_mock):
@@ -507,13 +559,18 @@ def test_sin_mapeo_pasan_todas_las_columnas_con_su_nombre(respx_mock):
 
 def test_un_mapeo_hacia_una_columna_fuera_de_la_cabecera_da_error(respx_mock):
     fichero(respx_mock, CSV_BYTES)
+    catalogo = CatalogoFalso()
+    # "country" sí existe: el fallo de "no_esta" no debe dejar su alta a medias
+    declarada = {"mapeo": {"pais": "country", "x": "no_esta"}}
 
     with pytest.raises(ErrorRespuesta, match="no están en la cabecera"):
         list(
-            FuenteArchivo(tamano_maximo_fuente=LIMITE).leer(
-                origen(configuracion_extraccion={"mapeo": {"x": "no_esta"}})
+            FuenteArchivo(tamano_maximo_fuente=LIMITE, catalogo=catalogo).leer(
+                origen(configuracion_extraccion=declarada)
             )
         )
+
+    assert catalogo.consultas == 0 and catalogo.altas == [] and catalogo.cambios == []
 
 
 def test_entrega_el_mapeo_al_catalogo_con_la_columna_como_ruta_y_no_duplica(respx_mock):

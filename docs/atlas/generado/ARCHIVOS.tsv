@@ -15,9 +15,10 @@ src/ingesta/catalogo/__init__.py	catalogo	codigo	19	Modelo de datos y consultas 
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
 src/ingesta/config/__init__.py	config	codigo	4	Configuración parametrizable (NFR6) e i18n (NFR2).
 src/ingesta/fuentes/__init__.py	fuentes	codigo	47	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	55	Helpers de celdas y del temporal del conector archivo: lo que CSV y XLSX
 src/ingesta/fuentes/_config.py	fuentes	codigo	298	Configuración declarativa del conector json_api: errores, protocolos y la validación
 src/ingesta/fuentes/_config_archivo.py	fuentes	codigo	190	Configuración declarativa del conector archivo: errores, protocolos y la validación
-src/ingesta/fuentes/archivo.py	fuentes	codigo	398	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
+src/ingesta/fuentes/archivo.py	fuentes	codigo	400	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
 src/ingesta/fuentes/json_api.py	fuentes	codigo	301	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
 src/ingesta/nucleo/__init__.py	nucleo	codigo	18	Ejecución de ingestas, programación por origen y detección de cambios por hash.
 src/ingesta/nucleo/cambios.py	nucleo	codigo	117	Detección de cambios por hash: clave canónica desde Origen.clave, hash determinista de fila
@@ -43,7 +44,7 @@ tests/fixtures/worldbank/pagina_2.json	pruebas	prueba	15	sin-descripcion
 tests/fixtures/worldbank/pagina_vacia.json	pruebas	prueba	4	sin-descripcion
 tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
-tests/integracion/test_archivo.py	pruebas	prueba	645	B13 / P11 (parte del conector): el conector archivo contra las fixtures versionadas
+tests/integracion/test_archivo.py	pruebas	prueba	702	B13 / P11 (parte del conector): el conector archivo contra las fixtures versionadas
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	764	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
