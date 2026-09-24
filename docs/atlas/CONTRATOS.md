@@ -1,6 +1,6 @@
 # Contratos e invariantes
 
-> **Fecha:** AAAA-MM-DD · **Estado:** vivo · **Ámbito:** código del proyecto
+> **Fecha:** 2026-09-23 · **Estado:** vivo · **Ámbito:** código del proyecto
 
 Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, orden, seguridad, compatibilidad de esquemas. Romper un contrato es un hallazgo **BLOQUEANTE** en revisión.
 
@@ -8,15 +8,51 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 
 | ID | Contrato | Dónde se hace cumplir | Probado por | Riesgo |
 |---|---|---|---|---|
-| CONTRACT-[nombre] |  | `ruta:línea` | tests/… | alto |
+| CONTRACT-identificadores-sql | Todo identificador SQL derivado de texto libre pasa por `normalizar_identificador` | `src/ingesta/almacenamiento/identificadores.py:9` | tests/integracion/test_repositorio.py | alto |
+| CONTRACT-publicacion-atomica | Una versión se publica completa o no se publica: destino + EstadoFila quedan como estaban ante fallo | `src/ingesta/almacenamiento/publicar.py:12` | tests/integracion/test_transaccion.py, test_destinos.py | alto |
+| CONTRACT-esquema-versionado | El esquema del plano de control solo cambia con migraciones nuevas y ordenadas; una aplicada nunca se edita | `src/ingesta/almacenamiento/migraciones.py:93` | tests/integracion/test_repositorio.py | alto |
+| CONTRACT-destinos-paridad | La exportación de lo vigente da las mismas columnas y filas sea cual sea el destino | `src/ingesta/almacenamiento/destino.py` (`_evolucionar_columnas` compartida) | tests/integracion/test_destinos.py | medio |
 
-## CONTRACT-[nombre]
+## CONTRACT-identificadores-sql
 
-- ID: CONTRACT-[nombre]
-- RUTA: src/…
-- ENUNCIADO: la regla en una frase verificable
-- POR-QUE: ADR-… / NFR… / requisito legal
-- SE-HACE-CUMPLIR-EN: validación, tipo, restricción de BD… (`ruta:línea`)
-- PROBADO-POR: tests/…
-- SI-SE-ROMPE: consecuencia
-- VERIFICADO: AAAA-MM-DD
+- ID: CONTRACT-identificadores-sql
+- RUTA: src/ingesta/almacenamiento/identificadores.py:9
+- ENUNCIADO: cualquier nombre de origen, columna de fuente o versión que acabe en un identificador SQL o en una ruta de destino se valida y normaliza con `normalizar_identificador` (salida `[a-z0-9_]+`, nunca vacía), y se usa entrecomillado.
+- POR-QUE: seguridad (la PoC B02 interpolaba texto arbitrario, hallazgo 6 de su revisión); ADR-0005 (nombres de origen en tablas `datos_<origen>`).
+- SE-HACE-CUMPLIR-EN: única función con validación (`identificadores.py`); punto de paso obligado en `Destino.columnas_de`, `tabla_datos`, `tabla_historico` y `DestinoCsv`.
+- PROBADO-POR: tests/integracion/test_repositorio.py::test_normalizar_identificador_valida_y_convierte, ::test_nombre_de_origen_hostil_no_inyecta_sql, test_destinos.py::test_columnas_que_colisionan_al_normalizar_se_rechazan
+- SI-SE-ROMPE: inyección SQL por nombre de origen o de columna de la fuente.
+- VERIFICADO: 2026-09-23
+
+## CONTRACT-publicacion-atomica
+
+- ID: CONTRACT-publicacion-atomica
+- RUTA: src/ingesta/almacenamiento/publicar.py:12
+- ENUNCIADO: `publicar_version` solo hace visible una versión si el destino y el plano de control se confirmaron; ante fallo, SQLite revierte todo y el CSV elimina su temporal sin sustituir `vigente.csv`; un origen fallido no afecta a otros.
+- POR-QUE: NFR4 (P07 y parte atómica de P13); ADR-0005 («el EstadoFila solo se confirma si el destino confirmó»).
+- SE-HACE-CUMPLIR-EN: `publicar_version` (transacción compartida para `sqlite_interna`; temporal + renombrado atómico tras confirmar el plano de control para `csv`).
+- PROBADO-POR: tests/integracion/test_transaccion.py (P07 completo), test_destinos.py::test_un_corte_a_mitad_no_rompe_la_equivalencia_de_destinos
+- SI-SE-ROMPE: datos a medias visibles tras un corte; conteos de B20 divergen entre destinos.
+- VERIFICADO: 2026-09-23
+
+## CONTRACT-esquema-versionado
+
+- ID: CONTRACT-esquema-versionado
+- RUTA: src/ingesta/almacenamiento/migraciones.py:93
+- ENUNCIADO: el esquema del plano de control se crea solo por migraciones de `MIGRACIONES` registradas en `_migracion`; abrir una BD existente aplica solo las pendientes y no reescribe ninguna aplicada.
+- POR-QUE: NFR4 y fiabilidad del arranque; las BD locales del usuario deben seguir abriendo entre versiones.
+- SE-HACE-CUMPLIR-EN: `aplicar_migraciones` (una transacción por migración, registro en `_migracion`).
+- PROBADO-POR: tests/integracion/test_repositorio.py::test_migraciones_en_wal_son_idempotentes
+- SI-SE-ROMPE: esquemas a medias o divergentes entre instalaciones; pérdida de datos del usuario.
+- VERIFICADO: 2026-09-23
+
+## CONTRACT-destinos-paridad
+
+- ID: CONTRACT-destinos-paridad
+- RUTA: src/ingesta/almacenamiento/destino.py:34
+- ENUNCIADO: dada la misma historia de versiones, `sqlite_interna` y `csv` exportan lo vigente con las mismas columnas y filas; las columnas desaparecidas se conservan (NULL/vacío) en ambos.
+- POR-QUE: P13 y CE2 (B20 debe obtener los mismos conteos sea cual sea el destino); ADR-0005.
+- SE-HACE-CUMPLIR-EN: evolución de columnas compartida por ambos destinos; cabecera de `vigente.csv` que evoluciona como la tabla.
+- PROBADO-POR: tests/integracion/test_destinos.py::test_exportacion_identica_con_cualquier_destino, ::test_columna_nueva_y_desaparecida_en_sqlite_con_historico, ::test_columna_desaparecida_se_conserva_vacia_en_csv
+- SI-SE-ROMPE: los informes dependen del destino elegido; P13 deja de pasar.
+- VERIFICADO: 2026-09-23

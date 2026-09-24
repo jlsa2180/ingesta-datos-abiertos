@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B21** — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) · ronda 2
 
 ## Bloqueadas
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B21** — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV) · prioridad 3
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 
@@ -50,7 +49,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 12 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 

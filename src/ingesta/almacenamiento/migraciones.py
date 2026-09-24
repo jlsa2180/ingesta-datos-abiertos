@@ -1,0 +1,130 @@
+# Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
+
+import sqlite3
+from collections.abc import Callable
+from contextlib import contextmanager
+
+MIGRACIONES: tuple[tuple[int, tuple[str, ...]], ...] = (
+    (
+        1,
+        (
+            """CREATE TABLE destino (
+                id TEXT PRIMARY KEY,
+                nombre TEXT NOT NULL UNIQUE,
+                tipo TEXT NOT NULL CHECK (tipo IN ('sqlite_interna','csv','bd_externa')),
+                configuracion TEXT NOT NULL DEFAULT '{}',
+                credenciales_ref TEXT,
+                por_defecto INTEGER NOT NULL DEFAULT 0 CHECK (por_defecto IN (0,1))
+            )""",
+            """CREATE TABLE carpeta (
+                id TEXT PRIMARY KEY,
+                nombre TEXT NOT NULL,
+                carpeta_padre_id TEXT REFERENCES carpeta(id),
+                creado_en TEXT NOT NULL
+            )""",
+            """CREATE TABLE origen (
+                id TEXT PRIMARY KEY,
+                nombre TEXT NOT NULL UNIQUE,
+                descripcion TEXT NOT NULL DEFAULT '',
+                carpeta_id TEXT REFERENCES carpeta(id),
+                tipo TEXT NOT NULL,
+                url TEXT NOT NULL DEFAULT '',
+                configuracion_extraccion TEXT NOT NULL DEFAULT '{}',
+                programacion_activa INTEGER NOT NULL DEFAULT 0,
+                frecuencia TEXT,
+                politica_versiones TEXT NOT NULL DEFAULT 'solo_ultima'
+                    CHECK (politica_versiones IN ('solo_ultima','historico')),
+                cortesia TEXT NOT NULL DEFAULT '{}',
+                destino_id TEXT NOT NULL REFERENCES destino(id),
+                clave TEXT NOT NULL DEFAULT '[]',
+                versiones_max INTEGER,
+                credenciales_ref TEXT,
+                creado_en TEXT NOT NULL,
+                actualizado_en TEXT NOT NULL,
+                ultimo_error TEXT
+            )""",
+            """CREATE TABLE campo (
+                id TEXT PRIMARY KEY,
+                origen_id TEXT NOT NULL REFERENCES origen(id) ON DELETE CASCADE,
+                nombre_tecnico TEXT NOT NULL,
+                nombre_visible TEXT NOT NULL,
+                descripcion TEXT NOT NULL DEFAULT '',
+                tipo_dato TEXT,
+                ruta_extraccion TEXT,
+                incluido INTEGER NOT NULL DEFAULT 1,
+                UNIQUE (origen_id, nombre_tecnico)
+            )""",
+            """CREATE TABLE ejecucion (
+                id TEXT PRIMARY KEY,
+                origen_id TEXT NOT NULL REFERENCES origen(id) ON DELETE CASCADE,
+                tipo TEXT NOT NULL CHECK (tipo IN ('programada','manual')),
+                iniciada TEXT NOT NULL,
+                terminada TEXT,
+                duracion_ms INTEGER,
+                resultado TEXT CHECK (resultado IN
+                    ('ok','ok_sin_cambios','ok_con_cambios','error')),
+                detalle_error TEXT,
+                filas_nuevas INTEGER,
+                filas_cambiadas INTEGER,
+                filas_eliminadas INTEGER
+            )""",
+            """CREATE TABLE version_datos (
+                id TEXT PRIMARY KEY,
+                origen_id TEXT NOT NULL REFERENCES origen(id) ON DELETE CASCADE,
+                fecha TEXT NOT NULL,
+                hash_archivo TEXT NOT NULL,
+                n_filas INTEGER NOT NULL,
+                destino_id TEXT NOT NULL REFERENCES destino(id),
+                ubicacion TEXT NOT NULL,
+                vigente INTEGER NOT NULL DEFAULT 1
+            )""",
+            """CREATE TABLE estado_fila (
+                origen_id TEXT NOT NULL REFERENCES origen(id) ON DELETE CASCADE,
+                clave TEXT NOT NULL,
+                hash TEXT NOT NULL,
+                version_id TEXT NOT NULL REFERENCES version_datos(id),
+                PRIMARY KEY (origen_id, clave)
+            )""",
+            "CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)",
+            "CREATE INDEX idx_ejecucion_origen ON ejecucion(origen_id, iniciada)",
+            "CREATE INDEX idx_version_origen ON version_datos(origen_id, fecha)",
+            """INSERT INTO destino (id, nombre, tipo, configuracion, credenciales_ref, por_defecto)
+               VALUES ('sqlite-interna', 'SQLite interna', 'sqlite_interna', '{}', NULL, 1)""",
+        ),
+    ),
+)
+
+
+@contextmanager
+def transaccion(conexion: sqlite3.Connection):
+    """Transacción manual en autocommit: confirma al salir sin error, revierte si no."""
+    conexion.execute("BEGIN IMMEDIATE")
+    try:
+        yield conexion
+    except BaseException:
+        if conexion.in_transaction:
+            conexion.execute("ROLLBACK")
+        raise
+    else:
+        conexion.execute("COMMIT")
+
+
+def aplicar_migraciones(conexion: sqlite3.Connection, ahora: Callable[[], str]) -> list[int]:
+    """Aplica en orden las migraciones pendientes y devuelve las versiones aplicadas ahora."""
+    conexion.execute(
+        "CREATE TABLE IF NOT EXISTS _migracion ("
+        "version INTEGER PRIMARY KEY, aplicada TEXT NOT NULL)"
+    )
+    aplicadas = {fila[0] for fila in conexion.execute("SELECT version FROM _migracion")}
+    nuevas: list[int] = []
+    for version, sentencias in MIGRACIONES:
+        if version in aplicadas:
+            continue
+        with transaccion(conexion):
+            for sentencia in sentencias:
+                conexion.execute(sentencia)
+            conexion.execute(
+                "INSERT INTO _migracion (version, aplicada) VALUES (?, ?)", (version, ahora())
+            )
+        nuevas.append(version)
+    return nuevas

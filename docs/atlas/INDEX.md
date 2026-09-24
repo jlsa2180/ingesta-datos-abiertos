@@ -25,7 +25,7 @@ La regla: lo que se puede deducir del código lo genera la máquina; lo que exig
 |---|---|---|---|
 | fuentes | `subsistemas/fuentes.md` (se crea con B09) | conectores: interfaz `Fuente` + json_api, ckan, archivo, tabla_html | alto |
 | nucleo | `subsistemas/nucleo.md` (B20) | ejecutor, scheduler, detección de cambios por hash, salud | alto |
-| almacenamiento | `subsistemas/almacenamiento.md` (B21) | interfaz `Repositorio` + SQLite (WAL) + export CSV; único que toca SQL | alto |
+| almacenamiento | [subsistemas/almacenamiento.md](subsistemas/almacenamiento.md) | interfaz `Repositorio` + SQLite (WAL) + export CSV; único que toca SQL | alto |
 | catalogo | `subsistemas/catalogo.md` | modelo de datos y consultas del catálogo; bundle de exportación | medio |
 | web | `subsistemas/web.md` (B23) | FastAPI + Jinja2: registro/gestión de orígenes, estado, ejecuciones | medio |
 | config | `subsistemas/config.md` (B22) | `Configuracion` parametrizable (NFR6) e i18n (NFR2) | medio |
