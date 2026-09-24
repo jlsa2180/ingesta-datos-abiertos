@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B13** — Conector: descarga de ficheros CSV/Excel · ronda 2
+- —
 
 ## Bloqueadas
 
@@ -28,19 +28,20 @@
 - **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash
 - **B30** — Historial auditable de cambios en rutas de extracción
 - **B09** — Conector: API JSON genérica con configuración declarativa
+- **B13** — Conector: descarga de ficheros CSV/Excel
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 33 % / 2 % |
-| Semáforo (SPI) | 🟢 14.00 |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-11 (+7 d) |
+| Avance F01 (trabajo / tiempo) | 39 % / 2 % |
+| Semáforo (SPI) | 🟢 16.33 |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-07 (+3 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 36 % |
+| Retrabajo (tarjetas con >1 ronda) | 40 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
@@ -53,6 +54,7 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
+- ⚠️ 10 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
