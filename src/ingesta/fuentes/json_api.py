@@ -25,23 +25,35 @@ from ._config import (
     validar_configuracion,
 )
 
+# Motivación del flujo automático (``origen_cambio="sistema"`` sin motivación
+# declarada): el catálogo la exige siempre en el cambio de ruta (B30), y con ella
+# también las altas quedan explicadas en el historial.
+MOTIVACION_AUTOMATICA = (
+    "mantenimiento automático del mapeo declarado en la configuración del origen"
+)
+
 
 class FuenteJsonApi:
     """Conector declarativo de APIs JSON: GET + paginación por página (B09, D5).
 
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo importa).
-    El cliente HTTP y el puerto del catálogo se inyectan: sin cliente se abre uno por
-    lectura (al que llega siempre el timeout de cortesía del origen, también de punto
-    por petición cuando el cliente es propio del llamador); sin puerto no se toca el
-    catálogo.
+    El cliente HTTP y el puerto del catálogo se inyectan: sin cliente se abre uno
+    propio, que se cierra al terminar; sin puerto no se toca el catálogo. El timeout
+    de cortesía del origen se aplica en cada petición, tanto con el cliente propio
+    como con uno inyectado (se pasa por petición, sin mutar el cliente del llamador).
 
     El contexto de auditoría (``actor``, ``motivacion``, ``origen_cambio``) lo aporta
     el llamador y acompaña a cada alta y cambio de ruta que se entrega al catálogo;
     con ``origen_cambio="importacion"`` o ``"manual"``, actor y motivación son
-    obligatorios (lo valida el propio catálogo y aquí, antes de HTTP). Cada
-    ``crear_campo`` y ``cambiar_ruta_extraccion`` es una operación auditada atómica
-    por sí misma (CONTRACT-historial-rutas-atomico): la entrega de varios campos NO
-    es un lote atómico.
+    obligatorios (lo valida el propio catálogo y aquí, antes de HTTP). En el flujo
+    automático (``origen_cambio="sistema"``), una motivación sin declarar se
+    sustituye por ``MOTIVACION_AUTOMATICA``: el cambio de ruta del catálogo la exige
+    siempre y así toda operación queda auditada. Antes de escribir nada se
+    planifican todas las altas y cambios y se valida su contexto con las reglas del
+    propio catálogo: un contexto inválido se rechaza con ``ErrorConfiguracion`` sin
+    dejar altas parciales. Cada ``crear_campo`` y ``cambiar_ruta_extraccion`` es una
+    operación auditada atómica por sí misma (CONTRACT-historial-rutas-atomico): la
+    entrega de varios campos NO es un lote atómico.
     """
 
     def __init__(
@@ -53,9 +65,11 @@ class FuenteJsonApi:
         motivacion: str = "",
         origen_cambio: str = "sistema",
     ) -> None:
-        validar_contexto_cambio(
-            actor, motivacion, origen_cambio, motivacion_opcional=origen_cambio == "sistema"
-        )
+        if origen_cambio == "sistema" and not motivacion.strip():
+            motivacion = MOTIVACION_AUTOMATICA
+        # validación estricta: todo contexto aceptado sirve para altas y para el
+        # cambio de ruta, que exige motivación siempre
+        validar_contexto_cambio(actor, motivacion, origen_cambio)
         self._cliente = cliente
         self._catalogo = catalogo
         self._actor = actor
@@ -145,12 +159,13 @@ class FuenteJsonApi:
         Los campos que faltan se dan de alta; los que ya existen solo actualizan
         ``ruta_extraccion`` si cambió (es un no-op sin evento si coincide):
         ``nombre_visible``, ``incluido`` y la demás edición del usuario nunca se
-        reescriben, y los campos retirados del mapeo no se borran. Antes de tocar el
-        catálogo se comprueba que ningún nombre del mapeo colisione normalizado con
-        un campo existente distinto (``Pais`` frente a ``pais``): sería una segunda
-        columna para el mismo dato en el destino. Cada operación se invoca por
-        separado, sin transacción externa: son atómicas individualmente, no como
-        lote. Sin puerto inyectado o sin mapeo no se toca el catálogo.
+        reescriben, y los campos retirados del mapeo no se borran. Nada se escribe
+        hasta tener el plan completo de altas y cambios y validarlo contra las
+        reglas del propio catálogo (colisiones normalizadas y contexto de
+        auditoría de cada tipo de operación), de modo que un mapeo o un contexto
+        inválido no deje altas a medias. Cada operación se invoca por separado,
+        sin transacción externa: son atómicas individualmente, no como lote. Sin
+        puerto inyectado o sin mapeo no se toca el catálogo.
         """
         if self._catalogo is None or config.mapeo is None:
             return
@@ -161,17 +176,51 @@ class FuenteJsonApi:
             "origen_cambio": self._origen_cambio,
         }
         rutas = {tecnico: _ruta_texto(pasos) for tecnico, pasos in config.mapeo.items()}
-        for tecnico in rutas:  # nada se escribe hasta revisar todas
+        altas: list[tuple[str, str]] = []
+        cambios: list[tuple[str, str]] = []
+        for tecnico in rutas:  # nada se escribe hasta planificar todas
             if tecnico not in existentes:
                 self._rechazar_colision(tecnico, existentes)
         for tecnico, ruta in rutas.items():
             campo = existentes.get(tecnico)
             if campo is None:
-                self._catalogo.crear_campo(
-                    origen.id, tecnico, tecnico, ruta_extraccion=ruta, **contexto
-                )
+                altas.append((tecnico, ruta))
             elif campo.ruta_extraccion != ruta:
-                self._catalogo.cambiar_ruta_extraccion(campo.id, ruta, **contexto)
+                cambios.append((campo.id, ruta))
+        self._validar_plan(altas, cambios, contexto)
+        for tecnico, ruta in altas:
+            self._catalogo.crear_campo(
+                origen.id, tecnico, tecnico, ruta_extraccion=ruta, **contexto
+            )
+        for campo_id, ruta in cambios:
+            self._catalogo.cambiar_ruta_extraccion(campo_id, ruta, **contexto)
+
+    def _validar_plan(
+        self,
+        altas: list[tuple[str, str]],
+        cambios: list[tuple[str, str]],
+        contexto: Mapping[str, str],
+    ) -> None:
+        """Valida el contexto de cada tipo de operación del plan antes de escribir.
+
+        Reproduce las reglas con que el catálogo admitirá cada una: la alta releva
+        la motivación solo en el flujo automático (``sistema``) y el cambio de
+        ruta la exige siempre (B30). Si alguna no cuadra, se rechaza con el error
+        propio del conector y sin haber escrito nada.
+        """
+        if altas:
+            self._validar_contexto(contexto, motivacion_opcional=self._origen_cambio == "sistema")
+        if cambios:
+            self._validar_contexto(contexto, motivacion_opcional=False)
+
+    @staticmethod
+    def _validar_contexto(contexto: Mapping[str, str], *, motivacion_opcional: bool) -> None:
+        try:
+            validar_contexto_cambio(**contexto, motivacion_opcional=motivacion_opcional)
+        except ValueError as error:
+            raise ErrorConfiguracion(
+                f"el contexto de auditoría no sirve para entregar el mapeo al catálogo: {error}"
+            ) from error
 
     def _rechazar_colision(self, tecnico: str, existentes: Mapping[str, Any]) -> None:
         forma = tecnico.lower()
