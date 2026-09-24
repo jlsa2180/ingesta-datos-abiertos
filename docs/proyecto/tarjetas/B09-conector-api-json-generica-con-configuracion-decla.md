@@ -164,6 +164,44 @@ Nota para B23: los campos retirados del mapeo persisten (LIMIT-fuentes-json-api-
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 3 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (integración externa nueva)   Commit/rama revisada: 11f75a8 · feat/B09-api-json vs main
+Verificación: make verificar test → verde (0 errores, 3 avisos ajenos: CE1, CE3, NFR3; 151 pruebas; cobertura 97 %; atlas OK)
+Criterios de la tarjeta: 1 ✓ · 2 ✓ · 3 ✓ (también en el flujo automático) · 4 ✓
+Checklist de lineamientos: ✓ 1-8
+
+Reproducido (sondas propias con respx y el Repositorio real, sin red, fuera del árbol; no se modificó código):
+ · Bloqueante de la ronda 2: «pais» preexistente sin ruta + mapeo {anio, pais, valor} + contexto por
+   defecto → completa sin error: anio/valor dados de alta, «pais» actualizado a «country.value»
+   (evento None→ruta) con actor «sistema», origen `sistema` y motivación MOTIVACION_AUTOMATICA.
+   Todas las altas del historial B30 llevan esa motivación.
+ · Validación previa a escribir: con el contexto corrompido tras construir (motivación «» o « »,
+   actor «», origen «otro») y un campo existente con otra ruta, `leer` → ErrorConfiguracion y el
+   catálogo queda idéntico (mismos campos, rutas y nº de eventos): 0 altas parciales.
+ · Constructor: `importacion` sin actor o sin motivación → ValueError antes de cualquier HTTP.
+ · Ronda 1 revalidada: H1 query en URL → ErrorConfiguracion hacia `parametros`, 0 llamadas y 0
+   campos; H2 alta/actualización auditada con edición del usuario preservada (ronda 2, sin
+   regresión); H3 `paginas_max`=2 con 2 llenas → ErrorPaginacion tras 2 peticiones; H4 500, 404,
+   JSON malformado y timeout → 0 campos en el catálogo; H5 timeout de cortesía (7 s) llega por
+   petición al cliente inyectado; H6 «Pais» frente a «pais» → ErrorConfiguracion, catálogo intacto.
+ · Docstring de la clase: reescrito y legible; dice que el timeout de cortesía se aplica por
+   petición con cliente propio o inyectado, sin mutar el del llamador.
+ · P11 sigue «pendiente» en plan-pruebas; la tarjeta y §Cambios dicen que NO se cierra
+   (faltan B13, B12 y B22). Correcto.
+
+Hallazgos:
+ 1. (menor, sin acción) Un contexto inválido declarado al construir lanza ValueError (antes de
+    HTTP), no ErrorConfiguracion; solo un contexto corrompido después de construir llega a la
+    entrega y allí sí es ErrorConfiguracion. Está documentado y probado; si B22 cablea contexto
+    desde configuración, conviene traducirlo a su propio error de arranque.
+
+Nota para B22: cablear actor/motivación explícitos si la ingesta automática debe distinguirse de
+la motivación automática genérica; con `cliente` inyectado manda el timeout de cortesía.
+Nota para B23: los campos retirados del mapeo persisten (LIMIT-fuentes-json-api-mapeo-no-retira).
+
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
