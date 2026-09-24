@@ -2,7 +2,7 @@
 
 import sqlite3
 from dataclasses import FrozenInstanceError
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from ayudas import origen_simple
@@ -83,6 +83,48 @@ def test_el_desempate_a_igual_fecha_es_estable_por_insercion(repo, reloj):
     ]
 
 
+def test_la_secuencia_es_un_consecutivo_explicito_del_campo(repo):
+    origen = origen_simple(repo)
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    repo.cambiar_ruta_extraccion(
+        campo.id, "$.b", actor="ana", motivacion="primera", origen_cambio="manual"
+    )
+
+    filas = repo.conexion.execute(
+        "SELECT secuencia FROM campo_ruta_evento WHERE campo_id = ? ORDER BY secuencia",
+        (campo.id,),
+    ).fetchall()
+    assert [fila["secuencia"] for fila in filas] == [1, 2]  # consecutivo propio, no el rowid
+
+
+def test_un_reloj_con_huso_distinto_de_utc_se_normaliza_y_se_ordenan_bien(repo, reloj):
+    origen = origen_simple(repo)
+    reloj.momento = datetime(2026, 3, 1, 10, 0, tzinfo=timezone(timedelta(hours=5)))  # 05:00Z
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    reloj.momento = datetime(2026, 3, 1, 3, 0, tzinfo=timezone(timedelta(hours=-3)))  # 06:00Z
+    repo.cambiar_ruta_extraccion(
+        campo.id, "$.b", actor="ana", motivacion="reubicado", origen_cambio="manual"
+    )
+
+    eventos = repo.historial_rutas_extraccion(campo.id)
+    assert [e.fecha.utcoffset() for e in eventos] == [timedelta(0), timedelta(0)]
+    assert [e.fecha for e in eventos] == [  # 10:00+05:00 es ANTES que 03:00-03:00; por texto, no
+        datetime(2026, 3, 1, 5, 0, tzinfo=UTC),
+        datetime(2026, 3, 1, 6, 0, tzinfo=UTC),
+    ]
+    assert [(e.ruta_anterior, e.ruta_nueva) for e in eventos] == [(None, "$.a"), ("$.a", "$.b")]
+
+
+def test_un_reloj_sin_huso_se_rechaza_sin_escribir_nada(repo, reloj):
+    origen = origen_simple(repo)
+    reloj.momento = datetime(2026, 3, 1, 10, 0)  # sin tzinfo: no se sabe a qué UTC llevarlo
+
+    with pytest.raises(ValueError, match="huso"):
+        repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    assert repo.campos_de(origen.id) == []
+    assert repo.conexion.execute("SELECT COUNT(*) AS n FROM campo_ruta_evento").fetchone()["n"] == 0
+
+
 def test_cambiar_la_ruta_no_toca_ninguna_otra_columna(repo):
     origen = origen_simple(repo)
     campo = repo.crear_campo(
@@ -125,6 +167,66 @@ def test_los_eventos_rechazan_update_y_delete_en_el_plano(repo):
     with pytest.raises(sqlite3.IntegrityError, match="append-only"):
         repo.conexion.execute("DELETE FROM campo_ruta_evento WHERE campo_id = ?", (campo.id,))
     assert len(repo.historial_rutas_extraccion(campo.id)) == 1  # nada cayó
+
+
+def test_insert_or_replace_no_reescribe_un_evento_existente(repo):
+    origen = origen_simple(repo)
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    evento = repo.conexion.execute(
+        "SELECT id, campo_id, secuencia, ruta_nueva, actor FROM campo_ruta_evento"
+    ).fetchone()
+
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        repo.conexion.execute(
+            """INSERT OR REPLACE INTO campo_ruta_evento
+                   (id, campo_id, origen_id, ruta_anterior, ruta_nueva, fecha, actor,
+                    motivacion, origen_cambio, secuencia)
+               VALUES (?, ?, 'origen', NULL, '$.PIRATA', '2026-01-01T00:00:00+00:00',
+                       'x', '', 'sistema', ?)""",
+            (evento["id"], evento["campo_id"], evento["secuencia"]),
+        )
+    tras = repo.historial_rutas_extraccion(campo.id)
+    assert len(tras) == 1 and (tras[0].ruta_nueva, tras[0].actor) == ("$.a", "sistema")
+
+
+def test_insert_or_replace_con_otra_clave_pero_misma_secuencia_tambien_se_rechaza(repo):
+    origen = origen_simple(repo)
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    evento = repo.conexion.execute("SELECT campo_id, secuencia FROM campo_ruta_evento").fetchone()
+
+    # id nuevo, pero REPLACE colisiona por UNIQUE(campo_id, secuencia) y borraría el
+    # evento previo si el trigger no lo cortara: otra vía de reescritura
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        repo.conexion.execute(
+            """INSERT OR REPLACE INTO campo_ruta_evento
+                   (id, campo_id, origen_id, ruta_anterior, ruta_nueva, fecha, actor,
+                    motivacion, origen_cambio, secuencia)
+               VALUES ('id-pirata', ?, 'origen', NULL, '$.PIRATA',
+                       '2026-01-01T00:00:00+00:00', 'x', '', 'sistema', ?)""",
+            (evento["campo_id"], evento["secuencia"]),
+        )
+    assert len(repo.historial_rutas_extraccion(campo.id)) == 1
+
+
+def test_cambiar_a_la_misma_ruta_es_un_no_op_sin_evento(repo, reloj):
+    origen = origen_simple(repo)
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    sin_ruta = repo.crear_campo(origen.id, "pais", "País")
+    antes = repo.historial_rutas_extraccion(campo.id)
+    antes_sin_ruta = repo.historial_rutas_extraccion(sin_ruta.id)
+    reloj.avanzar(timedelta(hours=1))
+
+    repeticion = repo.cambiar_ruta_extraccion(
+        campo.id, "$.a", actor="ana", motivacion="sin cambio real", origen_cambio="manual"
+    )
+    nula = repo.cambiar_ruta_extraccion(
+        sin_ruta.id, None, actor="ana", motivacion="sigue sin ruta", origen_cambio="manual"
+    )
+
+    assert repeticion.ruta_extraccion == "$.a"
+    assert nula.ruta_extraccion is None
+    assert repo.historial_rutas_extraccion(campo.id) == antes  # ni un evento más
+    assert repo.historial_rutas_extraccion(sin_ruta.id) == antes_sin_ruta
 
 
 def test_los_tres_origenes_de_cambio_estan_permitidos(repo):
@@ -205,6 +307,50 @@ def test_un_fallo_entre_actualizar_el_campo_y_anexar_el_evento_hace_rollback(rep
     with pytest.raises(RuntimeError, match="inyectado"):
         repo.cambiar_ruta_extraccion(
             campo.id, "$.b", actor="ana", motivacion="m", origen_cambio="manual"
+        )
+    monkeypatch.undo()
+
+    assert (repo.campo(campo.id).ruta_extraccion, repo.historial_rutas_extraccion(campo.id)) == (
+        estado
+    )
+
+
+def test_un_fallo_despues_de_anexar_el_evento_tambien_hace_rollback(repo, monkeypatch):
+    origen = origen_simple(repo)
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    estado = (repo.campo(campo.id).ruta_extraccion, repo.historial_rutas_extraccion(campo.id))
+
+    anexo_real = Repositorio._anexar_evento_ruta
+
+    def anexa_y_explota(self, **kwargs):
+        anexo_real(self, **kwargs)  # el evento ya está dentro de la transacción…
+        raise RuntimeError("fallo inyectado tras el INSERT del evento")
+
+    monkeypatch.setattr(Repositorio, "_anexar_evento_ruta", anexa_y_explota)
+    with pytest.raises(RuntimeError, match="inyectado"):
+        repo.cambiar_ruta_extraccion(
+            campo.id, "$.b", actor="ana", motivacion="m", origen_cambio="manual"
+        )
+    monkeypatch.undo()
+
+    # …y aun así ni el evento ni el UPDATE del campo quedan confirmados
+    assert (repo.campo(campo.id).ruta_extraccion, repo.historial_rutas_extraccion(campo.id)) == (
+        estado
+    )
+
+
+def test_un_check_real_de_la_base_hace_rollback(repo, monkeypatch):
+    origen = origen_simple(repo)
+    campo = repo.crear_campo(origen.id, "poblacion", "Población", ruta_extraccion="$.a")
+    estado = (repo.campo(campo.id).ruta_extraccion, repo.historial_rutas_extraccion(campo.id))
+
+    # se salta la validación previa para que la última barrera sea el CHECK de la tabla
+    monkeypatch.setattr(
+        "ingesta.almacenamiento._catalogo.validar_contexto_cambio", lambda *a, **k: None
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        repo.cambiar_ruta_extraccion(
+            campo.id, "$.pirata", actor="ana", motivacion="m", origen_cambio="pirata"
         )
     monkeypatch.undo()
 

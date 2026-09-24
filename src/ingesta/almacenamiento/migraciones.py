@@ -96,6 +96,8 @@ MIGRACIONES: tuple[tuple[int, tuple[str, ...]], ...] = (
         2,
         (
             # B30: historial inmutable de Campo.ruta_extraccion (CONTRACT-historial-rutas-atomico).
+            # `secuencia` ordena los eventos de un campo sin depender del rowid (que SQLite no
+            # promete conservar en VACUUM para tablas sin clave entera).
             """CREATE TABLE campo_ruta_evento (
                 id TEXT PRIMARY KEY,
                 campo_id TEXT NOT NULL REFERENCES campo(id),
@@ -106,9 +108,25 @@ MIGRACIONES: tuple[tuple[int, tuple[str, ...]], ...] = (
                 actor TEXT NOT NULL CHECK (length(trim(actor)) > 0),
                 motivacion TEXT NOT NULL DEFAULT '',
                 origen_cambio TEXT NOT NULL
-                    CHECK (origen_cambio IN ('manual','importacion','sistema'))
+                    CHECK (origen_cambio IN ('manual','importacion','sistema')),
+                secuencia INTEGER NOT NULL,
+                UNIQUE (campo_id, secuencia)
             )""",
             "CREATE INDEX idx_campo_ruta_evento ON campo_ruta_evento(campo_id, fecha)",
+            # Un INSERT OR REPLACE que choque por PK no dispara los triggers de DELETE
+            # (recursive_triggers off por defecto) y reescribiría el evento: el único
+            # punto de corte es el propio INSERT. Bloquea también la colisión por
+            # (campo_id, secuencia), que REPLACE resolvería borrando el evento previo.
+            """CREATE TRIGGER campo_ruta_evento_no_reemplazar
+               BEFORE INSERT ON campo_ruta_evento
+               WHEN EXISTS (
+                   SELECT 1 FROM campo_ruta_evento
+                   WHERE id = NEW.id
+                      OR (campo_id = NEW.campo_id AND secuencia = NEW.secuencia)
+               )
+               BEGIN
+                   SELECT RAISE(ABORT, 'campo_ruta_evento es append-only: no se permite REPLACE');
+               END""",
             """CREATE TRIGGER campo_ruta_evento_no_actualizar
                BEFORE UPDATE ON campo_ruta_evento
                BEGIN
