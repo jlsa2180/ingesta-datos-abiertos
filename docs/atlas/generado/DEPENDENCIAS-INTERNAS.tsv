@@ -1,1 +1,3 @@
 origen	destino	subsistema_origen	subsistema_destino
+src/ingesta/almacenamiento/_catalogo.py	src/ingesta/catalogo/rutas.py	almacenamiento	catalogo
+src/ingesta/catalogo/rutas.py	src/ingesta/almacenamiento/modelos.py	catalogo	almacenamiento

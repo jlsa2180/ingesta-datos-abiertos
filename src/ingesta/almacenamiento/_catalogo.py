@@ -4,6 +4,9 @@ import json
 import sqlite3
 import uuid
 from collections.abc import Iterable
+from datetime import UTC, datetime
+
+from ingesta.catalogo.rutas import EventoRutaExtraccion, validar_contexto_cambio
 
 from .identificadores import SUFIJO_HISTORICO, normalizar_identificador, tabla_historico
 from .modelos import (
@@ -171,27 +174,144 @@ class MixinCatalogo:
         tipo_dato: str | None = None,
         ruta_extraccion: str | None = None,
         incluido: bool = True,
+        actor: str = "sistema",
+        motivacion: str = "",
+        origen_cambio: str = "sistema",
     ) -> CampoRegistro:
-        id_campo = _nuevo_id()
-        self._conexion.execute(
-            """INSERT INTO campo (id, origen_id, nombre_tecnico, nombre_visible, descripcion,
-                   tipo_dato, ruta_extraccion, incluido)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                id_campo,
-                origen_id,
-                nombre_tecnico,
-                nombre_visible,
-                descripcion,
-                tipo_dato,
-                ruta_extraccion,
-                int(incluido),
-            ),
+        """Da de alta el campo y anexa su primer evento de ruta en la misma transacción.
+
+        El evento registra ruta anterior y nueva nulas si el alta no declara ruta. Sin
+        contexto declarado, es un alta automática: actor ``sistema`` y motivación vacía;
+        un ``origen_cambio`` ``manual`` o ``importacion`` exige motivación.
+        """
+        validar_contexto_cambio(
+            actor, motivacion, origen_cambio, motivacion_opcional=origen_cambio == "sistema"
         )
+        id_campo = _nuevo_id()
+        with self.transaccion():  # el alta y su primer evento, juntos o nada
+            self._conexion.execute(
+                """INSERT INTO campo (id, origen_id, nombre_tecnico, nombre_visible, descripcion,
+                       tipo_dato, ruta_extraccion, incluido)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    id_campo,
+                    origen_id,
+                    nombre_tecnico,
+                    nombre_visible,
+                    descripcion,
+                    tipo_dato,
+                    ruta_extraccion,
+                    int(incluido),
+                ),
+            )
+            self._anexar_evento_ruta(
+                campo_id=id_campo,
+                origen_id=origen_id,
+                ruta_anterior=None,
+                ruta_nueva=ruta_extraccion,
+                actor=actor,
+                motivacion=motivacion,
+                origen_cambio=origen_cambio,
+            )
         return self.campo(id_campo)
+
+    def cambiar_ruta_extraccion(
+        self,
+        campo_id: str,
+        ruta_nueva: str | None,
+        *,
+        actor: str,
+        motivacion: str,
+        origen_cambio: str,
+    ) -> CampoRegistro:
+        """Cambia ``ruta_extraccion`` y anexa el evento del cambio en una sola transacción.
+
+        Valida actor, motivación y origen del cambio antes de escribir; la lectura de la
+        ruta vigente y su actualización comparten el ``BEGIN IMMEDIATE``, de modo que el
+        evento nunca se encadena contra una ruta obsoleta leída antes de bloquear. Si la
+        ruta nueva es idéntica a la vigente, es un no-op: devuelve el campo sin anexar
+        evento. Solo toca la columna de la ruta: ``nombre_visible`` e ``incluido`` quedan
+        como estaban. Cualquier fallo dentro del bloque deja ruta e historial en su estado
+        anterior (CONTRACT-historial-rutas-atomico).
+        """
+        validar_contexto_cambio(actor, motivacion, origen_cambio)
+        with self.transaccion():  # leer la vigente, escribir la nueva y su evento: todo junto
+            actual = self.campo(campo_id)  # KeyError si no existe: nada se ha escrito aún
+            if ruta_nueva == actual.ruta_extraccion:
+                return actual  # sin cambio real: no-op, sin evento adicional
+            self._conexion.execute(
+                "UPDATE campo SET ruta_extraccion = ? WHERE id = ?", (ruta_nueva, campo_id)
+            )
+            self._anexar_evento_ruta(
+                campo_id=campo_id,
+                origen_id=actual.origen_id,
+                ruta_anterior=actual.ruta_extraccion,
+                ruta_nueva=ruta_nueva,
+                actor=actor,
+                motivacion=motivacion,
+                origen_cambio=origen_cambio,
+            )
+        return self.campo(campo_id)
+
+    def historial_rutas_extraccion(self, campo_id: str) -> list[EventoRutaExtraccion]:
+        """Eventos de ruta del campo en orden cronológico determinista.
+
+        Ordena por fecha (persistida normalizada a UTC) y, a igual fecha, por la
+        ``secuencia`` explícita del evento, no por el ``rowid``. Devuelve registros
+        inmutables, nunca filas SQL. Un campo sin eventos (creado antes de la migración
+        2) devuelve una lista vacía; uno inexistente lanza ``KeyError``.
+        """
+        self._fila("campo", campo_id)
+        return [
+            EventoRutaExtraccion.desde_fila(fila)
+            for fila in self._conexion.execute(
+                "SELECT * FROM campo_ruta_evento WHERE campo_id = ? ORDER BY fecha, secuencia",
+                (campo_id,),
+            )
+        ]
 
     def campo(self, campo_id: str) -> CampoRegistro:
         return CampoRegistro.desde_fila(self._fila("campo", campo_id))
+
+    def _anexar_evento_ruta(
+        self,
+        *,
+        campo_id: str,
+        origen_id: str,
+        ruta_anterior: str | None,
+        ruta_nueva: str | None,
+        actor: str,
+        motivacion: str,
+        origen_cambio: str,
+    ) -> None:
+        """Anexa un evento al historial; la transacción la abre el método público llamador.
+
+        La ``secuencia`` es el consecutivo del campo: calculada aquí dentro del
+        ``BEGIN IMMEDIATE`` del llamador, da un desempate estable sin depender del rowid.
+        La fecha se persiste normalizada a UTC, para que el orden cronológico no dependa
+        del huso del reloj inyectado (CONTRACT-historial-rutas-atomico).
+        """
+        secuencia = self._conexion.execute(
+            "SELECT COALESCE(MAX(secuencia), 0) + 1 FROM campo_ruta_evento WHERE campo_id = ?",
+            (campo_id,),
+        ).fetchone()[0]
+        self._conexion.execute(
+            """INSERT INTO campo_ruta_evento (id, campo_id, origen_id, ruta_anterior,
+                   ruta_nueva, fecha, actor, motivacion, origen_cambio, secuencia)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                _nuevo_id(),
+                campo_id,
+                origen_id,
+                ruta_anterior,
+                ruta_nueva,
+                _fecha_utc(self._ahora()),
+                actor,
+                motivacion,
+                origen_cambio,
+                secuencia,
+            ),
+        )
 
     def campos_de(self, origen_id: str) -> list[CampoRegistro]:
         return [
@@ -204,6 +324,16 @@ class MixinCatalogo:
 
 def _nuevo_id() -> str:
     return uuid.uuid4().hex
+
+
+def _fecha_utc(instante: datetime) -> str:
+    """El instante del reloj como texto ISO en UTC: un mismo orden para cualquier huso."""
+    if instante.tzinfo is None:
+        raise ValueError(
+            "El reloj debe aportar fechas con huso horario: sin él no se puede "
+            f"normalizar {instante!r} a UTC"
+        )
+    return instante.astimezone(UTC).isoformat()
 
 
 def _ultimo_id(conexion: sqlite3.Connection, tabla: str) -> str:

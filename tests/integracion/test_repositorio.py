@@ -6,6 +6,7 @@ import pytest
 from ayudas import origen_simple, version_de
 
 from ingesta.almacenamiento import (
+    MIGRACIONES,
     Repositorio,
     abrir_destino,
     normalizar_identificador,
@@ -26,7 +27,8 @@ def test_migraciones_en_wal_son_idempotentes(tmp_path):
         al_reabrir = [
             f["version"] for f in segunda.conexion.execute("SELECT version FROM _migracion")
         ]
-    assert versiones == al_reabrir == [1]
+    esperadas = [version for version, _ in MIGRACIONES]
+    assert versiones == al_reabrir == esperadas
 
 
 def test_crea_exactamente_un_destino_sqlite_interna_por_defecto(repo):

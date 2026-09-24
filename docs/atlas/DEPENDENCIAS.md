@@ -9,7 +9,9 @@
 
 | Regla | Por qué |
 |---|---|
-| `fuentes` no importa `almacenamiento`, `catalogo` ni `web` (ni persiste) | La extracción solo entrega filas; el mapeo de campos va a la interfaz estructural `ReceptorCampos` que el ensamblado le inyecta |
+| `fuentes` puede importar solo los puertos públicos de `catalogo`, nunca `almacenamiento` ni `sqlite3` | B30 permite entregar cambios de mapeo sin que los conectores persistan ni conozcan SQL |
+| `almacenamiento` es el único subsistema que importa `sqlite3` | Mantiene el plano de control y las transacciones detrás de interfaces |
+| `web` solo importa `nucleo` y `catalogo` | La UI no conoce conectores ni persistencia |
 
 ## Externas (paquetes y servicios)
 

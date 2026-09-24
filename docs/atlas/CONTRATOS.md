@@ -12,6 +12,7 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 | CONTRACT-publicacion-atomica | Una versión se publica completa o no se publica: destino + EstadoFila quedan como estaban ante fallo | `src/ingesta/almacenamiento/publicar.py:12` | tests/integracion/test_transaccion.py, test_destinos.py | alto |
 | CONTRACT-esquema-versionado | El esquema del plano de control solo cambia con migraciones nuevas y ordenadas; una aplicada nunca se edita | `src/ingesta/almacenamiento/migraciones.py:93` | tests/integracion/test_repositorio.py | alto |
 | CONTRACT-destinos-paridad | La exportación de lo vigente da las mismas columnas y filas sea cual sea el destino | `src/ingesta/almacenamiento/destino.py` (`_evolucionar_columnas` compartida) | tests/integracion/test_destinos.py | medio |
+| CONTRACT-historial-rutas-atomico | La ruta vigente y su evento auditable se confirman o revierten juntos; los eventos son inmutables | `src/ingesta/almacenamiento/_catalogo.py:217` + migración 2 (`migraciones.py:99`) | tests/integracion/test_historial_rutas.py | alto |
 | CONTRACT-cambios-por-hash | La clave de fila sale siempre de `Origen.clave` (o del hash de fila si no hay); el hash es determinista; la ejecución termina en un estado final exacto con conteos completos | `src/ingesta/nucleo/cambios.py`, `src/ingesta/nucleo/ejecutor.py` | tests/unit/test_hash.py (P12), tests/e2e/test_cambio_detectado.py (P01) | alto |
 | CONTRACT-json-api-declarativa | La config declarativa de `json_api` se valida completa antes del primer HTTP; lo que entrega el conector es JSON estándar (NaN/±Infinity rechazados) sin coerger tipos ni nulos | `src/ingesta/fuentes/_config.py` (`validar_configuracion`), `src/ingesta/fuentes/json_api.py` (`_normalizar`) | tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py | alto |
 
@@ -58,6 +59,18 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 - PROBADO-POR: tests/integracion/test_destinos.py::test_exportacion_identica_con_cualquier_destino, ::test_columna_nueva_y_desaparecida_en_sqlite_con_historico, ::test_columna_desaparecida_se_conserva_vacia_en_csv
 - SI-SE-ROMPE: los informes dependen del destino elegido; P13 deja de pasar.
 - VERIFICADO: 2026-09-23
+
+## CONTRACT-historial-rutas-atomico
+
+- ID: CONTRACT-historial-rutas-atomico
+- RUTA: src/ingesta/almacenamiento/_catalogo.py:218
+- ENUNCIADO: toda alta o cambio de `Campo.ruta_extraccion` anexa exactamente un evento inmutable en la misma transacción; un fallo no puede dejar ruta sin evento ni evento sin ruta. Ningún `INSERT OR REPLACE`/`REPLACE`, `UPDATE` ni `DELETE` reescribe o borra un evento; las fechas se persisten normalizadas a UTC y la consulta ordena por fecha y secuencia explícita (nunca rowid); cambiar a la ruta ya vigente es un no-op sin evento.
+- POR-QUE: B09 modificará mapeos declarativos y el catálogo debe explicar quién cambió cada ruta, por qué y desde qué canal.
+- SE-HACE-CUMPLIR-EN: la migración 2 (`campo_ruta_evento` con triggers que abortan UPDATE y DELETE, y un trigger BEFORE INSERT que rechaza un id repetido o la colisión de UNIQUE (campo_id, secuencia), que es por donde escapaba un REPLACE) y `crear_campo`/`cambiar_ruta_extraccion` en `_catalogo.py`, que validan el contexto antes de escribir, leen la ruta vigente dentro del `BEGIN IMMEDIATE` y comparten la única `transaccion()`, detrás de INTF-catalogo-rutas-extraccion.
+- PROBADO-POR: tests/integracion/test_historial_rutas.py (rollback con fallo inyectado tras actualizar el campo y tras anexar el evento, rollback ante un CHECK real de la base, rechazo de metadatos incompletos, inmutabilidad ante UPDATE, DELETE e INSERT OR REPLACE, fechas con huso no UTC normalizadas y orden determinista por fecha+secuencia, no-op al repetir la ruta vigente, y reapertura de una BD de la migración 1).
+- SI-SE-ROMPE: el mapeo vigente deja de ser auditable o el historial declara un cambio que nunca ocurrió.
+- NOTA-PARA-B09: las operaciones auditadas se invocan por separado — `transaccion()` abre BEGIN IMMEDIATE y no anida; B09 no debe envolver `crear_campo`/`cambiar_ruta_extraccion` en otra transacción propia.
+- VERIFICADO: 2026-09-24
 
 ## CONTRACT-cambios-por-hash
 
