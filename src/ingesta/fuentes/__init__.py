@@ -18,9 +18,16 @@ from ._config import (
     Paginacion,
     validar_configuracion,
 )
+from .archivo import (
+    ConfiguracionArchivo,
+    ErrorTamano,
+    FuenteArchivo,
+    OrigenArchivo,
+)
 from .json_api import MOTIVACION_AUTOMATICA, FuenteJsonApi
 
 __all__ = [
+    "ConfiguracionArchivo",
     "ConfiguracionJsonApi",
     "ErrorConfiguracion",
     "ErrorDato",
@@ -29,8 +36,11 @@ __all__ = [
     "ErrorPaginacion",
     "ErrorRed",
     "ErrorRespuesta",
+    "ErrorTamano",
+    "FuenteArchivo",
     "FuenteJsonApi",
     "MOTIVACION_AUTOMATICA",
+    "OrigenArchivo",
     "OrigenJsonApi",
     "Paginacion",
     "validar_configuracion",
