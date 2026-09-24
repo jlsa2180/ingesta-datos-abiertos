@@ -68,7 +68,12 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
   — CONFIRMADO POR PRUEBA (test_json_api, e2e).
 - El llamador aporta actor, motivación y origen del cambio; con `manual` o
   `importacion` el catálogo exige actor y motivación no vacíos (el conector lo
-  valida al construirse) — CONFIRMADO POR PRUEBA (test_json_api).
+  valida al construirse); en el flujo automático (`sistema`) la motivación sin
+  declarar se sustituye por `MOTIVACION_AUTOMATICA` —el cambio de ruta del
+  catálogo la exige siempre— y la entrega planifica y valida todas las altas y
+  cambios antes de escribir nada: un contexto inválido se rechaza con
+  `ErrorConfiguracion` sin dejar altas parciales — CONFIRMADO POR PRUEBA
+  (test_json_api, e2e).
 - Toda la configuración se valida antes del primer HTTP (URL sin query string: los
   valores van en `parametros`); los fallos de lectura son `ErrorLectura` y nucleo
   cierra la ejecución en `error` sin datos parciales — CONFIRMADO POR PRUEBA

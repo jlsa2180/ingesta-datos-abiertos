@@ -28,7 +28,7 @@ EscrituraSqlite	clase	src/ingesta/almacenamiento/destino_sqlite.py	21	almacenami
 EventoRutaExtraccion	clase	src/ingesta/catalogo/rutas.py	15	catalogo
 FilaDatos	clase	src/ingesta/almacenamiento/modelos.py	17	almacenamiento
 Fuente	clase	src/ingesta/nucleo/ejecutor.py	22	nucleo
-FuenteJsonApi	clase	src/ingesta/fuentes/json_api.py	29	fuentes
+FuenteJsonApi	clase	src/ingesta/fuentes/json_api.py	36	fuentes
 hash_archivo	funcion	src/ingesta/nucleo/cambios.py	44	nucleo
 hash_fila	funcion	src/ingesta/nucleo/cambios.py	12	nucleo
 MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	22	almacenamiento

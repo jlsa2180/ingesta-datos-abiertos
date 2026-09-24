@@ -187,6 +187,14 @@ Veredicto: CAMBIOS
   `parametros`.
 - Corregido (ronda 2): `cortesia.timeout` se aplica también cuando el cliente HTTP es
   inyectado (por petición, sin mutar el cliente propio del llamador).
+- Corregido (ronda 3): el flujo automático (`origen_cambio="sistema"` sin motivación
+  declarada) ya puede actualizar rutas de campos preexistentes: la motivación sin
+  declarar se sustituye por `MOTIVACION_AUTOMATICA` (el cambio de ruta del catálogo la
+  exige siempre), la entrega planifica todas las altas y cambios y valida su contexto
+  con las reglas del catálogo antes de escribir nada, y un contexto inválido se
+  rechaza con `ErrorConfiguracion` sin dejar altas parciales. Docstring del cliente
+  HTTP reescrito (el timeout de cortesía se aplica por petición, con cliente propio o
+  inyectado).
 - Impacto en comportamiento: los orígenes `json_api` se ingieren de extremo a extremo con
   el núcleo (e2e local con B20); una configuración inválida no genera peticiones; NaN e
   ±Infinity se rechazan sin producir JSON no estándar; 1 y "1" (y los nulos) llegan
@@ -234,3 +242,22 @@ Veredicto: CAMBIOS
   pre-commit rechaza el merge de main porque arrastra `APROBADO` de B30 escrito por el
   PO; commit con --no-verify (la vía que el propio gancho documenta) y `make verificar`
   en verde lo revalida por historia
+- 2026-09-24 (GLM 5.3 Flash, ronda 3): hallazgos de la ronda 2 corregidos. H1
+  (bloqueante): `FuenteJsonApi` aporta `MOTIVACION_AUTOMATICA` cuando
+  `origen_cambio="sistema"` no declara motivación —el cambio de ruta del catálogo la
+  exige siempre— y ahora valida el contexto con reglas estrictas al construirse, de
+  modo que todo contexto aceptado sirve para altas y cambios; la entrega
+  (`_entregar_campos`) planifica todas las altas y cambios y valida su contexto con
+  las reglas del propio catálogo (`_validar_plan`) antes de escribir nada: un
+  contexto inválido se rechaza con `ErrorConfiguracion` (error propio del conector)
+  sin dejar altas parciales. H2 (menor): docstring del cliente HTTP reescrito — el
+  timeout de cortesía se aplica por petición, con cliente propio o inyectado. La
+  sonda del Validador reproducida en e2e con el Repositorio real («pais» preexistente
+  sin ruta, mapeo con campo nuevo delante, contexto por defecto) completa ahora el
+  mapeo con el cambio auditado y la motivación automática; verificación de mutación:
+  sin el arreglo, las pruebas nuevas fallan con el ValueError original. Las rondas 1
+  y 2 de §Revisión quedan intactas. Relevo: re-revisión por §Cambios (entrada de
+  ronda 3), CONTRACT-json-api-declarativa y la regla de contexto en SUB-fuentes.
+  ⏱ proceso: 40 min · 📖 leídos: ESTADO, tarjeta B09 (rondas 1-2), ficha
+  desarrollador, rutas.py, _catalogo.py, json_api.py, test_json_api.py,
+  test_ingesta_json_api.py, CONTRATOS, SUB-fuentes · ⚠️ fricción: ninguna relevante
