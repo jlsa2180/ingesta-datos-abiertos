@@ -1,17 +1,17 @@
 # B30 — Historial auditable de cambios en rutas de extracción
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 4
 CUBRE: —
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-24
-INICIO: —
+INICIO: 2026-09-24
 CIERRE: —
-RAMA: —
+RAMA: feat/B30-historial-rutas
 BLOQUEO: —
 APROBADO: —
 VERSION: —

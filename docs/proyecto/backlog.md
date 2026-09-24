@@ -3,19 +3,20 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B30](tarjetas/B30-historial-auditable-de-cambios-en-rutas-de-extracc.md) | Historial auditable de cambios en rutas de extracción | funcionalidad | F01 | — | — | GLM 5.3 Flash | 2026-09-24 | 2026-09-24 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B30](tarjetas/B30-historial-auditable-de-cambios-en-rutas-de-extracc.md) | Historial auditable de cambios en rutas de extracción | funcionalidad | F01 | — | — | — | 2026-09-24 | — | — |  |
 | [B09](tarjetas/B09-conector-api-json-generica-con-configuracion-decla.md) | Conector: API JSON genérica con configuración declarativa | funcionalidad | F01 | O1 | P11 | — | 2026-09-16 | — | — |  |
 
 ## Backlog (16)
