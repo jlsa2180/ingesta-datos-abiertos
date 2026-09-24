@@ -60,6 +60,40 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (migración, transacciones, auditoría)   Commit/rama revisada: e4908c0 · feat/B30-historial-rutas vs main
+Verificación: make verificar test → verde (verificar: 0 errores, 3 avisos ajenos CE1/CE3/NFR3; atlas OK; 77 pruebas, cobertura 98 %). Además, sondas propias sobre una BD temporal (fuera del repo).
+Criterios de la tarjeta: cumplidos 1-3 y 5-8; el 4 NO se sostiene del todo (ver hallazgo 1)
+  Comprobado OK: alta + evento y cambio + evento atómicos (rollback con fallo tras UPDATE/INSERT del campo y también con fallo tras anexar el evento, sondado aparte);
+  triggers rechazan UPDATE y DELETE; actor/motivación/origen validados antes de escribir (y CHECK en BD para actor y origen); reloj inyectado y orden fecha+rowid;
+  cambiar ruta no toca nombre_visible/incluido; retirada (incluido=0) sin tocar eventos; reapertura desde migración 1 → [1, 2] idempotente sin inventar eventos;
+  campo sin eventos → [], inexistente → KeyError; alta sin ruta → evento con ambas rutas nulas; fuentes sin sqlite3 ni importaciones de almacenamiento
+  (catalogo/rutas.py solo importa almacenamiento bajo TYPE_CHECKING; atlas-check OK).
+Checklist de lineamientos: ✓ 1 (con reserva del 4), 2 (con menor 3), 3, 4, 5, 6, 7 · hallazgo en 1 y 2
+Hallazgos:
+ 1. (BLOQUEANTE) La inmutabilidad se evade con REPLACE. Los triggers BEFORE UPDATE/DELETE no se disparan cuando un
+    `INSERT OR REPLACE INTO campo_ruta_evento` (o `REPLACE INTO`) choca por PK, porque SQLite no ejecuta triggers de DELETE en ese
+    caso con recursive_triggers desactivado (por defecto). Reproducido: tras el REPLACE, el evento inicial pasó a `ruta_nueva='$.PIRATA'`
+    y actor 'x'. Incumple el criterio 4 (append-only, inmutable) y CONTRACT-historial-rutas-atomico. Añadir p. ej. un trigger
+    BEFORE INSERT que aborte si ya existe el `id` (`WHEN EXISTS (SELECT 1 FROM campo_ruta_evento WHERE id = NEW.id)`) y una prueba
+    con REPLACE. Como la migración 2 aún no se ha publicado (VERSION —), decidir con el PO si se edita o va como migración 3.
+ 2. (menor) Falta la prueba del sentido inverso del rollback: los tests inyectan el fallo sustituyendo `_anexar_evento_ruta` entero
+    (solo cubre «UPDATE/INSERT del campo hecho, evento no»). Falta «evento anexado, fallo después» (sondado a mano: revierte bien) y
+    un fallo real del INSERT del evento (p. ej. origen_cambio inválido que salte el CHECK de BD).
+ 3. (menor) Orden «cronológico» por texto: `fecha` se guarda con `isoformat()` y se ordena como cadena. Con un reloj inyectado con huso
+    distinto de UTC, el orden no es cronológico (sondado: 10:00+05:00 queda DESPUÉS de 08:00Z). Con el reloj por defecto (UTC) no ocurre.
+    Normalizar a UTC al escribir el evento, o exigirlo en el reloj, y probarlo.
+ 4. (menor) `rowid` como desempate: aquí es aceptable (tabla sin INTEGER PRIMARY KEY, DELETE bloqueado por trigger, no hay reutilización,
+    y tras VACUUM el orden se conservó en la sonda de 30 eventos con misma fecha), pero SQLite no garantiza mantener rowids en VACUUM en
+    tablas sin clave entera. Más sólido: columna `secuencia INTEGER` explícita e incremental. Documentar la limitación o cambiarlo.
+ 5. (menor) `cambiar_ruta_extraccion` lee `actual` ANTES de `BEGIN IMMEDIATE`: con dos conexiones/procesos (scheduler + web) `ruta_anterior`
+    puede quedar obsoleta y romper la cadena del historial. Mover la lectura dentro de la transacción. (No reproducido; por lectura de código.)
+ 6. (menor) Cambiar a la misma ruta que ya tiene anexa un evento sin cambio real (ruta_anterior == ruta_nueva). Decidir si se rechaza o se ignora.
+ 7. Nota para B09: `transaccion()` usa BEGIN IMMEDIATE y no anida: llamar a `crear_campo`/`cambiar_ruta_extraccion` dentro de otra
+    `with repo.transaccion()` falla («cannot start a transaction within a transaction», sondado). B09 debe llamarlos por separado o hay que decidir savepoints.
+Veredicto: CAMBIOS   (bloqueante: 1; el resto, menores para esta ronda o notas)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
