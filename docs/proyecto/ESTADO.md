@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- **B13** — Conector: descarga de ficheros CSV/Excel · GLM 5.3 Flash · desde 2026-09-24 · [tarjeta](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md)
+- —
 
 ## En revisión
 
-- —
+- **B13** — Conector: descarga de ficheros CSV/Excel · ronda 2
 
 ## Bloqueadas
 
