@@ -14,6 +14,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | ID | Nombre | Tipo | Subsistema | Estabilidad | Ficha |
 |---|---|---|---|---|---|
 | API-almacenamiento-repositorio | `Repositorio` | clase (fachada del plano de control) | almacenamiento | experimental | [↓](#api-almacenamiento-repositorio) |
+| INTF-catalogo-rutas-extraccion | puerto de cambios e historial de rutas | protocolo | catalogo | futuro (B30) | [↓](#intf-catalogo-rutas-extraccion) |
 | API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
 | API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | funcion | nucleo | experimental | [↓](#api-nucleo-ejecutar-ingesta) |
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
@@ -40,6 +41,21 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: exponerse SQL crudo fuera de `almacenamiento`; `nucleo` y `web` no importan `sqlite3`.
 - RIESGO: alto
 - VERIFICADO: 2026-09-23
+
+### INTF-catalogo-rutas-extraccion
+
+- ID: INTF-catalogo-rutas-extraccion
+- RUTA: src/ingesta/catalogo/
+- ESTADO: experimental
+- IMPLEMENTACION: FUTURO, NO IMPLEMENTADO; B30
+- FIRMA: puerto para alta de campo, cambio transaccional de `ruta_extraccion` y consulta cronológica de eventos; recibe actor, motivación y origen `manual|importacion|sistema`
+- PROPOSITO: permitir que `fuentes` entregue cambios de mapeo al catálogo sin importar SQL ni `almacenamiento`.
+- EFECTOS: la implementación del plano de control actualiza la ruta vigente y anexa su evento en una sola transacción.
+- USADO-POR: B09 y futuros importadores/editores de mapeos.
+- CONTRATOS: CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado
+- NO-DEBE: exponer conexiones, sentencias o filas SQL; permitir reescribir o borrar eventos.
+- RIESGO: alto
+- VERIFICADO: 2026-09-24 (alcance definido por B30; implementación pendiente)
 
 ### API-almacenamiento-publicar-version
 

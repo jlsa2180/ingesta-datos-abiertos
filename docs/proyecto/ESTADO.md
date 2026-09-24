@@ -18,6 +18,7 @@
 
 ## Siguientes en Listo
 
+- **B30** — Historial auditable de cambios en rutas de extracción · prioridad 4
 - **B09** — Conector: API JSON genérica con configuración declarativa · prioridad 5
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
@@ -31,9 +32,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 24 % / 2 % |
-| Semáforo (SPI) | 🟢 9.88 |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-15 (+11 d) |
+| Avance F01 (trabajo / tiempo) | 22 % / 2 % |
+| Semáforo (SPI) | 🟢 9.33 |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-19 (+15 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
@@ -51,13 +52,12 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 8 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B30 |
+| Tarjeta | B31 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |

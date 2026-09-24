@@ -58,6 +58,7 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 |---|---|---|---|---|
 | Nueva migración de esquema | `migraciones.py` (añadir a `MIGRACIONES`, nunca editar una aplicada) | `make test` + abrir BD vieja y nueva | CONTRACT-esquema-versionado | pérdida de datos al reabrir; idempotencia |
 | Nueva columna de entidad | `migraciones.py` + `modelos.py` + `_catalogo.py` o `_versiones.py` (según la entidad) | test_repositorio | CONTRACT-esquema-versionado | desalineo registro↔columna |
+| Historial de rutas de extracción (B30) | `migraciones.py` + `modelos.py` + `_catalogo.py` + puerto en `catalogo` | test de historial + test_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado | actualizar la ruta sin evento o aceptar un evento incompleto |
 | Cambio en la escritura de datos | `destino_sqlite.py`, `destino_csv.py` | test_transaccion (P07) + test_destinos | CONTRACT-publicacion-atomica, P13 | romper atomicidad o paridad entre destinos |
 | Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
 | Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (B22) | test_repositorio::versiones_max | NFR6 | nada en duro |

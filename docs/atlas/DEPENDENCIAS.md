@@ -1,6 +1,6 @@
 # Dependencias
 
-> **Fecha:** AAAA-MM-DD · **Estado:** vivo · **Ámbito:** código del proyecto
+> **Fecha:** 2026-09-24 · **Estado:** vivo · **Ámbito:** código del proyecto
 
 ## Internas (entre subsistemas)
 
@@ -9,7 +9,9 @@
 
 | Regla | Por qué |
 |---|---|
-| `dominio` no importa `adaptadores` ni `aplicacion` | El dominio no depende de E/S (ver definicion-tecnica.md §Arquitectura) |
+| `fuentes` puede importar solo los puertos públicos de `catalogo`, nunca `almacenamiento` ni `sqlite3` | B30 permite entregar cambios de mapeo sin que los conectores persistan ni conozcan SQL |
+| `almacenamiento` es el único subsistema que importa `sqlite3` | Mantiene el plano de control y las transacciones detrás de interfaces |
+| `web` solo importa `nucleo` y `catalogo` | La UI no conoce conectores ni persistencia |
 
 ## Externas (paquetes y servicios)
 
