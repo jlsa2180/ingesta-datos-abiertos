@@ -428,7 +428,7 @@ def test_reabrir_una_base_con_la_migracion_anterior_aplica_solo_la_nueva(tmp_pat
 
     with Repositorio(ruta, reloj=reloj.ahora) as repo:
         versiones = [f["version"] for f in repo.conexion.execute("SELECT version FROM _migracion")]
-        assert versiones == [1, 2]
+        assert versiones == [m[0] for m in MIGRACIONES]  # aplica las pendientes, en orden
         assert repo.historial_rutas_extraccion("campo-v1") == []  # el legado no inventa eventos
         repo.cambiar_ruta_extraccion(
             "campo-v1", "$.nueva", actor="ana", motivacion="corrección", origen_cambio="manual"
@@ -441,4 +441,4 @@ def test_reabrir_una_base_con_la_migracion_anterior_aplica_solo_la_nueva(tmp_pat
         versiones = [
             f["version"] for f in de_nuevo.conexion.execute("SELECT version FROM _migracion")
         ]
-    assert versiones == [1, 2]
+    assert versiones == [m[0] for m in MIGRACIONES]  # reabrir no añade ni reescribe

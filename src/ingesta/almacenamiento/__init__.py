@@ -25,8 +25,10 @@ from .modelos import (
 )
 from .publicar import publicar_version
 from .repositorio import Repositorio
+from .trabajos import AlmacenTrabajosSQLite
 
 __all__ = [
+    "AlmacenTrabajosSQLite",
     "CarpetaRegistro",
     "CampoRegistro",
     "Destino",

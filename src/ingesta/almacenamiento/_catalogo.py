@@ -162,6 +162,40 @@ class MixinCatalogo:
     def origen(self, origen_id: str) -> OrigenRegistro:
         return OrigenRegistro.desde_fila(self._fila("origen", origen_id))
 
+    def origenes(self) -> list[OrigenRegistro]:
+        """Todos los orígenes registrados, en orden determinista por nombre.
+
+        El programador (B22) la usa para reconciliar el job store contra el catálogo
+        completo, que es la fuente de verdad de la programación.
+        """
+        return [
+            self.origen(fila["id"])
+            for fila in self._conexion.execute("SELECT id FROM origen ORDER BY nombre")
+        ]
+
+    def cambiar_programacion(
+        self, origen_id: str, *, programacion_activa: bool, frecuencia: str | None
+    ) -> OrigenRegistro:
+        """Actualiza ``programacion_activa`` y ``frecuencia`` del origen.
+
+        La forma canónica del intervalo (texto decimal en segundos) la valida y produce
+        el programador antes de llegar aquí: este método solo persiste. Confirma en una
+        transacción y actualiza ``actualizado_en``.
+        """
+        with self.transaccion():
+            self._fila("origen", origen_id)  # KeyError si no existe: nada escrito aún
+            self._conexion.execute(
+                """UPDATE origen SET programacion_activa = ?, frecuencia = ?, actualizado_en = ?
+                   WHERE id = ?""",
+                (
+                    int(programacion_activa),
+                    frecuencia,
+                    self._ahora().isoformat(),
+                    origen_id,
+                ),
+            )
+        return self.origen(origen_id)
+
     # -- campos
 
     def crear_campo(
