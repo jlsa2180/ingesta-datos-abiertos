@@ -3,7 +3,7 @@
 Nunca persisten: escribir datos es responsabilidad de almacenamiento.
 """
 
-from .json_api import (
+from ._config import (
     ConfiguracionJsonApi,
     ErrorConfiguracion,
     ErrorDato,
@@ -12,12 +12,12 @@ from .json_api import (
     ErrorPaginacion,
     ErrorRed,
     ErrorRespuesta,
-    FuenteJsonApi,
     OrigenJsonApi,
     Paginacion,
     ReceptorCampos,
     validar_configuracion,
 )
+from .json_api import FuenteJsonApi
 
 __all__ = [
     "ConfiguracionJsonApi",
