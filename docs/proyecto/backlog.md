@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B13](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md) | Conector: descarga de ficheros CSV/Excel | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | — |  |
+—
 
 ## Listo (0/5)
 
@@ -37,7 +35,7 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (6)
+## Hecho (7)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -47,6 +45,7 @@
 | [B20](tarjetas/B20-nucleo-ejecucion-de-una-ingesta-y-deteccion-de-cam.md) | Núcleo: ejecución de una ingesta y detección de cambios por hash | funcionalidad | F01 | CE2, NFR4 | P01, P12, P13 | GLM 5.3 Flash | 2026-09-21 | 2026-09-23 | 2026-09-24 | ✓ |
 | [B30](tarjetas/B30-historial-auditable-de-cambios-en-rutas-de-extracc.md) | Historial auditable de cambios en rutas de extracción | funcionalidad | F01 | — | — | GLM 5.3 Flash | 2026-09-24 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B09](tarjetas/B09-conector-api-json-generica-con-configuracion-decla.md) | Conector: API JSON genérica con configuración declarativa | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
+| [B13](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md) | Conector: descarga de ficheros CSV/Excel | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
 
 ## Histórico
 
