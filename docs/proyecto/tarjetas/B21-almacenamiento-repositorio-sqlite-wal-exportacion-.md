@@ -74,6 +74,26 @@ Nota: la ausencia de comparativa WAL/DELETE está declarada por el Desarrollador
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 2 · Revisor: Validador · IA (independiente del Desarrollador)   Modo: completa   Commit/rama revisada: af05e69 · feat/B21-almacenamiento vs main
+Verificación: make verificar test → verde (36 pruebas, cobertura 97 %; solo el aviso consultivo de atlas: repositorio.py 446 líneas)
+Criterios de la tarjeta: 1, 2, 4, 5 y 6 cumplidos; 3 con un hueco de aislamiento (hallazgo 1)
+Checklist de lineamientos: hallazgo en casos límite y aislamiento (1); diseño (2)
+Reproducido (sondas propias fuera del repo, contra af05e69):
+- Ronda 1 · h.1 (aislamiento): «Año»/«ano»/«ANO» rechazados con mensaje claro en sqlite y csv. RESUELTO para colisiones directas de nombre normalizado.
+- Ronda 1 · h.2 (columnas): «2023» sobrevive 2 y 3 publicaciones (sqlite y csv; cabecera `_2023,nombre,_2024`); «2023» y «_2023» en la misma versión se rechazan; ninguna columna de la fuente puede normalizar a `_clave/_hash/_version` (strip de «_»; solo un dígito inicial da «_»). Metacolumnas por lista explícita. RESUELTO.
+- Ronda 1 · h.3 (CSV vs plano): con fallo inyectado en `eliminar_version` (retención) la publicación se mantiene y devuelve aviso «retención incompleta»; con fallo en `os.replace` de `vigente.csv` y en el de `versiones/` el plano vuelve a v2, `estado_fila` = {'k2'}, `vigente.csv` = v2 y no quedan ficheros huérfanos ni temporales; el id reintentado tras la compensación se publica bien. RESUELTO. Las 7 pruebas nuevas fallan contra 2875103 (código de la ronda 1) y pasan ahora: son válidas.
+- Ronda 1 · h.4 (return sobrante): retirado. RESUELTO.
+- Ronda 1 · h.5 (ids de versión): «a_1» tras «A-1» → error claro; «A-1» repetido (mismo origen u otro) → error claro; id «---» → ValueError. RESUELTO. Nota para B20: el id es único en TODO el plano (diseño declarado); con uuid no hay problema.
+- Ronda 1 · h.6 (claves repetidas): `VersionAEscribir` lanza ValueError con las claves antes de tocar el destino; «k» y «K» son distintas (coherente con la PK TEXT). RESUELTO.
+- Aviso de diseño: repositorio.py 446 líneas (> 400 del atlas; lineamientos: «~250, se divide»). Ver hallazgo 2.
+Hallazgos:
+1. BLOQUEANTE · Aislamiento entre orígenes SIGUE incompleto: la comprobación de `crear_origen` compara solo nombres normalizados entre sí, pero el destino sqlite_interna también reserva `datos_<origen>__historico`. Un origen «x» con política `historico` y otro llamado «x__historico» (nombre normalizado distinto, permitido) comparten la tabla `datos_x__historico`. Reproducido: tras publicar «x» v1 (2 claves) la tabla histórica tiene 2 filas; crear y publicar «x__historico» w1 (1 clave) ejecuta `DELETE … _version <> 'w1'` sobre esa tabla y deja 1 fila: el histórico de «x» queda destruido y `version_datos`/`estado_fila` de «x» siguen diciendo que existe. Es el mismo defecto que la ronda 1 h.1 (criterio 3: «un origen fallido no altera otro») por otra vía; en csv no aplica (carpetas `versiones/` internas). Corregir: rechazar en `crear_origen` que la forma normalizada de un origen coincida con la de otro más el sufijo `__historico` (y a la inversa), o reservar el sufijo (p. ej. tabla histórica con un prefijo que la normalización no pueda producir); probarlo con el par «x»/«x__historico» publicando ambos.
+2. menor · repositorio.py 446 líneas: el aviso es consultivo y no bloquea, pero el lineamiento pide dividir a ~250 y la ronda 2 lo agravó. Crear tarjeta de limpieza (p. ej., separar alta/consulta de orígenes y destinos de versiones/estado de filas) antes de que B20/B22 lo amplíen; no exigible a B21 si el PO lo acepta así.
+3. menor · La ventana residual (corte del proceso entre el COMMIT del plano y el renombrado deja plano v2 con CSV v1 hasta la siguiente publicación) solo consta en §Notas de la tarjeta. Registrarla en `docs/atlas/LIMITACIONES.md` y en la ficha del subsistema junto a `LIMIT-almacenamiento-csv-un-escritor`, con la salida prevista (reconciliar al arrancar o en la siguiente publicación).
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
