@@ -1,6 +1,6 @@
 # B29 — Refactorizar repositorio de almacenamiento antes de B20
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 3
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-23
 INICIO: 2026-09-23
-CIERRE: —
+CIERRE: 2026-09-23
 RAMA: refactor/B29-repositorio-almacenamiento
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-23
 VERSION: —
 
 <!--
