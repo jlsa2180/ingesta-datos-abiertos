@@ -11,15 +11,16 @@
 
 —
 
-## Listo (0/5)
-
-—
-
-## Backlog (16)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B13](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md) | Conector: descarga de ficheros CSV/Excel | funcionalidad | F01 | O1 | P11 | — | 2026-09-16 | — | — |  |
+
+## Backlog (15)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B22](tarjetas/B22-scheduler-por-origen-con-configuracion-parametriza.md) | Scheduler por origen con configuración parametrizable | funcionalidad | F01 | O1, NFR6 | P09 | — | 2026-09-21 | — | — |  |
 | [B10](tarjetas/B10-conector-ckan-con-descubrimiento-de-recursos.md) | Conector: CKAN con descubrimiento de recursos | funcionalidad | F01 | O1 | P11 | — | 2026-09-16 | — | — |  |
 | [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1 | P11 | — | 2026-09-16 | — | — |  |

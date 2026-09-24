@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- —
+- **B13** — Conector: descarga de ficheros CSV/Excel · prioridad 6
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -53,7 +53,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 17 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 

@@ -1,6 +1,6 @@
 # B13 — Conector: descarga de ficheros CSV/Excel
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 6
@@ -31,16 +31,18 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Ingerir un CSV o XLSX publicado configurando URL, hoja, fila de cabecera y mapeo de campos sin código
-- **Contexto:** depende de B19; para integración extremo a extremo, de B20 · SUB-fuentes · interfaz `Fuente` · entidades `Origen`, `Campo` · D5 · contribuye a P11, que solo puede cerrarse con B09, B12 y B22
-- **Ficheros:** src/ingesta/fuentes/archivo.py, tests/integracion/test_archivo.py, tests/fixtures/owid/
+- **Contexto:** depende de B19, B20 y B30; reutiliza los patrones ya implementados en B09 · SUB-fuentes · INTF-nucleo-fuente e INTF-catalogo-rutas-extraccion · entidades `Origen`, `Campo` y `Configuracion.tamano_maximo_fuente` · D5 · inventario #4 (OWID CSV) · contribuye a P11, que solo puede cerrarse con B09, B12 y B22. Se implementa antes de B22, pero no depende del scheduler
+- **Ficheros:** `src/ingesta/fuentes/archivo.py`; `src/ingesta/fuentes/__init__.py`; configuración privada de `fuentes` solo si no cabe cohesionada en `archivo.py`; `pyproject.toml` y `uv.lock` (lector XLSX); `tests/integracion/test_archivo.py`; `tests/e2e/test_ingesta_archivo.py`; `tests/fixtures/owid_csv/`; nueva fixture XLSX mínima generada y versionada; `docs/atlas/subsistemas/fuentes.md`; `docs/atlas/INTERFACES.md`; `docs/atlas/CONTRATOS.md`; `docs/atlas/DEPENDENCIAS.md`; `docs/atlas/generado/`
 - **Criterios de aceptación:**
-  1. la configuración declarativa valida URL, formato `csv|xlsx`, hoja (XLSX), índice de fila de cabecera, separador y codificación (CSV), y mapeo de campos; opciones incompatibles fallan antes de hacer HTTP
-  2. CSV y XLSX producen los mismos registros canónicos cuando contienen los mismos datos; conserva valores nulos y entrega el esquema al catálogo mediante su interfaz, sin persistir desde `fuentes`
-  3. la fixture versionada de OWID cubre CSV; una fixture XLSX mínima cubre selección de hoja y cabecera desplazada; ninguna prueba accede a red
-  4. los tests cubren formato válido, hoja inexistente, cabecera inválida, contenido corrupto, estado HTTP no exitoso y timeout
-  5. el tamaño se valida contra `Configuracion.tamano_maximo_fuente` antes de procesar cuando `Content-Length` está disponible y durante la descarga cuando no lo está
-- **No-objetivos:** no ZIP ni otros comprimidos; no XLS binario, ODS ni SDMX; no persistencia ni web; no declarar P11 completo hasta integrar las demás vías y B22
-- **Cómo probar:** `make test` sobre `tests/integracion/test_archivo.py` con fixtures locales CSV/XLSX y HTTP simulado; después de B20, ejecutar el caso e2e local de OWID
+  1. `FuenteArchivo` satisface estructuralmente `Fuente.leer(origen)` y valida antes del primer HTTP: URL `http|https`, tipo de origen `archivo_csv|archivo_excel`, formato coherente, índice no negativo de fila de cabecera, mapeo; para CSV, separador de un carácter y codificación; para XLSX, nombre o índice de hoja. Opciones exclusivas del otro formato se rechazan
+  2. la descarga usa `httpx` inyectable y streaming: rechaza estados no 2xx y timeouts con los errores comunes de `fuentes`; el límite positivo `tamano_maximo_fuente` se inyecta obligatoriamente desde `Configuracion` al construir el conector (B13 no consulta persistencia ni espera a B22), se comprueba contra `Content-Length` si existe y también sobre bytes acumulados para cabeceras ausentes o falsas, abortando antes de parsear y sin dejar temporales
+  3. CSV se lee con la biblioteca estándar respetando separador/codificación y XLSX con `openpyxl` en modo `read_only=True, data_only=True`; la dependencia se registra en `pyproject.toml`, `uv.lock` y DEPENDENCIAS. Solo se materializa el fichero descargado necesario para el parser y siempre se limpia, también ante error
+  4. CSV y XLSX con el mismo contenido producen los mismos registros canónicos: claves de texto, nulos como `None`, y valores escalares JSON-estándar sin coercionar silenciosamente texto y número. Se rechazan cabeceras vacías/duplicadas y filas con más celdas que la cabecera; las celdas ausentes se completan con `None`
+  5. el mapeo declarativo selecciona/renombra columnas y se entrega después de validar el archivo mediante `PuertoRutasExtraccion`, con el mismo contexto de auditoría y plan previo de B09: crea faltantes, cambia solo `ruta_extraccion`, preserva `nombre_visible`/`incluido` y no borra campos retirados. `fuentes` no importa `almacenamiento` ni `sqlite3`
+  6. la fixture versionada `tests/fixtures/owid_csv/` cubre CSV; una fixture XLSX mínima cubre selección de hoja y cabecera desplazada. Las pruebas usan `respx`, nunca red real, y cubren además hoja inexistente, codificación/cabecera inválida, contenido corrupto, estado HTTP no exitoso, timeout, `Content-Length` excesivo y descarga por chunks que supera el límite
+  7. un e2e con SQLite temporal ejecuta OWID mediante `ejecutar_ingesta`, comprueba filas y tipos en el destino, el alta auditada del mapeo y que un segundo archivo con un cambio detectable produce el resultado/conteos esperados sin duplicar campos
+- **No-objetivos:** no implementar ni iniciar B22; no ZIP ni otros comprimidos; no XLS binario, ODS, SDMX, fórmulas evaluadas ni macros; no autodetectar separador/codificación; no autenticación ni reintentos avanzados; no persistencia o SQL desde `fuentes`; no web; no declarar P11 completo hasta integrar las demás vías y B22
+- **Cómo probar:** `make test` completo; en particular `tests/integracion/test_archivo.py` con CSV/XLSX equivalentes, errores HTTP/parser y ambos caminos del límite, más `tests/e2e/test_ingesta_archivo.py` con OWID y SQLite temporal; `make verificar` debe confirmar dependencias, atlas y ausencia de red real
 
 ## Revisión
 
@@ -68,3 +70,6 @@ Veredicto: pendiente
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-09-24 · Preparada en Listo con prioridad 6, anterior a B22 (prioridad 7). Reutiliza los contratos y el puerto de catálogo ya probados por B09/B30; B22 permanece Backlog y sin iniciar.
+  ⏱ proceso: 10 min · 📖 leídos: ESTADO, B13, B22, SUB-fuentes, INTF-nucleo-fuente, plan P11, inventario #4, fixture OWID y patrones de B09 · ⚠️ fricción: el brief original no definía cómo recibir el límite global sin hacer persistencia desde `fuentes`
