@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- **B09** — Conector: API JSON genérica con configuración declarativa · GLM 5.3 Flash · desde 2026-09-24 · [tarjeta](tarjetas/B09-conector-api-json-generica-con-configuracion-decla.md)
+- —
 
 ## En revisión
 
-- —
+- **B09** — Conector: API JSON genérica con configuración declarativa · ronda 1
 
 ## Bloqueadas
 

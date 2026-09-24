@@ -1,6 +1,6 @@
 # B09 — Conector: API JSON genérica con configuración declarativa
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 5
@@ -60,10 +60,34 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: conector `json_api` declarativo (`FuenteJsonApi`): URL, método GET, ruta de
+  registros, parámetros, paginación por número de página y mapeo de campos se declaran en
+  `configuracion_extraccion` del origen; todo se valida de una pasada antes del primer HTTP.
+- Añadido: entrega del mapeo de `Campo` del `Origen` al catálogo mediante la interfaz
+  estructural `ReceptorCampos` (la satisface el `Repositorio`); `fuentes` no persiste nada.
+- Añadido: fixtures versionadas de World Bank en `tests/fixtures/worldbank/` (sintéticas,
+  sin capturar la fuente real) y pruebas con `respx`, sin red: multipágina, página final
+  vacía, JSON malformado, HTTP no exitoso, timeout y configuración inválida antes de HTTP.
+- Impacto en comportamiento: los orígenes `json_api` se ingieren de extremo a extremo con
+  el núcleo (e2e local con B20); una configuración inválida no genera peticiones; NaN e
+  ±Infinity se rechazan sin producir JSON no estándar; 1 y "1" (y los nulos) llegan
+  distintos al destino. P11 NO queda completa: faltan B13, B12 y B22.
+- Atlas actualizado: generado · subsistemas/fuentes (nueva) · INTERFACES
+  (INTF-fuentes-receptor-campos nueva; INTF-nucleo-fuente) · CONTRATOS
+  (CONTRACT-json-api-declarativa) · LIMITACIONES (2) · DEPENDENCIAS (DEP-httpx, regla de
+  `fuentes`) · FLUJOS · INDEX
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-09-24 (GLM 5.3 Flash): conector, pruebas y atlas listos; `make verificar test` en
+  verde antes de dejar En revisión. Decisiones para el Validador/PO: los campos ya
+  existentes en el catálogo no se reescriben aunque el mapeo cambie (solo se añaden los
+  que faltan) y sin receptor inyectado el conector no toca el catálogo. Sin mapeo
+  declarado, los registros pasan tal cual. P11 sigue abierta.
+  Relevo: el Validador puede arrancar por §Cambios y la ficha SUB-fuentes.
+  ⏱ proceso: 75 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, ficha desarrollador,
+  ESTADO, tarjeta B09, atlas (INDEX, INTERFACES, CONTRATOS, FLUJOS, DEPENDENCIAS,
+  LIMITACIONES, plantilla, ficha nucleo), definicion-tecnica (extractos con rg), ganchos,
+  Makefile/pyproject · ⚠️ fricción: ninguna relevante

@@ -13,6 +13,7 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 | CONTRACT-esquema-versionado | El esquema del plano de control solo cambia con migraciones nuevas y ordenadas; una aplicada nunca se edita | `src/ingesta/almacenamiento/migraciones.py:93` | tests/integracion/test_repositorio.py | alto |
 | CONTRACT-destinos-paridad | La exportación de lo vigente da las mismas columnas y filas sea cual sea el destino | `src/ingesta/almacenamiento/destino.py` (`_evolucionar_columnas` compartida) | tests/integracion/test_destinos.py | medio |
 | CONTRACT-cambios-por-hash | La clave de fila sale siempre de `Origen.clave` (o del hash de fila si no hay); el hash es determinista; la ejecución termina en un estado final exacto con conteos completos | `src/ingesta/nucleo/cambios.py`, `src/ingesta/nucleo/ejecutor.py` | tests/unit/test_hash.py (P12), tests/e2e/test_cambio_detectado.py (P01) | alto |
+| CONTRACT-json-api-declarativa | La config declarativa de `json_api` se valida completa antes del primer HTTP; lo que entrega el conector es JSON estándar (NaN/±Infinity rechazados) sin coerger tipos ni nulos | `src/ingesta/fuentes/_config.py` (`validar_configuracion`), `src/ingesta/fuentes/json_api.py` (`_normalizar`) | tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py | alto |
 
 ## CONTRACT-identificadores-sql
 
@@ -68,3 +69,14 @@ Reglas que el código debe cumplir siempre: formatos de datos, idempotencia, ord
 - PROBADO-POR: tests/unit/test_hash.py (P12, Hypothesis), tests/e2e/test_cambio_detectado.py (P01 y conteos de P13)
 - SI-SE-ROMPE: cambios fantasma o silenciados, conteos que divergen entre destinos (P13), filas duplicadas colapsadas sin aviso, borrado total por una extracción vacía accidental.
 - VERIFICADO: 2026-09-23
+
+## CONTRACT-json-api-declarativa
+
+- ID: CONTRACT-json-api-declarativa
+- RUTA: src/ingesta/fuentes/_config.py:115
+- ENUNCIADO: la configuración declarativa de un origen `json_api` se valida de una pasada y por completo antes del primer HTTP (URL http(s), método GET, `ruta_registros`, parámetros escalares, paginación coherente y mapeo con nombres técnicos sin colisión); lo que el conector entrega es siempre JSON estándar — NaN, ±Infinity y valores no serializables se rechazan con `ErrorDato`, nunca se convierten — y no se coercen tipos ni nulos: el número 1 y el texto "1" son distintos y `null` llega como nulo.
+- POR-QUE: INTF-nucleo-fuente promete valores JSON-serializables (el hash canónico y el destino los exigen); una configuración rota no debe gastar peticiones a la fuente de terceros (cortesía); D5 (ingesta declarativa sin código).
+- SE-HACE-CUMPLIR-EN: `validar_configuracion` (`_config.py`, una pasada al entrar en `leer`), `_normalizar` (`json_api.py`, cada valor entregado).
+- PROBADO-POR: tests/integracion/test_json_api.py (config inválida antes de HTTP con `respx` sin llamadas, NaN/Infinity, tipos y nulos, paginación), tests/e2e/test_ingesta_json_api.py (`typeof` en el destino SQLite).
+- SI-SE-ROMPE: JSON no estándar o tipos colapsados en el destino, hash no calculable en nucleo, peticiones inútiles a APIs de terceros, páginas perdidas o recorridos infinitos.
+- VERIFICADO: 2026-09-24

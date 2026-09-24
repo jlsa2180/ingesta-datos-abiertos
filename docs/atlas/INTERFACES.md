@@ -17,6 +17,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
 | API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | funcion | nucleo | experimental | [↓](#api-nucleo-ejecutar-ingesta) |
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
+| INTF-fuentes-receptor-campos | `ReceptorCampos` | interfaz (implementable) | fuentes | experimental | [↓](#intf-fuentes-receptor-campos) |
 | INTF-nucleo-fuente | `Fuente` | interfaz (implementable) | nucleo | experimental | [↓](#intf-nucleo-fuente) |
 
 ## Fichas
@@ -82,6 +83,26 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - RIESGO: alto
 - VERIFICADO: 2026-09-23
 
+### INTF-fuentes-receptor-campos
+
+- ID: INTF-fuentes-receptor-campos
+- RUTA: src/ingesta/fuentes/_config.py:92
+- ESTADO: produccion
+- FIRMA: `ReceptorCampos` (Protocol): `campos_de(origen_id) -> Iterable` · `crear_campo(origen_id, nombre_tecnico, nombre_visible, *, descripcion="", tipo_dato=None, ruta_extraccion=None, incluido=True)`
+- PROPOSITO: la parte del catálogo que un conector necesita para entregar el mapeo de `Campo` del `Origen`, sin que `fuentes` importe `almacenamiento` (regla de dependencia); quien ensambla la ingesta inyecta el receptor.
+- IMPLEMENTACIONES: `Repositorio` (estructural: sus `campos_de`/`crear_campo` cumplen la firma); `ReceptorFalso` en las pruebas.
+- COMO-EXTENDER: mantener la forma exacta de las dos llamadas; el conector solo crea los campos que faltan y nunca reescribe los existentes (nombre_visible/incluido son del usuario).
+- ENTRADAS / SALIDAS: id del origen y nombre técnico; alta con `ruta_extraccion` (la ruta declarativa del mapeo).
+- ERRORES: los del catálogo (`KeyError`, `ValueError`).
+- CONCURRENCIA: monousuario.
+- USADO-POR: `FuenteJsonApi` (`_entregar_campos`); B23 lo cableará al instanciar conectores.
+- PROBADO-POR: tests/integracion/test_json_api.py (alta sin duplicar), tests/e2e/test_ingesta_json_api.py (con el `Repositorio` real)
+- CONTRATOS: CONTRACT-json-api-declarativa
+- COMPATIBILIDAD: protocolo estructural; ampliarlo exigirá tocar los receptores y los conectores que lo usan.
+- NO-DEBE: usarse para escribir datos (solo metadatos de campos); `fuentes` no importa `almacenamiento` para satisfacerlo.
+- RIESGO: medio
+- VERIFICADO: 2026-09-24
+
 ### API-nucleo-ejecutar-ingesta
 
 - ID: API-nucleo-ejecutar-ingesta
@@ -109,15 +130,15 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ESTADO: produccion
 - FIRMA: `Fuente` (Protocol): `leer(origen: OrigenRegistro) -> Iterable[Mapping[str, object]]`
 - PROPOSITO: lo que nucleo le pide a un conector: recorrer las filas crudas de un origen, sin persistir nada.
-- IMPLEMENTACIONES: los conectores de `fuentes` (B09: json_api, ckan, socrata, archivo_csv, archivo_excel, tabla_html); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
+- IMPLEMENTACIONES: `FuenteJsonApi` (B09, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/json_api.py:27`); ckan, socrata, archivo_csv, archivo_excel, tabla_html (FUTURO, NO IMPLEMENTADO); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
 - COMO-EXTENDER: implementar `leer` con la firma dada; al ser un protocolo estructural, los conectores no importan nucleo para satisfacerlo.
 - ENTRADAS / SALIDAS: el origen registrado; mapeos columna→valor JSON-serializables (nulos y tipos conservados por el conector).
 - ERRORES: cualquier excepción de la extracción la registra `ejecutar_ingesta` cerrando la ejecución en `error`; la fila que falte un campo de `Origen.clave` o traiga valores no serializables provoca ese camino.
 - CONCURRENCIA: una lectura cada vez por origen (monousuario).
 - USADO-POR: API-nucleo-ejecutar-ingesta; implementado por B09 y las fuentes falsas de las pruebas.
-- PROBADO-POR: tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
-- CONTRATOS: CONTRACT-cambios-por-hash
+- PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py (json_api); tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
+- CONTRATOS: CONTRACT-cambios-por-hash, CONTRACT-json-api-declarativa
 - COMPATIBILIDAD: un solo método (`leer`); ampliarlo exigirá tocar todos los conectores.
 - NO-DEBE: persistir (regla de `fuentes`) ni llamar a la red en las pruebas (fixtures).
 - RIESGO: medio
-- VERIFICADO: 2026-09-23
+- VERIFICADO: 2026-09-24

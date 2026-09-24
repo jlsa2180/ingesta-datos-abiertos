@@ -1,6 +1,6 @@
 # Dependencias
 
-> **Fecha:** AAAA-MM-DD · **Estado:** vivo · **Ámbito:** código del proyecto
+> **Fecha:** 2026-09-24 · **Estado:** vivo · **Ámbito:** código del proyecto
 
 ## Internas (entre subsistemas)
 
@@ -9,7 +9,7 @@
 
 | Regla | Por qué |
 |---|---|
-| `dominio` no importa `adaptadores` ni `aplicacion` | El dominio no depende de E/S (ver definicion-tecnica.md §Arquitectura) |
+| `fuentes` no importa `almacenamiento`, `catalogo` ni `web` (ni persiste) | La extracción solo entrega filas; el mapeo de campos va a la interfaz estructural `ReceptorCampos` que el ensamblado le inyecta |
 
 ## Externas (paquetes y servicios)
 
@@ -17,6 +17,6 @@ Versión exacta: en el lockfile, **no aquí**. Aquí van el porqué y el impacto
 
 | ID | Dependencia | Tipo | Para qué | Dónde se usa | Licencia | Decisión | Alternativa si falla |
 |---|---|---|---|---|---|---|---|
-| DEP-[nombre] |  | librería / servicio / API / runtime | | subsistema | MIT | D… / ADR-… | |
+| DEP-httpx | httpx | librería | Cliente HTTP de los conectores (json_api; ckan y socrata después) y, en pruebas, su doble respx | fuentes (json_api.py), pruebas | BSD-3-Clause | D2 (stack), PoC B02 | `urllib.request` de la stdlib |
 
 Añadir una dependencia exige una fila aquí en la misma rama (checklist del Validador, punto 5).
