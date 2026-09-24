@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from .identificadores import normalizar_identificador
+from .identificadores import SUFIJO_HISTORICO, normalizar_identificador, tabla_historico
 from .migraciones import aplicar_migraciones, transaccion
 from .modelos import (
     POLITICAS_VERSIONES,
@@ -141,8 +141,9 @@ class Repositorio:
     ) -> OrigenRegistro:
         """Registra un origen; sin ``destino_id`` sus datos van al destino por defecto.
 
-        Rechaza un nombre cuya forma normalizada ya tenga otro origen: tabla y carpeta
-        se derivan de esa forma y dos orígenes con ella compartirían ubicación física.
+        Rechaza un nombre cuya forma normalizada ya tenga otro origen, o que sea la de
+        otro con el sufijo ``__historico`` (o a la inversa): tabla, tabla histórica y
+        carpeta se derivan de esas formas y dos orígenes compartirían ubicación física.
         """
         if not nombre:
             raise ValueError("El origen necesita nombre")
@@ -153,10 +154,25 @@ class Repositorio:
         instante = self._ahora().isoformat()
         with self.transaccion():  # la comprobación de colisión y el alta, atómicas
             for fila in self._conexion.execute("SELECT nombre FROM origen"):
-                if normalizar_identificador(fila["nombre"]) == forma:
+                forma_existente = normalizar_identificador(fila["nombre"])
+                if forma_existente == forma:
                     raise ValueError(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: "
                         f"ambos normalizan a {forma!r} y compartirían tabla y carpeta"
+                    )
+                # el sufijo del histórico está reservado: en cualquiera de los dos órdenes
+                # de creación, la tabla de datos de uno sería la histórica del otro
+                if forma == forma_existente + SUFIJO_HISTORICO:
+                    raise ValueError(
+                        f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: su "
+                        f"tabla de datos sería la tabla histórica reservada de aquel "
+                        f"({tabla_historico(fila['nombre'])!r})"
+                    )
+                if forma_existente == forma + SUFIJO_HISTORICO:
+                    raise ValueError(
+                        f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: su "
+                        f"tabla histórica ({tabla_historico(nombre)!r}) es la tabla de datos "
+                        "de aquel; el sufijo __historico está reservado"
                     )
             self._conexion.execute(
                 """INSERT INTO origen (id, nombre, descripcion, carpeta_id, tipo, url,

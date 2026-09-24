@@ -8,6 +8,7 @@ from .destino import Destino, EscrituraDestino, VersionAEscribir, abrir_destino
 from .destino_csv import DestinoCsv
 from .destino_sqlite import DestinoSqliteInterna
 from .identificadores import (
+    SUFIJO_HISTORICO,
     normalizar_identificador,
     tabla_datos,
     tabla_historico,
@@ -38,6 +39,7 @@ __all__ = [
     "MIGRACIONES",
     "OrigenRegistro",
     "Repositorio",
+    "SUFIJO_HISTORICO",
     "VersionAEscribir",
     "VersionRegistro",
     "abrir_destino",

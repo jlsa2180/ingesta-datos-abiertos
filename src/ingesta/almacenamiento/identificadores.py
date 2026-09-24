@@ -5,6 +5,10 @@ import unicodedata
 
 _PROHIBIDOS = re.compile(r"[^a-z0-9_]+")
 
+# Reservado al histórico del destino sqlite_interna: si un origen normaliza a la forma de
+# otro más este sufijo (o a la inversa), la tabla de datos de uno sería la histórica del otro.
+SUFIJO_HISTORICO = "__historico"
+
 
 def normalizar_identificador(nombre: str) -> str:
     """Valida y normaliza texto libre a identificador SQL seguro ``[a-z0-9_]+``.
@@ -33,4 +37,4 @@ def tabla_datos(origen_nombre: str) -> str:
 
 def tabla_historico(origen_nombre: str) -> str:
     """Tabla de versiones históricas de un origen: ``datos_<origen>__historico``."""
-    return f"{tabla_datos(origen_nombre)}__historico"
+    return f"{tabla_datos(origen_nombre)}{SUFIJO_HISTORICO}"

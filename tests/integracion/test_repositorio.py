@@ -11,6 +11,7 @@ from ingesta.almacenamiento import (
     normalizar_identificador,
     publicar_version,
     tabla_datos,
+    tabla_historico,
 )
 
 
@@ -195,6 +196,47 @@ def test_aislamiento_entre_origenes_parecidos_en_ambos_destinos(tmp_path, repo):
         (tmp_path / "datos" / "canones" / "vigente.csv").read_text(encoding="utf-8").splitlines()
     )
     assert lineas_canones[1:] == ["pais-de,poblacion-de"]
+
+
+def test_rechaza_origen_que_ocuparia_la_historica_de_otro_publicado(repo):
+    # orden 1: «x» (histórico) ya publicó y su tabla histórica es datos_x__historico
+    base = origen_simple(repo, "x", politica="historico")
+    destino_interno = abrir_destino(repo.destino(base.destino_id), repo)
+    publicar_version(repo, destino_interno, version_de(base, "v1", ("pais",), ["es", "fr"]))
+    historica = tabla_historico(base.nombre)
+
+    # crear «x__historico» ocuparía esa misma tabla como vigente: rechazado
+    with pytest.raises(ValueError, match="colisiona"):
+        origen_simple(repo, "x__historico")
+
+    # el histórico publicado de «x» queda intacto y el intruso no existe en el plano
+    assert {f["_clave"] for f in repo.conexion.execute(f'SELECT * FROM "{historica}"')} == {
+        "es",
+        "fr",
+    }
+    assert set(repo.estado_fila(base.id)) == {"es", "fr"}
+    assert repo.conexion.execute("SELECT COUNT(*) AS n FROM origen").fetchone()["n"] == 1
+    publicar_version(repo, destino_interno, version_de(base, "v2", ("pais",), ["de"]))
+    assert set(repo.estado_fila(base.id)) == {"de"}  # «x» sigue publicando con normalidad
+
+
+def test_rechaza_origen_cuya_historica_ocuparia_la_tabla_de_otro_publicado(repo):
+    # orden 2: primero existe y publica «x__historico»…
+    publicado = origen_simple(repo, "x__historico")
+    destino_interno = abrir_destino(repo.destino(publicado.destino_id), repo)
+    publicar_version(repo, destino_interno, version_de(publicado, "w1", ("pais",), ["es"]))
+
+    # …y crear «x» con histórico sería rechazado: su tabla histórica (datos_x__historico)
+    # es la tabla vigente del que ya está publicado; la reserva vale aunque «x» use otro destino
+    carpeta = repo.crear_destino("Carpeta", "csv", configuracion={"carpeta": "/tmp/export"})
+    with pytest.raises(ValueError, match="colisiona"):
+        origen_simple(repo, "x", politica="historico", destino_id=carpeta.id)
+
+    assert {
+        f["_clave"] for f in repo.conexion.execute(f'SELECT * FROM "{tabla_datos("x__historico")}"')
+    } == {"es"}
+    assert set(repo.estado_fila(publicado.id)) == {"es"}
+    assert repo.conexion.execute("SELECT COUNT(*) AS n FROM origen").fetchone()["n"] == 1
 
 
 def test_id_de_version_que_colisiona_al_normalizar_se_rechaza(repo):
