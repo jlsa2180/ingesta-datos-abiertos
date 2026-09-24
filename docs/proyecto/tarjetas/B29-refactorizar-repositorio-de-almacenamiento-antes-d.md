@@ -57,6 +57,24 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador (IA, distinto del Desarrollador)   Modo: completa   Commit/rama revisada: 35144dc · refactor/B29-repositorio-almacenamiento
+Verificación: make verificar test → verde (0 errores, 3 avisos CE1/CE3/NFR3 ajenos a B29; ATLAS OK; 42 tests pasan, cobertura 97 %; sin aviso de fichero >400 líneas)
+Criterios de la tarjeta: cumplidos
+  1. __init__.py sin cambios en el diff; Repositorio conserva ruta, constructor y API (test estructural + comparación AST).
+  2. _catalogo.py (211) y _versiones.py (142) separados; repositorio.py = 140 líneas; max_lineas_fichero sin tocar (pyproject y scripts fuera del diff).
+  3. Comparación AST con main: todos los métodos y funciones movidos (incluidos _nuevo_id y _ultimo_id) son idénticos (SQL, docstrings, orden de operaciones, excepciones); ninguno falta ni sobra salvo los dos mixins.
+     publicar_version/compensación CSV (revertir_publicacion con self.transaccion()) y transaccion() usan la misma self._conexion.
+  4. Ningún test heredado tocado (el diff solo añade tests/unit/test_fachada_repositorio.py, +56): test_destinos 12 + test_repositorio 14 + test_transaccion 3 + test_humo 9 = 38 heredados, verdes; +4 estructurales verdes.
+  5. Atlas generado y ficha SUB-almacenamiento actualizados; LIMIT-almacenamiento-csv-un-escritor exacto en LIMITACIONES.md:10 y almacenamiento.md:93.
+Checklist de lineamientos: ✓ 1-8
+  Mixins: MRO Repositorio(MixinCatalogo, MixinVersiones) sin colisión de nombres ni estado propio; dependencias implícitas (_conexion, _ahora, _fila, transaccion, origen) las aporta la fachada y están documentadas en las docstrings; sin SQL fuera de almacenamiento; sin ciclos de importación (repositorio -> _catalogo/_versiones).
+Hallazgos:
+  1. (menor, sin acción requerida) Acoplamiento implícito de los mixins con la fachada (self._fila, self._conexion) sin Protocol/tipado: aceptable y documentado en esta tarjeta; si B20 añade más colaboradores, valorar un Protocol. Nota para B20.
+  2. (menor) La tarjeta habla de "38 tests heredados de B21 (repositorio, transacción, destinos)": esos tres ficheros suman 29; el total 38 incluye los 9 de test_humo. Solo redacción; no afecta.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
