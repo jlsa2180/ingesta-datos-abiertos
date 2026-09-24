@@ -1,17 +1,17 @@
 # B13 — Conector: descarga de ficheros CSV/Excel
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 6
 CUBRE: O1
 PRUEBAS: P11
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
-INICIO: —
+INICIO: 2026-09-24
 CIERRE: —
-RAMA: —
+RAMA: feat/B13-archivos-csv-xlsx
 BLOQUEO: —
 APROBADO: —
 VERSION: —
