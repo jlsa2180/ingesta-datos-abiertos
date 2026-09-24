@@ -58,6 +58,49 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (integración externa nueva + descarga HTTP/XLSX)   Commit/rama revisada: b7d555a · feat/B13-archivos-csv-xlsx vs main
+Verificación: make verificar test → verde (0 errores, 3 avisos ajenos: CE1, CE3, NFR3; 225 pruebas; cobertura 97 %, archivo.py 98 %; atlas OK; uv lock --check OK)
+Criterios de la tarjeta: 1 ✓ · 2 ✓ (chunks/Content-Length) salvo H2 · 3 ✓ · 4 ✓ · 5 falta «después de validar el archivo» para el mapeo (H1) · 6 ✓ · 7 ✓
+Checklist de lineamientos: ✓ 1-8 salvo H1 (corrección/criterio 5) y H2 (seguridad/recursos)
+
+Reproducido (sondas propias con respx, sin red):
+ · Validación pre-HTTP y opciones exclusivas CSV/XLSX; estados no 2xx, timeout (cliente inyectado), Content-Length
+   excesivo/ausente/malformado y límite por chunks: comportan según la tarjeta.
+ · Temporales: sin restos tras éxito, error y abandono temprano (next() + close()): ✓.
+ · XLSX: fórmula con data_only → valor cacheado o None; fecha → ErrorDato explícito; cabecera con celda vacía/no
+   texto rechazada; hoja inexistente/índice fuera de rango → ErrorRespuesta; corrupto → ErrorRespuesta.
+ · Dependencia: openpyxl>=3.1 (+et-xmlfile 2.0.0) en pyproject y uv.lock con hashes; DEPENDENCIAS actualizado.
+ · archivo.py (398 líneas, 184 sentencias) sigue cohesivo: descarga, parseo y entrega del mapeo de un mismo
+   conector; la validación declarativa ya está separada en _config_archivo.py. Sin deuda de tamaño.
+
+Hallazgos:
+ 1. (BLOQUEANTE) El mapeo se entrega al catálogo ANTES de validar que sus columnas existen en la cabecera.
+    `_recorrer` llama a `_entregar_campos` y luego `yield from _datos(...)`; la comprobación «el mapeo declara
+    columnas que no están en la cabecera» vive en `_datos` (archivo.py:256-262) y solo corre en el primer next().
+    Repro: CSV `a,b`, mapeo {"x":"a","y":"zz"}, catálogo espía → ErrorRespuesta, pero el catálogo ya recibió las
+    altas x e y (cambio parcial y campo «y» apuntando a una columna inexistente). Contradice el docstring, la
+    nota del desarrollador («tras validar cabecera y mapeo») y el criterio 5. La prueba
+    test_un_mapeo_hacia_una_columna_fuera_de_la_cabecera_da_error no inyecta catálogo, por eso no lo detecta.
+    Arreglo: resolver posiciones del mapeo (y fallar) antes de `_entregar_campos`, y añadir prueba con catálogo
+    espía comprobando 0 altas/cambios.
+ 2. (BLOQUEANTE) `tamano_maximo_fuente` solo acota los bytes descargados, no el contenido XLSX expandido: un .xlsx es
+    un ZIP y openpyxl descomprime la hoja sin tope. Repro: hoja con 2 GiB de espacios comprimida a 2,0 MB (muy por
+    debajo del límite) → parseo de 11 s y 1,7 GB de RSS, y devuelve fila válida. Un origen malicioso o defectuoso
+    agota memoria/CPU del proceso local pese a cumplir el límite. Arreglo: antes de `load_workbook`, abrir con
+    `zipfile.ZipFile` y sumar `file_size` de las entradas (o comprobar ratio) contra el límite → ErrorTamano;
+    prueba con ZIP construido en la propia prueba.
+ 3. (menor) Un CSV UTF-8 con BOM entrega la primera clave como '\ufeffa' (repro: b"\xef\xbb\xbfa,b\n1,2"). No hay
+    autodetección por diseño y el usuario puede declarar `utf-8-sig`; basta documentarlo en CONTRATOS/fixture README
+    o aceptarlo explícitamente. No bloquea.
+ 4. (nota, sin cambio) Errores en filas de datos posteriores (fila irregular, fecha XLSX) ocurren tras la entrega
+    del mapeo: es coherente con «validar cabecera y mapeo» y con B09, pero queda registrado que el catálogo puede
+    haber recibido altas aunque la ejecución falle luego. Valorar en B22 si el PO lo quiere distinto.
+
+P11 permanece pendiente (faltan B12 y B22); no se ha modificado código ni escrito APROBADO.
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
