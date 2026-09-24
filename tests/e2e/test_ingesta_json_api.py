@@ -9,7 +9,7 @@ from pathlib import Path
 from httpx import Response
 
 from ingesta.almacenamiento import tabla_datos
-from ingesta.fuentes import FuenteJsonApi
+from ingesta.fuentes import MOTIVACION_AUTOMATICA, FuenteJsonApi
 from ingesta.nucleo import ejecutar_ingesta
 
 URL = "https://api.worldbank.test/v2/country/all/indicator/SP.POP.TOTL"
@@ -131,3 +131,55 @@ def test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo(
     reloj.avanzar(timedelta(minutes=1))
     con_cambio = ejecutar_ingesta(repo, origen, fuente)
     assert conteos(con_cambio) == ("ok_con_cambios", 0, 1, 0)
+
+
+def test_el_contexto_automatico_actualiza_campos_preexistentes_sin_altas_parciales(
+    repo, respx_mock
+):
+    respx_mock.get(URL).mock(
+        side_effect=[
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=fixture("pagina_2.json")),
+            Response(200, json=fixture("pagina_vacia.json")),
+        ]
+    )
+    origen = repo.crear_origen(
+        "worldbank_automatico",
+        "json_api",
+        url=URL,
+        configuracion_extraccion={
+            **DECLARADA,
+            # un campo nuevo va antes del preexistente: si la entrega no planificara
+            # todo antes de escribir, el fallo al actualizar «pais» lo dejaría a medias
+            # (sonda del Validador, ronda 2)
+            "mapeo": {"anio": "date", "pais": "country.value", "poblacion": "value"},
+        },
+        clave=("pais", "anio"),
+    )
+    # «pais» ya está en el catálogo de un alta automática previa sin ruta
+    repo.crear_campo(origen.id, "pais", "pais")
+    # contexto por defecto del conector (actor sistema, motivación sin declarar): la
+    # ruta que B22 cableará para la ingesta automática
+    fuente = FuenteJsonApi(catalogo=repo)
+
+    resumen = ejecutar_ingesta(repo, origen, fuente)
+
+    assert conteos(resumen) == ("ok_con_cambios", 3, 0, 0)
+    campos = {c.nombre_tecnico: c for c in repo.campos_de(origen.id)}
+    assert {tecnico: campo.ruta_extraccion for tecnico, campo in campos.items()} == {
+        "pais": "country.value",
+        "anio": "date",
+        "poblacion": "value",
+    }
+    eventos = {c.nombre_tecnico: repo.historial_rutas_extraccion(c.id) for c in campos.values()}
+    # el cambio de ruta de «pais» quedó auditado con la motivación automática explícita
+    assert (eventos["pais"][0].ruta_anterior, eventos["pais"][0].ruta_nueva) == (None, None)
+    cambio = eventos["pais"][1]
+    assert (cambio.ruta_anterior, cambio.ruta_nueva) == (None, "country.value")
+    assert cambio.motivacion == MOTIVACION_AUTOMATICA and cambio.origen_cambio == "sistema"
+    # y las altas del resto del mapeo llevaron el mismo contexto automático
+    assert all(
+        e.motivacion == MOTIVACION_AUTOMATICA and e.origen_cambio == "sistema"
+        for tecnico in ("anio", "poblacion")
+        for e in eventos[tecnico]
+    )

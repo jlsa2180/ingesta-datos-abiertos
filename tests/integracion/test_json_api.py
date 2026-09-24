@@ -13,6 +13,7 @@ from httpx import Response
 
 from ingesta.almacenamiento import OrigenRegistro
 from ingesta.fuentes import (
+    MOTIVACION_AUTOMATICA,
     ErrorConfiguracion,
     ErrorDato,
     ErrorHttp,
@@ -678,6 +679,42 @@ def test_el_contexto_de_importacion_exige_actor_y_motivacion_y_llegan_al_catalog
     assert catalogo.altas[0]["actor"] == "cargador-de-configuracion"
     assert catalogo.altas[0]["motivacion"] == "importación del mapeo_worldbank.yaml"
     assert catalogo.altas[0]["origen_cambio"] == "importacion"
+
+
+def test_el_contexto_por_defecto_actualiza_un_campo_existente_con_motivacion_automatica(
+    respx_mock,
+):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    # «pais» ya está en el catálogo de un alta automática previa sin ruta: la entrega
+    # con el contexto por defecto (sistema, motivación sin declarar) debe actualizarle
+    # la ruta y completar el resto del mapeo, no estrellarse dejando altas a medias
+    catalogo = CatalogoFalso(campos={"pais": None})
+    declarada = configuracion(parametros={}, paginacion=None)
+
+    list(FuenteJsonApi(catalogo=catalogo).leer(origen(configuracion_extraccion=declarada)))
+
+    cambio = catalogo.cambios[0]
+    assert (cambio["campo_id"], cambio["ruta_nueva"]) == ("c-pais", "country.value")
+    assert cambio["motivacion"] == MOTIVACION_AUTOMATICA
+    assert cambio["origen_cambio"] == "sistema"
+    assert all(alta["motivacion"] == MOTIVACION_AUTOMATICA for alta in catalogo.altas)
+
+
+def test_un_contexto_invalido_al_entregar_se_rechaza_sin_dejar_altas_parciales(respx_mock):
+    respx_mock.get(URL).mock(side_effect=Response(200, json=fixture("pagina_1.json")))
+    catalogo = CatalogoFalso(campos={"pais": "country.id"})
+    fuente = FuenteJsonApi(
+        catalogo=catalogo, actor="ana", motivacion="importación", origen_cambio="importacion"
+    )
+    # el constructor no admite un contexto inválido: se corrompe después, para exigir
+    # que la entrega lo detecte con sus reglas y no escriba nada (ni altas)
+    fuente._motivacion = ""
+    declarada = configuracion(parametros={}, paginacion=None)
+
+    with pytest.raises(ErrorConfiguracion, match="motivación"):
+        list(fuente.leer(origen(configuracion_extraccion=declarada)))
+
+    assert catalogo.altas == [] and catalogo.cambios == []
 
 
 class ClienteEspia:
