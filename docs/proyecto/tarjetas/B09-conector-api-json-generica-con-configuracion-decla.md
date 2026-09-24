@@ -109,6 +109,61 @@ Hallazgos:
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 2 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa (integración externa nueva)   Commit/rama revisada: 68d98f1 · feat/B09-api-json vs main
+Verificación: make verificar test → verde (0 errores, 3 avisos ajenos: CE1, CE3, NFR3; 148 pruebas; cobertura 97 %; atlas OK)
+Criterios de la tarjeta: 1 ✓ · 2 ✓ · 3 ✓ salvo el caso del hallazgo 1 · 4 ✓
+Checklist de lineamientos: ✓ 1-8 salvo el hallazgo 1 (corrección / robustez)
+
+Reproducido (sondas propias con respx y el Repositorio real, sin red, fuera del árbol; no se modificó código):
+ · H1 query en URL: «…/x?fmt=json» → ErrorConfiguracion que manda a `parametros`; 0 llamadas HTTP y 0 campos.
+ · H2 alta y actualización auditadas: alta con actor «ana», motivación e origen `importacion` en el
+   historial de B30 de los 3 campos (None→ruta). Con `nombre_visible`/`incluido` editados y ruta
+   distinta en catálogo, la reimportación de «bea» deja «País X»/incluido=False, cambia solo
+   `ruta_extraccion` y el historial añade («vieja»→«c.v», bea, «reimport», importacion). Repetir con
+   el mismo mapeo es no-op sin eventos. Campo retirado del mapeo persiste (consta en LIMITACIONES).
+ · Contexto: `importacion` sin actor/motivación → ValueError en el constructor, antes de HTTP;
+   `sistema` acepta motivación vacía en el alta.
+ · H4 entrega tras validar la primera página: 500, 404, JSON malformado, timeout y ruta de
+   registros inexistente → error propio y 0 campos en el catálogo.
+ · Operaciones separadas: `crear_campo`/`cambiar_ruta_extraccion` sin transacción externa; con el
+   Repositorio real (BEGIN IMMEDIATE) no hay error de anidado.
+ · H3 `paginas_max`: N=2 con 2 páginas llenas → ErrorPaginacion tras 2 peticiones; N=3 → 4 filas y
+   3 peticiones (incluida la vacía); N=1 con 1 llena → error; N=2 con 1 llena → OK. Coherente con lo
+   documentado («total de peticiones, incluida la vacía»).
+ · H5 timeout con cliente inyectado: cada petición lleva {connect/read/write/pool: 7} de
+   `cortesia`; el cliente propio conserva su 99 y no se cierra.
+ · H6 sin receptor: 2 filas y 0 campos en el catálogo. Colisión: «Pais»/«ANIO» existentes frente
+   a «pais»/«anio» → ErrorConfiguracion sin escribir nada (catálogo intacto).
+ · P11 sigue «pendiente» en plan-pruebas; tarjeta y §Cambios dicen que NO se cierra
+   (faltan B13, B12 y B22). Correcto.
+
+Hallazgos:
+ 1. (BLOQUEANTE) El contexto por defecto (`actor="sistema"`, motivación vacía) se acepta en el
+    constructor porque el alta automática la deja opcional, pero `cambiar_ruta_extraccion` exige
+    motivación siempre (B30). Sondeado: catálogo con «pais» sin ruta (alta previa sin ruta) y
+    mapeo {anio, pais, valor}: tras la primera página se da de alta «anio» y después falla con
+    un ValueError crudo («necesita una motivación no vacía») al actualizar «pais»; queda «anio»
+    dado de alta y «pais» sin actualizar (mapeo parcial). La comprobación previa («nada se escribe
+    hasta revisar todas») solo cubre colisiones, y el error no es de los tipos de lectura del
+    conector. Es la ruta por defecto de la ingesta automática (B22) frente a cualquier campo
+    preexistente con otra ruta. Corregir: o `_entregar_campos` calcula por adelantado las
+    operaciones y rechaza con ErrorConfiguracion antes de escribir si alguna actualización carece
+    de motivación (o el conector aporta una motivación fija para `sistema`), y añadir una prueba
+    con campo existente + contexto por defecto. Sin esto no se cumple el criterio 3 en el flujo
+    automático.
+ 2. (menor) El docstring de la clase (json_api.py, párrafo de «cliente HTTP y el puerto») está
+    truncado/ininteligible: «al que llega siempre el timeout de cortesía del origen, también de
+    punto por petición cuando el cliente es propio del llamador». Debe decir que el timeout de
+    cortesía se aplica por petición, tanto con cliente propio como inyectado.
+
+Nota para B22: cablear el conector con actor/motivación explícitos si la ingesta automática
+debe actualizar rutas, y con `cliente` inyectado recordar que el timeout de cortesía manda.
+Nota para B23: los campos retirados del mapeo persisten (LIMIT-fuentes-json-api-mapeo-no-retira).
+
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
