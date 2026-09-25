@@ -14,7 +14,7 @@ CIERRE: 2026-09-24
 RAMA: feat/B30-historial-rutas
 BLOQUEO: —
 APROBADO: PO · 2026-09-24
-VERSION: —
+VERSION: v0.0.1
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

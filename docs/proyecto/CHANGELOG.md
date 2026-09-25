@@ -7,3 +7,47 @@ Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado 
 **No se edita a mano.** Cada tarjeta escribe sus líneas en su §Cambios; `make release V=X.Y.Z` las reúne aquí, marca las tarjetas con su versión y deja listo el tag. Lo pendiente de publicar se ve en `ESTADO.md` (tarjetas Hecho sin versión).
 
 <!-- RELEASES -->
+
+## [0.0.1] — 2026-09-24
+
+### Añadido
+
+- `pyproject.toml` (Python ≥ 3.12; httpx, APScheduler, DuckDB, FastAPI, Jinja2, uvicorn, selectolax; grupo dev con pytest, pytest-cov, respx, hypothesis y ruff) y `uv.lock` sincronizado; ruff configurado (línea 100, py312, reglas E/F/I/UP/B/SIM). (B19)
+- paquetes `src/ingesta/{fuentes,nucleo,almacenamiento,catalogo,web,config}` vacíos, con descripción breve que fija su frontera; `tests/conftest.py` con reloj inyectable (`RelojFalso`) y soporte respx (`respx_mock`); test de humo (imports de los 6 subsistemas, reloj y HTTP simulado sin red); directorios de fixture marcados para las 5 fuentes MVP (worldbank, hdx, nyc_socrata, owid_csv, wikipedia_tabla). (B19)
+- plano de control en SQLite (WAL) con migraciones versionadas: entidades Origen, Carpeta, Destino, Campo, Ejecucion, VersionDatos, EstadoFila y Configuracion; destino `sqlite_interna` por defecto sembrado por la migración (exactamente uno) (B21)
+- interfaz `Destino` con implementaciones `sqlite_interna` (tabla `datos_<origen>` con columnas reales y `_clave`, `_hash`, `_version`) y `csv` (`<carpeta>/<origen>/vigente.csv` y `versiones/<version>.csv` solo con política `historico`); exportación CSV de lo vigente idéntica en ambos (B21)
+- `publicar_version` escribe la versión en el destino y confirma destino + plano de control de forma atómica; evolución de columnas (nuevas y desaparecidas con NULL y aviso) y retención `versiones_max` (retira primero la histórica más antigua, nunca la vigente) (B21)
+- `nucleo.ejecutar_ingesta` (`ejecutor.py`): ejecuta la ingesta de un origen con cualquier `Fuente` y deja la `Ejecucion` terminada exactamente en `ok_sin_cambios`, `ok_con_cambios` o `error`, con totales completos de filas nuevas, cambiadas y eliminadas (en `error`, ningún conteo parcial y la versión anterior sigue vigente). (B20)
+- `nucleo.cambios`: clave canónica leída siempre de `Origen.clave` (sin clave, el hash de fila hace de clave y no existe la categoría «cambiada»); hash de fila y de archivo deterministas (SHA-256 sobre JSON canónico; el orden de columnas y de filas no cuenta); entrada vacía → `error` por política explícita (no elimina lo ingerido); claves duplicadas → rechazo registrado listándolas. (B20)
+- historial inmutable y consultable de `Campo.ruta_extraccion`: migración 2 (B30)
+- conector `json_api` declarativo (`FuenteJsonApi`): URL, método GET, ruta de (B09)
+- entrega del mapeo de `Campo` del `Origen` al catálogo por el puerto (B09)
+- fixtures versionadas de World Bank en `tests/fixtures/worldbank/` (sintéticas, (B09)
+- `FuenteArchivo` (src/ingesta/fuentes/archivo.py), conector declarativo para orígenes `archivo_csv` y `archivo_excel`: valida toda la configuración antes del primer HTTP (URL http(s), opciones exclusivas por formato, fila de cabecera, separador de un carácter, codificación existente —un CSV con BOM exige declarar `utf-8-sig`—, hoja por nombre o índice, mapeo), descarga por streaming con httpx inyectable aplicando `tamano_maximo_fuente` inyectado a Content-Length, a los bytes acumulados y al contenido XLSX descomprimido (un ZIP muy compresible ya no puede expandirse sin tope dentro de openpyxl), lee CSV con la stdlib (parser estricto) y XLSX con openpyxl (`read_only=True, data_only=True`), limpia el temporal siempre, resuelve el mapeo contra la cabecera antes de entregarlo al catálogo (un mapeo hacia una columna inexistente no deja altas a medias) y entrega el mapeo con el plan previo y contexto auditado de B09, dejando limpios el temporal y el catálogo ante cualquier error. (B13)
+- errores `ErrorTamano` y módulos privados de apoyo `_config_archivo.py` (configuración) y `_celdas_archivo.py` (celdas y temporal); exportados los públicos por la fachada de `fuentes`. (B13)
+- dependencia DEP-openpyxl (pyproject, uv.lock); fixtures sintéticas `tests/fixtures/owid_csv/muestra.csv` y `tests/fixtures/owid_xlsx/muestra.xlsx` (con su README); pruebas `tests/integracion/test_archivo.py` (75: errores HTTP/parser, ambos caminos del límite más el XLSX descomprimido, limpieza de temporales, equivalencia CSV/XLSX, BOM con `utf-8-sig`, catálogo espía sin altas con mapeo huérfano, entrega de mapeo) y `tests/e2e/test_ingesta_archivo.py` (OWID con `ejecutar_ingesta`, tipos en el destino, cambio detectado sin duplicar campos). (B13)
+- subsistema `config` (`src/ingesta/config/limites.py`): convierte los valores de la entidad `Configuracion` a tipos de dominio y valida la forma canónica de los intervalos —entero positivo en segundos como texto decimal— rechazando ausentes, booleanos, decimales, cero, negativos y `frecuencia_minima > frecuencia_maxima` con errores que nombran la clave; lee `frecuencia_minima`, `frecuencia_maxima`, `tamano_maximo_fuente` y la nueva `misfire_gracia_segundos`, sin valores por defecto ni límites en duro (NFR6, P09). (B22)
+- `Programador` (`src/ingesta/nucleo/programador.py`): programación por origen con exactamente un trabajo persistido por origen activo e id estable `ingesta:<origen_id>`; reconciliación completa contra el catálogo al arrancar (crea ausentes, reprograma frecuencias distintas, retira huérfanos e inactivos, descarta los no reconciliables sin bloquear al resto), arranque en pausa → reconcilia → reanuda (los disparos solo se aceptan con el store ya reconciliado), conservación de la próxima ejecución de los trabajos sin cambio (un reinicio no ejecuta dos veces), API `programar`/`pausar`/`reactivar` que validan límites inclusivos antes de tocar el catálogo y compensan si el job store falla, y `PuertoTrabajos` inyectable (adaptador `TrabajosApscheduler` con `max_instances=1`, coalescencia y `misfire_gracia` de `Configuracion`). (B22)
+- `AlmacenTrabajosSQLite` (`src/ingesta/almacenamiento/trabajos.py`): job store de APScheduler 3.x sobre la SQLite interna (tabla `job_programado`, migración 3 nueva; sin dependencia SQLAlchemy), con conexión y cerrojo propios para el hilo del scheduler y limpieza de trabajos irrecuperables. (B22)
+- `ejecutar_ingesta_programada` (punto de entrada persistido: función por ruta de importación y argumentos primitivos `clave_dependencias`+`origen_id`), con registro en proceso de `DependenciasEjecucion` (repositorio + factoría de fuentes inyectadas): el job store nunca serializa conexiones ni conectores; un fallo de ingesta queda como `Ejecucion` en `error` (tipo `programada`) y no elimina el trabajo ni afecta a otros orígenes. (B22)
+- `Repositorio.origenes()` (listado para reconciliar) y `Repositorio.cambiar_programacion()` (persistencia de `programacion_activa`/`frecuencia`); dependencia DEP-apscheduler documentada (ya estaba en pyproject, sin extra SQLAlchemy); pruebas `tests/unit/test_configuracion.py` (P09), `tests/unit/test_programador.py` y `tests/integracion/test_programador_persistente.py` (scheduler y reloj falsos y store SQLite real, sin `sleep`). (B22)
+
+### Cambiado
+
+- `Makefile` con comandos reales (sin guardas SIN_PY); `setup` ejecuta `uv sync` y activa los ganchos nativos del kit (`make ganchos`, un solo mecanismo de hooks). (B19)
+- documentación alineada (`definicion-tecnica.md` §Stack concreto, `piloto.md` §Primeros pasos, `plan-pruebas.md` §2); escaneo de secretos (gitleaks) queda pendiente de realojar en B28 (Backlog). (B19)
+
+### Corregido
+
+- `crear_origen` rechaza un nombre cuya forma normalizada ya tiene otro origen («Año» y «ano» compartirían tabla y carpeta); aislamiento probado en ambos destinos (B21)
+- columnas de fuente que empiezan por dígito («2023» → «_2023») sobreviven publicaciones sucesivas; las metacolumnas se distinguen por lista explícita (`_COLUMNAS_META`), no por prefijo, y ninguna columna de la fuente puede ocuparlas (B21)
+- atomicidad CSV ante fallos tras confirmar el plano: el renombrado ordena `versiones/` → `vigente.csv` y, si falla, se compensa el plano (vuelven la versión y el estado anteriores) y se retiran los ficheros confirmados y los temporales; la retención corre al final y su fallo llega como aviso, sin revertir lo publicado (probado con fallos inyectados en ambos puntos) (B21)
+- `registrar_version` rechaza con error claro un id de versión ya registrado en el plano o que, normalizado, colisione con otra versión del mismo origen («A-1» y «a_1») (B21)
+- filas con clave repetida dentro de una versión se rechazan al construir `VersionAEscribir`, antes de escribir el destino, con mensaje que nombra las claves (B21)
+- sobrante `return self` en `EscrituraCsv._preparar` (tipo `-> None`) (B21)
+- `crear_origen` reserva el sufijo `__historico` de la tabla histórica: rechaza un origen cuya forma normalizada es la de otro o la de otro más ese sufijo, en ambos órdenes de creación («x» con política `historico` y «x__historico» compartirían la tabla `datos_x__historico`); el histórico ya publicado queda intacto (B21)
+
+### Eliminado
+
+- `.pre-commit-config.yaml` y la dependencia `pre-commit` (chocaba con `core.hooksPath` del kit 1.14.0); ruff queda en `make lint` y el CI. (B19)
+

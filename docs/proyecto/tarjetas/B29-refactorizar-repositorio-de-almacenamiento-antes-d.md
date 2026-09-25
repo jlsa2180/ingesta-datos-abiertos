@@ -14,7 +14,7 @@ CIERRE: 2026-09-23
 RAMA: refactor/B29-repositorio-almacenamiento
 BLOQUEO: —
 APROBADO: PO · 2026-09-23
-VERSION: —
+VERSION: v0.0.1
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada
