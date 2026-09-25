@@ -125,8 +125,10 @@ def _url_base_de(url: str) -> str:
     if partes.scheme not in ("http", "https") or not partes.netloc:
         raise ErrorConfiguracion(f"URL base no válida: {url!r} (se requiere http o https)")
     segmentos = [tramo for tramo in partes.path.split("/") if tramo]
-    cola = tuple(segmentos[-len(_SEGMENTOS_API) :])
-    if len(segmentos) >= len(_SEGMENTOS_API) and cola == _SEGMENTOS_API:
+    if any(
+        tuple(segmentos[inicio : inicio + len(_SEGMENTOS_API)]) == _SEGMENTOS_API
+        for inicio in range(len(segmentos) - len(_SEGMENTOS_API) + 1)
+    ):
         raise ErrorConfiguracion(
             f"la URL base no debe incluir el endpoint /{'/'.join(_SEGMENTOS_API)}: "
             f"{url!r}; declara solo la raíz del portal (p. ej. https://datos.test)"
