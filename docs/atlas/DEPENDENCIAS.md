@@ -10,8 +10,9 @@
 | Regla | Por qué |
 |---|---|
 | `fuentes` puede importar solo los puertos públicos de `catalogo`, nunca `almacenamiento` ni `sqlite3` | B30 permite entregar cambios de mapeo sin que los conectores persistan ni conozcan SQL |
-| `almacenamiento` es el único subsistema que importa `sqlite3` | Mantiene el plano de control y las transacciones detrás de interfaces |
+| `almacenamiento` es el único subsistema que importa `sqlite3` | Mantiene el plano de control y las transacciones detrás de interfaces; incluye el job store de B22 (`trabajos.py`), también SQLite |
 | `web` solo importa `nucleo` y `catalogo` | La UI no conoce conectores ni persistencia |
+| El job store solo serializa función importable + primitivos; las dependencias las aporta el proceso vivo (`registrar_dependencias`) | Reabrir la BD no debe despertar conexiones muertas ni conectores con estado (CONTRACT-programacion-persistente) |
 
 ## Externas (paquetes y servicios)
 
@@ -21,5 +22,6 @@ Versión exacta: en el lockfile, **no aquí**. Aquí van el porqué y el impacto
 |---|---|---|---|---|---|---|---|
 | DEP-httpx | httpx | librería | Cliente HTTP de los conectores (json_api, archivo; ckan y socrata después) y, en pruebas, su doble respx | fuentes (json_api.py, archivo.py), pruebas | BSD-3-Clause | D2 (stack), PoC B02 | `urllib.request` de la stdlib |
 | DEP-openpyxl | openpyxl | librería | Lector XLSX del conector archivo, en modo `read_only` (no carga la hoja en memoria) y `data_only` (valor calculado, no la fórmula) | fuentes (archivo.py), generación de su fixture en pruebas | MIT | D2 (stack), B13 | hoja de cálculo exportada a CSV por la fuente |
+| DEP-apscheduler | APScheduler 3.x (`>=3.10,<4`; la 4 sigue en beta) | librería | Scheduler por origen con trabajos persistidos: trigger de intervalo, `max_instances`, coalescencia y su interfaz de job store | nucleo (programador.py: scheduler, adaptador), almacenamiento (trabajos.py: `BaseJobStore`), composición de B23 | MIT | D2 (stack), B22 | job store propio sin APScheduler o, en F03, orquestadora externa (plan B de D2) |
 
 Añadir una dependencia exige una fila aquí en la misma rama (checklist del Validador, punto 5).

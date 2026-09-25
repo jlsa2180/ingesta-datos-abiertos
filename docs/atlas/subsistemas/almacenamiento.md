@@ -3,13 +3,13 @@
 ID: SUB-almacenamiento
 RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
-RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas y escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`
-DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`, catalogo (implementa `PuertoRutasExtraccion` sobre el plano de control)
-USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`), web (B23 consultará catálogo/estado)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/unit/test_fachada_repositorio.py (API de la fachada)
+RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, y job store persistente del scheduler (B22)
+DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion` sobre el plano de control)
+USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), web (B23 consultará catálogo/estado)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_programador_persistente.py (job store, B22), tests/unit/test_fachada_repositorio.py (API de la fachada)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D11, NFR4, NFR6
 RIESGO: alto
-VERIFICADO: 2026-09-23
+VERIFICADO: 2026-09-24
 
 ## Objetivo y límites
 
@@ -34,12 +34,13 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 |---|---|
 | Fachada (`__all__`) | `__init__.py` |
 | Fachada del plano de control | `repositorio.py` (clase `Repositorio`: núcleo, ejecuciones y configuración) |
-| Catálogo del plano de control (privado) | `_catalogo.py` (altas y consultas de destinos, carpetas, orígenes y campos; alta y cambio de `ruta_extraccion` con su evento, e historial) |
+| Catálogo del plano de control (privado) | `_catalogo.py` (altas y consultas de destinos, carpetas, orígenes y campos; programación de orígenes `origenes`/`cambiar_programacion` de B22; alta y cambio de `ruta_extraccion` con su evento, e historial) |
 | Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
+| Job store del scheduler (B22) | `trabajos.py` (`AlmacenTrabajosSQLite`: trabajos persistidos de APScheduler en la tabla `job_programado`) |
 | Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
-| Infraestructura | `migraciones.py` (esquema versionado), `identificadores.py` (normalización SQL) |
+| Infraestructura | `migraciones.py` (esquema versionado; migración 3 crea `job_programado`), `identificadores.py` (normalización SQL) |
 
 `Repositorio` es la fachada pública: `_catalogo.py` y `_versiones.py` son mixins privados de esa
 misma clase (comparten su conexión y su `transaccion()`); no se importan fuera del subsistema.
@@ -59,9 +60,10 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 | Nueva migración de esquema | `migraciones.py` (añadir a `MIGRACIONES`, nunca editar una aplicada) | `make test` + abrir BD vieja y nueva | CONTRACT-esquema-versionado | pérdida de datos al reabrir; idempotencia |
 | Nueva columna de entidad | `migraciones.py` + `modelos.py` + `_catalogo.py` o `_versiones.py` (según la entidad) | test_repositorio | CONTRACT-esquema-versionado | desalineo registro↔columna |
 | Historial de rutas de extracción (B30) | `migraciones.py` (migración 2: tabla, secuencia y triggers UPDATE/DELETE/REPLACE) + `_catalogo.py` (`cambiar_ruta_extraccion`, `historial_rutas_extraccion`) + puerto en `catalogo` | test_historial_rutas + test_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado | actualizar la ruta sin evento, aceptar un evento incompleto o reescribir uno por REPLACE |
+| Job store del scheduler (B22) | `trabajos.py` + migración 3 (`job_programado`) | test_programador_persistente | CONTRACT-programacion-persistente, CONTRACT-esquema-versionado | trabajo irrecuperable que bloquee el scheduler; conexiones serializadas en el estado |
 | Cambio en la escritura de datos | `destino_sqlite.py`, `destino_csv.py` | test_transaccion (P07) + test_destinos | CONTRACT-publicacion-atomica, P13 | romper atomicidad o paridad entre destinos |
 | Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
-| Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (B22) | test_repositorio::versiones_max | NFR6 | nada en duro |
+| Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (SUB-config) | test_repositorio::versiones_max, test_configuracion (P09) | NFR6 | nada en duro |
 
 ## Reglas locales
 
@@ -116,6 +118,17 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
   la vigente, es un **no-op**: devuelve el campo sin anexar evento. CONFIRMADO EN CÓDIGO
   (`_catalogo.py:218`), CONFIRMADO POR PRUEBA
   (test_historial_rutas.py::test_cambiar_a_la_misma_ruta_es_un_no_op_sin_evento).
+- El job store (`trabajos.py`) guarda cada trabajo de APScheduler en `job_programado`
+  (migración 3): id, próxima ejecución como marca temporal UTC y el estado serializado
+  del Job; al restaurar, un trabajo irrecuperable se registra y se elimina en vez de
+  bloquear el scheduler para siempre. Abre **conexión propia** (`check_same_thread=False`
+  + cerrojo) porque el bucle del scheduler corre en su hilo: no comparte la conexión del
+  `Repositorio`, conviven en WAL sobre el mismo fichero. CONFIRMADO EN CÓDIGO
+  (`trabajos.py`), CONFIRMADO POR PRUEBA
+  (test_programador_persistente.py::test_persistencia_unicidad_y_proxima_conservada_tras_reabrir).
+- `cambiar_programacion` solo persiste lo que el programador ya validó: la forma canónica
+  de la frecuencia (texto decimal en segundos) se produce en `config`/`nucleo`, no aquí.
+  CONFIRMADO EN CÓDIGO (`_catalogo.py` `cambiar_programacion`).
 
 ## Limitaciones conocidas
 
