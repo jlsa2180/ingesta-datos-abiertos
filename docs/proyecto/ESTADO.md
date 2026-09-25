@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B22** — Scheduler por origen con configuración parametrizable · prioridad 7
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -29,19 +29,20 @@
 - **B30** — Historial auditable de cambios en rutas de extracción
 - **B09** — Conector: API JSON genérica con configuración declarativa
 - **B13** — Conector: descarga de ficheros CSV/Excel
+- **B22** — Scheduler por origen con configuración parametrizable
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 39 % / 2 % |
-| Semáforo (SPI) | 🟢 16.33 |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-07 (+3 d) |
+| Avance F01 (trabajo / tiempo) | 44 % / 2 % |
+| Semáforo (SPI) | 🟢 18.67 |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-03 (-1 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 40 % |
+| Retrabajo (tarjetas con >1 ronda) | 44 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
@@ -54,6 +55,7 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
+- ⚠️ 15 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
