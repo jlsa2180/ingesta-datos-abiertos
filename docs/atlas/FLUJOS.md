@@ -8,7 +8,7 @@ Cómo viaja una petición o un dato por el sistema: qué se toca, en qué orden 
 
 | ID | Flujo | Disparador | Subsistemas | Prueba E2E |
 |---|---|---|---|---|
-| FLOW-ingesta-con-cambio | Ingesta de un origen con detección de cambios por hash | `ejecutar_ingesta` (manual hoy; programada en B22) | nucleo → fuentes → almacenamiento (datos vía `Fuente`) | tests/e2e/test_cambio_detectado.py, test_ingesta_json_api.py |
+| FLOW-ingesta-con-cambio | Ingesta de un origen con detección de cambios por hash | `ejecutar_ingesta` (manual o programada, B22) | nucleo → fuentes → almacenamiento (datos vía `Fuente`) | tests/e2e/test_cambio_detectado.py, test_ingesta_json_api.py |
 
 ## FLOW-ingesta-con-cambio
 

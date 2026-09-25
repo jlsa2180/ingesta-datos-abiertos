@@ -139,6 +139,22 @@ MIGRACIONES: tuple[tuple[int, tuple[str, ...]], ...] = (
                END""",
         ),
     ),
+    (
+        3,
+        (
+            # B22: job store de APScheduler sobre esta misma SQLite interna
+            # (AlmacenTrabajosSQLite). `estado` es el estado serializado del Job (la
+            # función por ruta de importación y argumentos primitivos, nunca objetos con
+            # conexiones); `proxima_ejecucion` es marca temporal UTC (época) para las
+            # consultas de vencidos; NULL solo si un trabajo queda pausado, que B22 no hace.
+            """CREATE TABLE job_programado (
+                id TEXT PRIMARY KEY,
+                proxima_ejecucion REAL,
+                estado BLOB NOT NULL
+            )""",
+            "CREATE INDEX idx_job_proxima ON job_programado(proxima_ejecucion)",
+        ),
+    ),
 )
 
 

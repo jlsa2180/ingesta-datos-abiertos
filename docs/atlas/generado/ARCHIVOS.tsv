@@ -1,28 +1,31 @@
 ruta	subsistema	tipo	lineas	responsabilidad
 src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
-src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	50	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
-src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	341	Catálogo del plano de control: altas y consultas de destinos, carpetas, orígenes y campos.
+src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	52	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	375	Catálogo del plano de control: altas y consultas de destinos, carpetas, orígenes y campos.
 src/ingesta/almacenamiento/_versiones.py	almacenamiento	codigo	142	Versiones y estado de filas del plano de control: alta, consulta y compensación de publicaciones.
 src/ingesta/almacenamiento/destino.py	almacenamiento	codigo	196	Interfaz Destino (plano de datos por origen), escritura atómica de versión y ayuda de columnas.
 src/ingesta/almacenamiento/destino_csv.py	almacenamiento	codigo	152	Destino csv: vigente.csv por origen y versiones/<version>.csv solo con política historico.
 src/ingesta/almacenamiento/destino_sqlite.py	almacenamiento	codigo	133	Destino sqlite_interna: tabla por origen con filas vigentes e historico en la SQLite interna.
 src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	40	Única puerta de entrada para formar identificadores SQL (tablas, columnas) desde texto libre.
-src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	177	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
+src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	193	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
 src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	192	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	109	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	140	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
+src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	154	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
 src/ingesta/catalogo/__init__.py	catalogo	codigo	19	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
-src/ingesta/config/__init__.py	config	codigo	4	Configuración parametrizable (NFR6) e i18n (NFR2).
+src/ingesta/config/__init__.py	config	codigo	36	Configuración parametrizable (NFR6) e i18n (NFR2).
+src/ingesta/config/limites.py	config	codigo	106	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
 src/ingesta/fuentes/__init__.py	fuentes	codigo	47	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	55	Helpers de celdas y del temporal del conector archivo: lo que CSV y XLSX
 src/ingesta/fuentes/_config.py	fuentes	codigo	298	Configuración declarativa del conector json_api: errores, protocolos y la validación
 src/ingesta/fuentes/_config_archivo.py	fuentes	codigo	190	Configuración declarativa del conector archivo: errores, protocolos y la validación
 src/ingesta/fuentes/archivo.py	fuentes	codigo	400	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
 src/ingesta/fuentes/json_api.py	fuentes	codigo	301	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
-src/ingesta/nucleo/__init__.py	nucleo	codigo	18	Ejecución de ingestas, programación por origen y detección de cambios por hash.
+src/ingesta/nucleo/__init__.py	nucleo	codigo	40	Ejecución de ingestas, programación por origen y detección de cambios por hash.
 src/ingesta/nucleo/cambios.py	nucleo	codigo	117	Detección de cambios por hash: clave canónica desde Origen.clave, hash determinista de fila
 src/ingesta/nucleo/ejecutor.py	nucleo	codigo	124	Ejecución de una ingesta: extrae vía una Fuente, detecta cambios por hash y publica la
+src/ingesta/nucleo/programador.py	nucleo	codigo	384	Scheduler por origen (B22): exactamente un trabajo persistido por origen activo, con id
 src/ingesta/web/__init__.py	web	codigo	4	Interfaz web local (FastAPI + Jinja2): registrar y seguir orígenes.
 tests/conftest.py	pruebas	prueba	28	Utilidades compartidas de las pruebas: reloj inyectable; respx se usa vía su fixture respx_mock.
 tests/e2e/conftest.py	pruebas	prueba	14	Fixtures de las pruebas e2e del núcleo.
@@ -48,8 +51,11 @@ tests/integracion/test_archivo.py	pruebas	prueba	702	B13 / P11 (parte del conect
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	764	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
+tests/integracion/test_programador_persistente.py	pruebas	prueba	247	Integración B22 con el job store SQLite real (AlmacenTrabajosSQLite) y un scheduler
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
-tests/unit/test_fachada_repositorio.py	pruebas	prueba	58	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
+tests/unit/test_configuracion.py	pruebas	prueba	151	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
+tests/unit/test_fachada_repositorio.py	pruebas	prueba	60	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
 tests/unit/test_hash.py	pruebas	prueba	126	P12: invariantes del hash con Hypothesis — determinismo, orden irrelevante y cambio de celda.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.
+tests/unit/test_programador.py	pruebas	prueba	376	Programador B22 con scheduler y reloj falsos: disparo determinista, sin sleep.
