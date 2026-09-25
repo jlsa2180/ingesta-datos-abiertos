@@ -3,19 +3,19 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B31](tarjetas/B31-bug-ci-falla-en-python-3-12-por-anotaciones-evalua.md) | bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py | defecto | F01 | — | — | GLM 5.3 Flash | 2026-09-24 | 2026-09-24 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (1/5)
+## Listo (0/5)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B31](tarjetas/B31-bug-ci-falla-en-python-3-12-por-anotaciones-evalua.md) | bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py | defecto | F01 | — | — | — | 2026-09-24 | — | — |  |
+—
 
 ## Backlog (13)
 
