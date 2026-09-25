@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B31** — bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B31** — bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py · prioridad 1
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
