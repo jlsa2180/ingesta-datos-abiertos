@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** — · **Último diario:** [2026-09-24](diario/2026-09-24.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.0.1 · **Último diario:** [2026-09-24](diario/2026-09-24.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -18,18 +18,11 @@
 
 ## Siguientes en Listo
 
-- —
+- **B10** — Conector: CKAN con descubrimiento de recursos · prioridad 8
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- **B19** — Esqueleto del repo: pyproject, módulos vacíos y helpers de prueba
-- **B21** — Almacenamiento: plano de control SQLite + destinos por origen (SQLite interna y CSV)
-- **B29** — Refactorizar repositorio de almacenamiento antes de B20
-- **B20** — Núcleo: ejecución de una ingesta y detección de cambios por hash
-- **B30** — Historial auditable de cambios en rutas de extracción
-- **B09** — Conector: API JSON genérica con configuración declarativa
-- **B13** — Conector: descarga de ficheros CSV/Excel
-- **B22** — Scheduler por origen con configuración parametrizable
+- —
 
 ## Indicadores clave
 
@@ -55,7 +48,6 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ 15 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
