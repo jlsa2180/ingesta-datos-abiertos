@@ -1,6 +1,6 @@
 # B10 — Conector: CKAN con descubrimiento de recursos
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 8
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
 INICIO: 2026-09-24
-CIERRE: —
+CIERRE: 2026-09-24
 RAMA: feat/B10-conector-ckan
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-24
 VERSION: —
 
 <!--
