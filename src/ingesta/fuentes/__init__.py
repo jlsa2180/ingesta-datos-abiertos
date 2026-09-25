@@ -18,6 +18,7 @@ from ._config import (
     Paginacion,
     validar_configuracion,
 )
+from ._sobre_ckan import DatasetDescubierto, RecursoDescubierto
 from .archivo import (
     ConfiguracionArchivo,
     ErrorTamano,
@@ -26,11 +27,9 @@ from .archivo import (
 )
 from .ckan import (
     ConfiguracionCkan,
-    DatasetDescubierto,
     ErrorRecurso,
     FuenteCkan,
     OrigenCkan,
-    RecursoDescubierto,
 )
 from .json_api import MOTIVACION_AUTOMATICA, FuenteJsonApi
 
