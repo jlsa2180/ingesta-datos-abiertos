@@ -1,4 +1,5 @@
 simbolo	tipo	ruta	linea	subsistema
+_VistaArchivo	clase	src/ingesta/fuentes/ckan.py	255	fuentes
 abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	181	almacenamiento
 AlmacenTrabajosSQLite	clase	src/ingesta/almacenamiento/trabajos.py	19	almacenamiento
 aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	175	almacenamiento
@@ -7,7 +8,11 @@ CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	49	almacenamiento
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
 columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	72	almacenamiento
 ConfiguracionArchivo	clase	src/ingesta/fuentes/_config_archivo.py	34	fuentes
+ConfiguracionCkan	clase	src/ingesta/fuentes/_config_ckan.py	54	fuentes
+ConfiguracionDescubrimiento	clase	src/ingesta/fuentes/_config_ckan.py	44	fuentes
 ConfiguracionJsonApi	clase	src/ingesta/fuentes/_config.py	76	fuentes
+DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
+datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	60	nucleo
 DependenciasEjecucion	clase	src/ingesta/nucleo/programador.py	45	nucleo
 Destino	clase	src/ingesta/almacenamiento/destino.py	137	almacenamiento
@@ -26,6 +31,7 @@ ErrorDato	clase	src/ingesta/fuentes/_config.py	51	fuentes
 ErrorHttp	clase	src/ingesta/fuentes/_config.py	43	fuentes
 ErrorLectura	clase	src/ingesta/fuentes/_config.py	35	fuentes
 ErrorPaginacion	clase	src/ingesta/fuentes/_config.py	55	fuentes
+ErrorRecurso	clase	src/ingesta/fuentes/_config_ckan.py	38	fuentes
 ErrorRed	clase	src/ingesta/fuentes/_config.py	39	fuentes
 ErrorRespuesta	clase	src/ingesta/fuentes/_config.py	47	fuentes
 ErrorTamano	clase	src/ingesta/fuentes/_config_archivo.py	29	fuentes
@@ -38,6 +44,7 @@ FilaDatos	clase	src/ingesta/almacenamiento/modelos.py	17	almacenamiento
 frecuencia_canonica	funcion	src/ingesta/config/limites.py	49	config
 Fuente	clase	src/ingesta/nucleo/ejecutor.py	22	nucleo
 FuenteArchivo	clase	src/ingesta/fuentes/archivo.py	33	fuentes
+FuenteCkan	clase	src/ingesta/fuentes/ckan.py	45	fuentes
 FuenteJsonApi	clase	src/ingesta/fuentes/json_api.py	36	fuentes
 FuentePerezosa	clase	src/ingesta/nucleo/programador.py	70	nucleo
 hash_archivo	funcion	src/ingesta/nucleo/cambios.py	44	nucleo
@@ -51,6 +58,7 @@ MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	22	almacenamiento
 MixinVersiones	clase	src/ingesta/almacenamiento/_versiones.py	9	almacenamiento
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
 OrigenArchivo	clase	src/ingesta/fuentes/_config_archivo.py	47	fuentes
+OrigenCkan	clase	src/ingesta/fuentes/_config_ckan.py	69	fuentes
 OrigenJsonApi	clase	src/ingesta/fuentes/_config.py	87	fuentes
 OrigenRegistro	clase	src/ingesta/almacenamiento/modelos.py	66	almacenamiento
 Paginacion	clase	src/ingesta/fuentes/_config.py	60	fuentes
@@ -58,19 +66,25 @@ Programador	clase	src/ingesta/nucleo/programador.py	210	nucleo
 publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamiento
 PuertoRutasExtraccion	clase	src/ingesta/catalogo/rutas.py	75	catalogo
 PuertoTrabajos	clase	src/ingesta/nucleo/programador.py	107	nucleo
+RecursoDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	43	fuentes
+RecursoResuelto	clase	src/ingesta/fuentes/ckan.py	38	fuentes
 registrar_dependencias	funcion	src/ingesta/nucleo/programador.py	55	nucleo
 Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	16	almacenamiento
 ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 ResumenSincronizacion	clase	src/ingesta/nucleo/programador.py	196	nucleo
 sin_relleno	funcion	src/ingesta/fuentes/_celdas_archivo.py	50	fuentes
+sobre_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	92	fuentes
 tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	33	almacenamiento
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	38	almacenamiento
 temporal	funcion	src/ingesta/fuentes/_celdas_archivo.py	43	fuentes
+tipo_archivo_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	164	fuentes
 TrabajosApscheduler	clase	src/ingesta/nucleo/programador.py	126	nucleo
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	162	almacenamiento
 validar_configuracion	funcion	src/ingesta/fuentes/_config.py	97	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_archivo.py	57	fuentes
+validar_configuracion	funcion	src/ingesta/fuentes/_config_ckan.py	96	fuentes
 validar_contexto_cambio	funcion	src/ingesta/catalogo/rutas.py	49	catalogo
+validar_descubrimiento	funcion	src/ingesta/fuentes/_config_ckan.py	79	fuentes
 validar_intervalo_frecuencia	funcion	src/ingesta/config/limites.py	82	config
 valor_csv	funcion	src/ingesta/fuentes/_celdas_archivo.py	14	fuentes
 valor_xlsx	funcion	src/ingesta/fuentes/_celdas_archivo.py	19	fuentes

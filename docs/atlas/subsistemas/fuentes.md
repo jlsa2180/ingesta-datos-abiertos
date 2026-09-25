@@ -4,9 +4,9 @@ ID: SUB-fuentes
 RUTA: src/ingesta/fuentes/
 ESTADO: produccion
 RESPONSABILIDAD: leer los registros de cada tipo de origen con conectores declarativos y entregarlos por el protocolo `Fuente`, sin persistir nada
-DEPENDE-DE: DEP-httpx (cliente HTTP de json_api y archivo), DEP-openpyxl (lector XLSX de archivo); el catálogo lo toca solo por su puerto público `PuertoRutasExtraccion` (INTF-catalogo-rutas-extraccion), que el ensamblado le inyecta
+DEPENDE-DE: DEP-httpx (cliente HTTP de json_api, ckan y archivo), DEP-openpyxl (lector XLSX de archivo); el catálogo lo toca solo por su puerto público `PuertoRutasExtraccion` (INTF-catalogo-rutas-extraccion), que el ensamblado le inyecta
 USADO-POR: nucleo (`ejecutar_ingesta` consume sus filas vía INTF-nucleo-fuente), web (B23 instanciará el conector según `Origen.tipo`)
-PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py, tests/integracion/test_archivo.py, tests/e2e/test_ingesta_archivo.py
+PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py, tests/integracion/test_archivo.py, tests/e2e/test_ingesta_archivo.py, tests/integracion/test_ckan.py, tests/e2e/test_ingesta_ckan.py
 DOCS: definicion-tecnica.md §Arquitectura, inventario-fuentes.md, D5, plan-pruebas.md (P11)
 RIESGO: alto
 VERIFICADO: 2026-09-24
@@ -20,14 +20,18 @@ entrega cada registro conservando tipos y nulos; archivo valida URL, formato (de
 tipo `archivo_csv`/`archivo_excel`), opciones del formato y mapeo antes del primer HTTP,
 descarga por streaming con el límite `tamano_maximo_fuente` (que en XLSX cubre también el
 contenido descomprimido del ZIP) y entrega las filas de la cabecera declarada, también
-conservando tipos y nulos.
+conservando tipos y nulos; ckan valida ids estables de dataset y recurso y la sección
+`archivo` antes del primer HTTP, descubre datasets y recursos con `package_search` (hasta el
+límite explícito, con indicador de compatibilidad CSV/XLSX) y, en cada `leer`, resuelve la
+URL vigente del recurso con `package_show` para delegar TODA la descarga y el parseo en
+`FuenteArchivo` (mismo cliente, catálogo, contexto, timeout y límite), sin duplicar nada de B13.
 
 **No hace:** ninguna persistencia ni SQL (escribe `almacenamiento`); el mapeo se entrega al
 catálogo por el puerto `PuertoRutasExtraccion` inyectado — crear lo que falta y actualizar
 solo `ruta_extraccion` de lo existente, con el contexto de auditoría que aporta el
-llamador—; programación (B22); reintentos, POST ni autenticación (no-objetivos de B09/B13,
+llamador—; programación (B22); reintentos, POST ni autenticación (no-objetivos de B09/B13/B10,
 F02); el límite de tamaño no se consulta aquí: llega inyectado al construir el conector;
-conectores ckan, socrata y tabla_html (tarjetas B10-B12).
+conectores socrata y tabla_html (tarjetas B11-B12).
 
 ## Ficheros por papel
 
@@ -38,14 +42,15 @@ Detalle completo: `awk -F '\t' '$2=="fuentes"' docs/atlas/generado/ARCHIVOS.tsv`
 | Fachada (`__all__`) | `__init__.py` |
 | Conector json_api | `json_api.py` (`FuenteJsonApi`, normalización de valores, entrega del mapeo) |
 | Conector archivo | `archivo.py` (`FuenteArchivo`, límites de descarga y del XLSX descomprimido, parsers CSV/XLSX, resolución y entrega del mapeo) |
-| Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`) |
+| Conector ckan | `ckan.py` (`FuenteCkan`, descubrimiento `package_search`, resolución `package_show` por ids estables, delegación en FuenteArchivo) |
+| Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
 | Helpers de celdas (privado) | `_celdas_archivo.py` (`valor_csv`, `valor_xlsx`, `temporal`, `sin_relleno`) |
 
 ## Interfaces que expone
 
 | ID | Nombre | Ficha |
 |---|---|---|
-| INTF-nucleo-fuente | `FuenteJsonApi` y `FuenteArchivo` (implementan el protocolo `Fuente`) | [INTERFACES.md](../INTERFACES.md) |
+| INTF-nucleo-fuente | `FuenteJsonApi`, `FuenteArchivo` y `FuenteCkan` (implementan el protocolo `Fuente`) | [INTERFACES.md](../INTERFACES.md) |
 
 Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 [INTERFACES.md](../INTERFACES.md)), inyectado por quien ensambla la ingesta.
@@ -62,7 +67,10 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 | Cambiar los límites de descarga | `archivo.py` (`_descargar`, `_limitar_xlsx`, `FuenteArchivo.__init__`) | test_archivo (Content-Length excesivo, chunks sin cabecera o falsos, límite justo, XLSX que expande por encima del límite, temporales limpios) | CONTRACT-archivo-declarativa | descargas incontroladas, XLSX expansivo que agota memoria o temporales huérfanos |
 | Cambiar los parsers CSV/XLSX | `archivo.py` (`_abrir`, `_cabecera_de`, `_datos`), `_celdas_archivo.py` (`valor_csv`, `valor_xlsx`, `sin_relleno`) | test_archivo (equivalencia CSV/XLSX, cabeceras inválidas, fila larga/corta/en blanco, BOM con utf-8-sig, tipos y no serializables) | CONTRACT-archivo-declarativa, CONTRACT-cambios-por-hash | registros distintos entre formatos equivalentes; tipos colapsados |
 | Cambiar la entrega de campos de archivo | `archivo.py` (`_seleccion_de`, `_entregar_campos`, `_validar_plan`) | test_archivo (altas con la columna como ruta, no duplicar, colisiones, entrega tras validar estructura, mapeo huérfano con catálogo espía sin altas), e2e test_ingesta_archivo | INTF-catalogo-rutas-extraccion, CONTRACT-archivo-declarativa | campos duplicados, altas a medias o mapeo desfasado en el catálogo |
-| Añadir un conector (ckan, socrata…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
+| Cambiar el descubrimiento de ckan | `ckan.py` (`descubrir`, `_datasets_de`, `_recurso_descubierto_de`, `_tipo_archivo_de`), `_config_ckan.py` (`validar_descubrimiento`) | test_ckan (base sin endpoint y sin query, q/rows en la petición, sobre completo count/results, compatibles y no compatibles, registros inmutables, config inválida sin HTTP) | CONTRACT-ckan-declarativa | seleccionar por posición o URL volátil; sobre CKAN incompleto aceptado |
+| Cambiar la resolución del recurso de ckan | `ckan.py` (`leer`, `_resolver`, `_recurso_resuelto_de`, `_vista_de`), `_config_ckan.py` (`validar_configuracion`) | test_ckan (show por id, ausente/duplicado, sin URL absoluta, formato no soportado antes de descargar, URL cambiada usada sin reconfigurar, configuración completa antes de HTTP) | CONTRACT-ckan-declarativa, INTF-nucleo-fuente | ingesta de un recurso equivocado o descargas inútiles |
+| Cambiar la delegación de ckan en archivo | `ckan.py` (`FuenteCkan.__init__`, `_entregar`, `_vista_de`) | test_ckan (equivalencia con FuenteArchivo directa, límite de tamaño que viaja, XLSX delegado, timeout en resolución y descarga, mapeo al catálogo con el contexto) | CONTRACT-ckan-declarativa, CONTRACT-archivo-declarativa | duplicar parser o límites; contexto de auditoría perdido |
+| Añadir un conector (socrata, tabla_html…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
 
 ## Reglas locales
 
@@ -119,6 +127,24 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
   descargar pocos MB y ocupar gigas en memoria); se aborta antes de parsear y el
   temporal se limpia siempre, también ante error — CONFIRMADO POR PRUEBA
   (test_archivo).
+- En ckan, el dataset y el recurso se identifican solo por `dataset_id` y
+  `resource_id` (nunca por posición, título ni URL); la configuración completa
+  (ids + sección `archivo` con las reglas de B13 independientes del formato) se
+  valida antes del primer HTTP; cada `leer` consulta `package_show?id=` y exige el
+  dataset pedido y exactamente un recurso con el id: ausente, duplicado, sin URL
+  absoluta o con formato ajeno a CSV/XLSX es `ErrorRecurso` ANTES de descargar
+  nada; la URL que CKAN devuelva es la que se usa en esa ejecución (un cambio de
+  ubicación del recurso no obliga a reconfigurar el origen); la delegación en
+  `FuenteArchivo` comparte cliente, catálogo, actor/motivación/origen del cambio,
+  timeout de cortesía del origen y `tamano_maximo_fuente`, y entrega exactamente
+  los registros canónicos de B13 — CONFIRMADO POR PRUEBA (test_ckan,
+  test_ingesta_ckan).
+- Las claves exclusivas de formato en la sección `archivo` de un origen ckan
+  (p. ej. `separador` en CSV frente a `hoja` en XLSX) no se pueden validar del todo
+  antes de HTTP porque el formato vive en CKAN: se valida antes todo lo
+  independiente del formato (con los propios validadores de B13) y la exclusividad
+  la rechaza el conector archivo al construir su vista, aún antes de descargar —
+  DECLARADO EN DOCUMENTACIÓN (CONTRACT-ckan-declarativa).
 - Pruebas sin red: `respx` sirve las fixtures versionadas de `tests/fixtures/` (en
   archivo, un cliente de streaming falso cubre los caminos que respx no puede
   reproducir, como la cabecera Content-Length ausente); regrabar una fixture real
@@ -127,5 +153,5 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 
 ## Limitaciones conocidas
 
-LIMIT-fuentes-json-api-rutas, LIMIT-fuentes-json-api-get-sin-auth (detalle en
-[LIMITACIONES.md](../LIMITACIONES.md)).
+LIMIT-fuentes-json-api-rutas, LIMIT-fuentes-json-api-get-sin-auth,
+LIMIT-fuentes-ckan-alcance (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).
