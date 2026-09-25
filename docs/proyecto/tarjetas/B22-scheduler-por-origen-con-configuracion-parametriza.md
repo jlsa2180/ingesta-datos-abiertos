@@ -52,12 +52,39 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit/rama revisada: 1f026bc · feat/B22-scheduler-por-origen (main...HEAD)
+Verificación: make verificar test → verde (0 errores, 4 avisos ajenos a B22; atlas OK; 277 pruebas, cobertura 97 %; sin `sleep` en las pruebas de B22)
+Criterios de la tarjeta: falta parte del 8 (los demás cumplidos: 1-7 y 9)
+  1 ✓ config/limites.py rechaza ausentes, bool, decimales, 0, negativos, minimo>maximo nombrando la clave; sin defaults.
+  2 ✓ valida antes de escribir; catálogo→job store con compensación (probada en programar y pausar); orden documentado.
+  3 ✓ id `ingesta:<origen_id>`, replace_existing, ajuste idempotente. Eliminar origen: no existe API en Repositorio; lo cubre la reconciliación de huérfanos (nota para B23).
+  4 ✓ start(paused) → sincronizar → resume; los trabajos sin cambio conservan próxima ejecución (probado con SQLite real reabierta).
+  5 ✓ func por ruta + kwargs primitivos (`clave_dependencias`, `origen_id`); comprobado tras reconstruir desde el store.
+  6 ✓ max_instances=1, coalesce=True y misfire de Configuracion comprobados sobre el trabajo real; despacho `tipo="programada"` una vez.
+  7 ✓ fallo de factoría → Ejecucion `error` vía FuentePerezosa; origen inexistente sube al scheduler; el trabajo no se retira.
+  8 ✗ ver hallazgo 1.
+  9 ✓ puertos inyectables y reloj falso; integración con store SQLite real, abierto/cerrado/reabierto.
+Checklist de lineamientos: ✓ 1-8 (arquitectura respetada: SQL solo en almacenamiento, `nucleo` sin SQL/HTTP; migración 3 nueva sin editar las aplicadas; pickle solo de primitivos)
+Hallazgos:
+ 1. (BLOQUEANTE) Criterio 8 / P09 no probado para `tamano_maximo_fuente`: `test_tamano_maximo_fuente_cambia_el_limite_inyectado_en_fuente_archivo`
+    (tests/unit/test_configuracion.py) solo compara el atributo privado `fuente._tamano_maximo` con el valor leído; no comprueba
+    que FuenteArchivo acepte un tamaño igual al límite y rechace límite+1, ni que al cambiar la clave cambie ese rechazo/aceptación.
+    El criterio pide «cambia el rechazo/aceptación» y «ambos extremos inclusivos y valores inmediatamente fuera»; para la frecuencia sí
+    está (test_lee_los_dos_limites…). Añadir una prueba de comportamiento sin red (fixture o fichero local) de FuenteArchivo con
+    límite N: N bytes → acepta, N+1 → rechaza, y tras cambiar la clave a otro valor el corte se mueve.
+ 2. (menor) La prueba de coalescencia en test_programador.py es tautológica: `TrabajosFalsos.disparar` coalesce por construcción.
+    El criterio 6 queda cubierto por la aserción `job.coalesce is True` sobre el trabajo real; conviene retirar o renombrar la
+    prueba fake para que no aparente cubrir coalescencia.
+ 3. (menor) trabajos.py al 88 %: sin probar `update_job`, `remove_all_jobs` ni la limpieza de trabajos irrecuperables (borra filas;
+    merece una prueba con un `estado` corrupto en `job_programado`).
+ 4. (menor) `Programador.iniciar`: si `sincronizar` lanza (p. ej. `frecuencia_minima` ausente, NFR6), el puerto ya quedó arrancado
+    en pausa y no se cierra. Cerrar en el `except` y relanzar.
+ 5. (menor) `_compensar` puede enmascarar la excepción original si la propia restauración falla; usar `raise … from` / registrar ambas.
+ 6. (menor) La clave `misfire_gracia_segundos` es nueva en Configuracion y no figura en `definicion-tecnica.md` §Modelo de datos
+    (fichero no editable por el Desarrollador: nota para el Coordinador/PO). Sin cambio en B22.
+ 7. (nota para B23) La composición debe leer `leer_misfire_gracia`/`leer_tamano_maximo_fuente`, registrar dependencias y elegir
+    cuándo se crea el AlmacenTrabajosSQLite; y decidir si `ejecutar_ingesta_programada` debe omitir orígenes pausados en carrera.
+Veredicto: CAMBIOS
 ```
 
 ## Cambios
