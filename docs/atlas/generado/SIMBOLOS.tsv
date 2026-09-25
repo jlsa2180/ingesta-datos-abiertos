@@ -1,12 +1,12 @@
 simbolo	tipo	ruta	linea	subsistema
 _VistaArchivo	clase	src/ingesta/fuentes/ckan.py	255	fuentes
-abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	181	almacenamiento
+abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	186	almacenamiento
 AlmacenTrabajosSQLite	clase	src/ingesta/almacenamiento/trabajos.py	19	almacenamiento
 aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	175	almacenamiento
 CampoRegistro	clase	src/ingesta/almacenamiento/modelos.py	113	almacenamiento
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	49	almacenamiento
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
-columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	72	almacenamiento
+columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	77	almacenamiento
 ConfiguracionArchivo	clase	src/ingesta/fuentes/_config_archivo.py	34	fuentes
 ConfiguracionCkan	clase	src/ingesta/fuentes/_config_ckan.py	54	fuentes
 ConfiguracionDescubrimiento	clase	src/ingesta/fuentes/_config_ckan.py	44	fuentes
@@ -15,7 +15,7 @@ DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	60	nucleo
 DependenciasEjecucion	clase	src/ingesta/nucleo/programador.py	45	nucleo
-Destino	clase	src/ingesta/almacenamiento/destino.py	137	almacenamiento
+Destino	clase	src/ingesta/almacenamiento/destino.py	142	almacenamiento
 DestinoCsv	clase	src/ingesta/almacenamiento/destino_csv.py	76	almacenamiento
 DestinoRegistro	clase	src/ingesta/almacenamiento/modelos.py	26	almacenamiento
 DestinoSqliteInterna	clase	src/ingesta/almacenamiento/destino_sqlite.py	96	almacenamiento
@@ -35,9 +35,9 @@ ErrorRecurso	clase	src/ingesta/fuentes/_config_ckan.py	38	fuentes
 ErrorRed	clase	src/ingesta/fuentes/_config.py	39	fuentes
 ErrorRespuesta	clase	src/ingesta/fuentes/_config.py	47	fuentes
 ErrorTamano	clase	src/ingesta/fuentes/_config_archivo.py	29	fuentes
-escribir_csv	funcion	src/ingesta/almacenamiento/destino.py	81	almacenamiento
+escribir_csv	funcion	src/ingesta/almacenamiento/destino.py	86	almacenamiento
 EscrituraCsv	clase	src/ingesta/almacenamiento/destino_csv.py	13	almacenamiento
-EscrituraDestino	clase	src/ingesta/almacenamiento/destino.py	93	almacenamiento
+EscrituraDestino	clase	src/ingesta/almacenamiento/destino.py	98	almacenamiento
 EscrituraSqlite	clase	src/ingesta/almacenamiento/destino_sqlite.py	21	almacenamiento
 EventoRutaExtraccion	clase	src/ingesta/catalogo/rutas.py	15	catalogo
 FilaDatos	clase	src/ingesta/almacenamiento/modelos.py	17	almacenamiento
@@ -88,5 +88,5 @@ validar_descubrimiento	funcion	src/ingesta/fuentes/_config_ckan.py	79	fuentes
 validar_intervalo_frecuencia	funcion	src/ingesta/config/limites.py	82	config
 valor_csv	funcion	src/ingesta/fuentes/_celdas_archivo.py	14	fuentes
 valor_xlsx	funcion	src/ingesta/fuentes/_celdas_archivo.py	19	fuentes
-VersionAEscribir	clase	src/ingesta/almacenamiento/destino.py	24	almacenamiento
+VersionAEscribir	clase	src/ingesta/almacenamiento/destino.py	29	almacenamiento
 VersionRegistro	clase	src/ingesta/almacenamiento/modelos.py	169	almacenamiento
