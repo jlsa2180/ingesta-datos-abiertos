@@ -1,6 +1,6 @@
 # B22 — Scheduler por origen con configuración parametrizable
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 7
@@ -87,6 +87,19 @@ Hallazgos:
 Veredicto: CAMBIOS
 ```
 
+```
+Corrección tras ronda 1 · Desarrollador · Claude Sonnet 5   (rama feat/B22-scheduler-por-origen)
+ 1. Corregido: tests/unit/test_configuracion.py prueba ahora el comportamiento de FuenteArchivo sin red (respx): N bytes acepta,
+    N+1 lanza ErrorTamano, y al cambiar `tamano_maximo_fuente` en Configuracion el corte se mueve (1025 pasa a aceptarse; 2049 se rechaza).
+ 2. Corregido: la prueba con TrabajosFalsos ya no dice cubrir la coalescencia; el criterio 6 la cubre `job.coalesce is True` sobre el trabajo real.
+ 3. Corregido: prueba de integración de `update_job`, `remove_all_jobs` y borrado de trabajos irrecuperables (estado corrupto).
+ 4. Corregido: `Programador.iniciar` cierra el puerto si la reconciliación falla y relanza el error (con prueba).
+ 5. Corregido: `_compensar` registra su propio fallo y deja subir el error original del job store (con prueba).
+ 6. No aplicado (corresponde al Coordinador): `misfire_gracia_segundos` en definicion-tecnica.md §Modelo de datos.
+ 7. Nota para B23: leer `leer_misfire_gracia`/`leer_tamano_maximo_fuente`, registrar dependencias, crear el AlmacenTrabajosSQLite y decidir
+    si `ejecutar_ingesta_programada` omite orígenes pausados en carrera.
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
@@ -109,3 +122,5 @@ Veredicto: CAMBIOS
   ⏱ proceso: 15 min · 📖 leídos: ESTADO, B22, definición técnica (scheduler/modelo), P09, SUB-nucleo, SUB-fuentes, API-nucleo-ejecutar-ingesta, configuración y modelos actuales · ⚠️ fricción: APScheduler persistente no debe pickle-ar objetos con conexiones; el brief ahora exige un entrypoint importable con argumentos primitivos
 - 2026-09-24 · Implementada la tarjeta completa. Decisiones: job store propio (`AlmacenTrabajosSQLite` sobre la tabla `job_programado` de la migración 3) en lugar del extra SQLAlchemy de APScheduler — evita una dependencia nueva y mantiene el SQL solo en `almacenamiento`; el arranque hace `start(paused=True)` → reconcilia → `resume()`, así ningún disparo se acepta antes de reconciliar; compensación catálogo→store con restauración del estado previo. El test de integración se llama `test_programador_persistente.py` (no `test_programador.py` como decía el brief): pytest no admite dos ficheros con el mismo basename sin paquetizar `tests/`. Siguiente: B23 (web) compone el scheduler real y registra las dependencias al arrancar.
   ⏱ proceso: 95 min · 📖 leídos: B22, SUB-nucleo, SUB-almacenamiento, INTERFACES, CONTRATOS, DEPENDENCIAS, definición técnica §Arquitectura/§Modelo de datos, plan-pruebas P09, fuente del job store de APScheduler, código de ejecutor/repositorio/_catalogo/migraciones · ⚠️ fricción: APScheduler solo escribe en el store con el scheduler iniciado (las altas previas quedan pendientes); el nombre duplicado de ficheros de prueba obligó a renombrar el de integración
+- 2026-09-24 · Retomada tras la ronda 1 (CAMBIOS): corregidos el bloqueante 1 y los menores 2-5; el 6 queda para el Coordinador y el 7 es nota para B23. De vuelta En revisión.
+  ⏱ proceso: 25 min · 📖 leídos: B22 (ronda 1), programador.py, trabajos.py, archivo.py, test_archivo.py · ⚠️ fricción: ninguna
