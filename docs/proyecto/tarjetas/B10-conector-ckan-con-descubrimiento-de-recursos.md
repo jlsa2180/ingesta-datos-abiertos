@@ -60,6 +60,18 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa (integración externa)   Commit/rama revisada: d8b447d · feat/B10-conector-ckan (main...HEAD)
+Verificación: make verificar test → verde (355 pruebas; ckan.py, _config_ckan.py y _sobre_ckan.py al 100 %)
+Criterios de la tarjeta: cumplidos 1-9 (el 3 con la salvedad del hallazgo 1)
+Checklist de lineamientos: ✓ 1-8 (sin importar almacenamiento/sqlite3; ficheros < 400 líneas; sin red real: respx + fixtures sintéticas documentadas en README)
+Hallazgos:
+1. (menor) Crit. 3 pide validar la configuración completa antes de consultar CKAN, pero las claves exclusivas de formato de la sección `archivo` (p. ej. `hoja` con un recurso CSV, `separador` con XLSX) solo se rechazan tras `package_show`. Está documentado en CONTRACT-ckan-declarativa y es inevitable para esa combinación, pero la config queda validada "a medias" hasta entonces; conviene reflejarlo en el criterio o en LIMITACIONES.
+2. (menor) Crit. 7: los mensajes de error incluyen `url_base` tal cual y `_url_base_de` no rechaza credenciales embebidas (`https://user:pass@host`), que acabarían en `ErrorRed/ErrorHttp/ErrorConfiguracion`. Igual patrón que B09 (json_api), por lo que es deuda compartida: enmascarar userinfo en mensajes (nota para B09/B10 posterior).
+3. (menor) La prueba de delegación (`test_la_descarga_y_el_parseo_se_delegan_en_fuentearchivo`) compara la salida con la de una FuenteArchivo directa, lo que demuestra equivalencia y ausencia de parser propio, pero no espía la construcción de la vista; aceptable, cubierta además por límite de tamaño, contexto auditado y timeout.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
