@@ -1,6 +1,6 @@
 # B22 — Scheduler por origen con configuración parametrizable
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 7
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
 INICIO: 2026-09-24
-CIERRE: —
+CIERRE: 2026-09-24
 RAMA: feat/B22-scheduler-por-origen
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-24
 VERSION: —
 
 <!--
