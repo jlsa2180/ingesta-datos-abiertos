@@ -9,13 +9,13 @@
 | almacenamiento | 12 | 0 |
 | catalogo | 2 | 0 |
 | config | 2 | 0 |
-| fuentes | 6 | 0 |
+| fuentes | 9 | 0 |
 | nucleo | 4 | 0 |
 | paquete | 1 | 0 |
-| pruebas | 0 | 32 |
+| pruebas | 0 | 41 |
 | web | 1 | 0 |
 
-Símbolos públicos: 77 · Dependencias internas: 2 · Relaciones prueba→código: 2
+Símbolos públicos: 91 · Dependencias internas: 2 · Relaciones prueba→código: 3
 
 ## Dependencias entre subsistemas
 

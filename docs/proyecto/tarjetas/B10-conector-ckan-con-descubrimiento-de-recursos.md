@@ -1,19 +1,19 @@
 # B10 — Conector: CKAN con descubrimiento de recursos
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 8
 CUBRE: O1
 PRUEBAS: P11
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-09-24
+CIERRE: 2026-09-24
+RAMA: feat/B10-conector-ckan
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-24
 VERSION: —
 
 <!--
@@ -60,14 +60,47 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa (integración externa)   Commit/rama revisada: d8b447d · feat/B10-conector-ckan (main...HEAD)
+Verificación: make verificar test → verde (355 pruebas; ckan.py, _config_ckan.py y _sobre_ckan.py al 100 %)
+Criterios de la tarjeta: cumplidos 1-9 (el 3 con la salvedad del hallazgo 1)
+Checklist de lineamientos: ✓ 1-8 (sin importar almacenamiento/sqlite3; ficheros < 400 líneas; sin red real: respx + fixtures sintéticas documentadas en README)
+Hallazgos:
+1. (menor) Crit. 3 pide validar la configuración completa antes de consultar CKAN, pero las claves exclusivas de formato de la sección `archivo` (p. ej. `hoja` con un recurso CSV, `separador` con XLSX) solo se rechazan tras `package_show`. Está documentado en CONTRACT-ckan-declarativa y es inevitable para esa combinación, pero la config queda validada "a medias" hasta entonces; conviene reflejarlo en el criterio o en LIMITACIONES.
+2. (menor) Crit. 7: los mensajes de error incluyen `url_base` tal cual y `_url_base_de` no rechaza credenciales embebidas (`https://user:pass@host`), que acabarían en `ErrorRed/ErrorHttp/ErrorConfiguracion`. Igual patrón que B09 (json_api), por lo que es deuda compartida: enmascarar userinfo en mensajes (nota para B09/B10 posterior).
+3. (menor) La prueba de delegación (`test_la_descarga_y_el_parseo_se_delegan_en_fuentearchivo`) compara la salida con la de una FuenteArchivo directa, lo que demuestra equivalencia y ausencia de parser propio, pero no espía la construcción de la vista; aceptable, cubierta además por límite de tamaño, contexto auditado y timeout.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: conector `ckan` (`FuenteCkan`, `src/ingesta/fuentes/ckan.py`): descubrimiento de
+  datasets y recursos con `package_search` (`descubrir(url_base, consulta, limite)`, base sin
+  endpoint `/api/3/action`, registros inmutables con ids, nombres/títulos, formato, URL e
+  indicador de compatibilidad; solo CSV/XLSX seleccionables, los demás conservados para
+  mostrarlos) e ingesta declarativa de un recurso por identidad estable (`dataset_id` +
+  `resource_id`, nunca posición, título ni URL): cada `leer` resuelve la URL vigente con
+  `package_show?id=` y rechaza con el error propio `ErrorRecurso` (recurso ausente, duplicado,
+  sin URL absoluta o formato no CSV/XLSX) antes de descargar nada. La sección `archivo` de
+  `configuracion_extraccion` acepta las opciones declarativas de B13, validadas con los
+  propios validadores de B13. Toda la descarga, límites y parseo se delegan en `FuenteArchivo`
+  con la vista `archivo_csv|archivo_excel` del mismo origen (mismo cliente, catálogo,
+  actor/motivación/origen del cambio, timeout de cortesía y `tamano_maximo_fuente`): los
+  registros son exactamente los canónicos de B13 y el mapeo llega al catálogo auditado.
+- Impacto en comportamiento: un origen de tipo `ckan` ya se registra e ingerirá de punta a
+  punta (B23 lo instanciará por tipo; B22 lo programa sin cambios); no hay autenticación,
+  DataStore ni paginación del portal completo (ver LIMIT-fuentes-ckan-alcance); contribuye a
+  P11 sin declararla completa.
+- Atlas actualizado: generado · subsistemas/fuentes.md · INTERFACES (INTF-nucleo-fuente con
+  FuenteCkan) · CONTRATOS (nuevo CONTRACT-ckan-declarativa) · LIMITACIONES (nueva
+  LIMIT-fuentes-ckan-alcance)
+- Pruebas: `tests/integracion/test_ckan.py` (74 casos con `respx` y fixtures HDX sintéticas),
+  `tests/e2e/test_ingesta_ckan.py` (descubre, ingesta con SQLite temporal, tipos en destino,
+  historial auditado, segundo ciclo con URL nueva); cobertura 100 % en `ckan.py`,
+  `_config_ckan.py` y `_sobre_ckan.py`; sin red real en ninguna prueba.
 
 ## Notas
 
@@ -75,3 +108,5 @@ Veredicto: pendiente
 
 - 2026-09-24 · Preparada en Listo. Dependencias confirmadas: B13 es la única vía de descarga/parseo del recurso; B30 aporta auditoría; B09 aporta convenciones, no una capa HTTP a reutilizar. El `resource_id` es la identidad estable y `package_show` resuelve su URL vigente en cada ejecución.
   ⏱ proceso: 15 min · 📖 leídos: ESTADO, B10, SUB-fuentes, interfaces, contratos de B09/B13, P11, inventario #2, fixture HDX y dependencias · ⚠️ fricción: el brief original no distinguía descubrimiento de ejecución ni fijaba una identidad estable del recurso
+- 2026-09-24 · Implementada y pasada a En revisión. `FuenteCkan` delega en una `FuenteArchivo` interna (límite y contexto validados una sola vez, en B13); el formato del recurso solo se conoce tras `package_show`, así que la sección `archivo` se valida antes de HTTP en lo independiente del formato y la exclusividad CSV/XLSX la rechaza archivo al construir la vista (documentado en CONTRACT-ckan-declarativa); el sobre CKAN y el parseo del descubrimiento viven en el privado `_sobre_ckan.py` para no superar el límite de 400 líneas. Fixtures HDX sintéticas (sin regrabar, como pide el brief). Sigue: revisión del Validador.
+  ⏱ proceso: 95 min · 📖 leídos: ficha del rol, SUB-fuentes, INTF-nucleo-fuente y INTF-catalogo-rutas-extraccion, CONTRACT-json-api-declarativa y CONTRACT-archivo-declarativa, test_archivo/test_json_api (patrones), e2e de archivo, P11 e inventario #2 · ⚠️ fricción: las rutas de respx devuelven 200 vacío si se redeclaran para inspeccionarlas (hay que conservar la ruta devuelta al registrarla)

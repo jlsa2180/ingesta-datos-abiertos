@@ -11,11 +11,9 @@
 
 —
 
-## Listo (1/5)
+## Listo (0/5)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B10](tarjetas/B10-conector-ckan-con-descubrimiento-de-recursos.md) | Conector: CKAN con descubrimiento de recursos | funcionalidad | F01 | O1 | P11 | — | 2026-09-16 | — | — |  |
+—
 
 ## Backlog (13)
 
@@ -35,7 +33,7 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (8)
+## Hecho (9)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -47,6 +45,7 @@
 | [B09](tarjetas/B09-conector-api-json-generica-con-configuracion-decla.md) | Conector: API JSON genérica con configuración declarativa | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B13](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md) | Conector: descarga de ficheros CSV/Excel | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B22](tarjetas/B22-scheduler-por-origen-con-configuracion-parametriza.md) | Scheduler por origen con configuración parametrizable | funcionalidad | F01 | O1, NFR6 | P09 | GLM 5.3 Flash | 2026-09-21 | 2026-09-24 | 2026-09-24 | ✓ |
+| [B10](tarjetas/B10-conector-ckan-con-descubrimiento-de-recursos.md) | Conector: CKAN con descubrimiento de recursos | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
 
 ## Histórico
 

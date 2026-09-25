@@ -1,0 +1,27 @@
+{
+  "help": "https://hdx.test/api/3/action/help?name=package_show",
+  "success": true,
+  "result": {
+    "id": "hdx-centros-salud",
+    "name": "centros-de-salud",
+    "title": "Centros de salud en funcionamiento",
+    "resources": [
+      {
+        "id": "recurso-centros-xlsx",
+        "name": "centros_salud",
+        "title": "Centros de salud (XLSX)",
+        "format": "XLSX",
+        "mimetype": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "url": "https://hdx.test/recursos/centros_salud.xlsx"
+      },
+      {
+        "id": "recurso-meta-zip",
+        "name": "metadatos",
+        "title": "Metadatos del dataset (ZIP)",
+        "format": "ZIP",
+        "mimetype": "application/zip",
+        "url": "https://hdx.test/recursos/metadatos.zip"
+      }
+    ]
+  }
+}

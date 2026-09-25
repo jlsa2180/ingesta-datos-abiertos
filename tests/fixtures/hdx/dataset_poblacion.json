@@ -1,0 +1,27 @@
+{
+  "help": "https://hdx.test/api/3/action/help?name=package_show",
+  "success": true,
+  "result": {
+    "id": "hdx-poblacion-salud",
+    "name": "poblacion-y-salud-pais",
+    "title": "Población y salud por país",
+    "resources": [
+      {
+        "id": "recurso-zonas-shp",
+        "name": "zonas_salud",
+        "title": "Zonas de salud (SHP)",
+        "format": "SHP",
+        "mimetype": "application/x-zipped-shp",
+        "url": "https://hdx.test/recursos/zonas_salud.zip"
+      },
+      {
+        "id": "recurso-poblacion-csv",
+        "name": "poblacion_2023",
+        "title": "Población 2023 (CSV)",
+        "format": "CSV",
+        "mimetype": "text/csv",
+        "url": "https://hdx.test/recursos/poblacion_2023.csv"
+      }
+    ]
+  }
+}

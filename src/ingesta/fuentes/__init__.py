@@ -18,17 +18,26 @@ from ._config import (
     Paginacion,
     validar_configuracion,
 )
+from ._sobre_ckan import DatasetDescubierto, RecursoDescubierto
 from .archivo import (
     ConfiguracionArchivo,
     ErrorTamano,
     FuenteArchivo,
     OrigenArchivo,
 )
+from .ckan import (
+    ConfiguracionCkan,
+    ErrorRecurso,
+    FuenteCkan,
+    OrigenCkan,
+)
 from .json_api import MOTIVACION_AUTOMATICA, FuenteJsonApi
 
 __all__ = [
     "ConfiguracionArchivo",
+    "ConfiguracionCkan",
     "ConfiguracionJsonApi",
+    "DatasetDescubierto",
     "ErrorConfiguracion",
     "ErrorDato",
     "ErrorHttp",
@@ -36,12 +45,16 @@ __all__ = [
     "ErrorPaginacion",
     "ErrorRed",
     "ErrorRespuesta",
+    "ErrorRecurso",
     "ErrorTamano",
     "FuenteArchivo",
+    "FuenteCkan",
     "FuenteJsonApi",
     "MOTIVACION_AUTOMATICA",
     "OrigenArchivo",
+    "OrigenCkan",
     "OrigenJsonApi",
     "Paginacion",
+    "RecursoDescubierto",
     "validar_configuracion",
 ]

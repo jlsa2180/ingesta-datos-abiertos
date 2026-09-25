@@ -1,3 +1,4 @@
 prueba	subsistema	prueba_a
 tests/integracion/test_archivo.py	pruebas	src/ingesta/fuentes/_celdas_archivo.py
+tests/integracion/test_ckan.py	pruebas	src/ingesta/fuentes/ckan.py
 tests/unit/test_fachada_repositorio.py	pruebas	src/ingesta/almacenamiento/repositorio.py
