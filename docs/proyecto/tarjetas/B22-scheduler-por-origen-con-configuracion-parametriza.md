@@ -1,6 +1,6 @@
 # B22 — Scheduler por origen con configuración parametrizable
 
-ESTADO: En revisión
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 7
