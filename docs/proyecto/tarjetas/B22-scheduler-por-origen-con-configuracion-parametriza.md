@@ -1,6 +1,6 @@
 # B22 — Scheduler por origen con configuración parametrizable
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 7
@@ -65,9 +65,13 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: subsistema `config` (`src/ingesta/config/limites.py`): convierte los valores de la entidad `Configuracion` a tipos de dominio y valida la forma canónica de los intervalos —entero positivo en segundos como texto decimal— rechazando ausentes, booleanos, decimales, cero, negativos y `frecuencia_minima > frecuencia_maxima` con errores que nombran la clave; lee `frecuencia_minima`, `frecuencia_maxima`, `tamano_maximo_fuente` y la nueva `misfire_gracia_segundos`, sin valores por defecto ni límites en duro (NFR6, P09).
+- Añadido: `Programador` (`src/ingesta/nucleo/programador.py`): programación por origen con exactamente un trabajo persistido por origen activo e id estable `ingesta:<origen_id>`; reconciliación completa contra el catálogo al arrancar (crea ausentes, reprograma frecuencias distintas, retira huérfanos e inactivos, descarta los no reconciliables sin bloquear al resto), arranque en pausa → reconcilia → reanuda (los disparos solo se aceptan con el store ya reconciliado), conservación de la próxima ejecución de los trabajos sin cambio (un reinicio no ejecuta dos veces), API `programar`/`pausar`/`reactivar` que validan límites inclusivos antes de tocar el catálogo y compensan si el job store falla, y `PuertoTrabajos` inyectable (adaptador `TrabajosApscheduler` con `max_instances=1`, coalescencia y `misfire_gracia` de `Configuracion`).
+- Añadido: `AlmacenTrabajosSQLite` (`src/ingesta/almacenamiento/trabajos.py`): job store de APScheduler 3.x sobre la SQLite interna (tabla `job_programado`, migración 3 nueva; sin dependencia SQLAlchemy), con conexión y cerrojo propios para el hilo del scheduler y limpieza de trabajos irrecuperables.
+- Añadido: `ejecutar_ingesta_programada` (punto de entrada persistido: función por ruta de importación y argumentos primitivos `clave_dependencias`+`origen_id`), con registro en proceso de `DependenciasEjecucion` (repositorio + factoría de fuentes inyectadas): el job store nunca serializa conexiones ni conectores; un fallo de ingesta queda como `Ejecucion` en `error` (tipo `programada`) y no elimina el trabajo ni afecta a otros orígenes.
+- Añadido: `Repositorio.origenes()` (listado para reconciliar) y `Repositorio.cambiar_programacion()` (persistencia de `programacion_activa`/`frecuencia`); dependencia DEP-apscheduler documentada (ya estaba en pyproject, sin extra SQLAlchemy); pruebas `tests/unit/test_configuracion.py` (P09), `tests/unit/test_programador.py` y `tests/integracion/test_programador_persistente.py` (scheduler y reloj falsos y store SQLite real, sin `sleep`).
+- Impacto en comportamiento: los orígenes con `programacion_activa=true` y `frecuencia` canónica (p. ej. `"3600"`) se ingestan periódicamente con `tipo="programada"` al arrancar el proceso con el scheduler compuesto; las frecuencias de texto no numérico que hubiera en BD quedan sin programar (descartadas con motivo en el resumen) hasta corregirse. P11 sigue pendiente de aceptación manual.
+- Atlas actualizado: generado · subsistemas/nucleo.md · subsistemas/config.md (nueva) · subsistemas/almacenamiento.md · INTERFACES (API-nucleo-programador, API-config-limites, INTF-nucleo-trabajos, API-almacenamiento-repositorio, API-nucleo-ejecutar-ingesta) · CONTRATOS (CONTRACT-programacion-persistente) · DEPENDENCIAS (DEP-apscheduler y reglas internas) · INDEX · FLUJOS
 
 ## Notas
 
@@ -76,3 +80,5 @@ Veredicto: pendiente
 - 2026-09-21 · Nueva en la migración.
 - 2026-09-24 · Preparada en Listo tras B13. La persistencia del job no puede serializar conexiones ni conectores: el job guarda solo identidad estable y la composición del proceso aporta las dependencias antes de arrancar.
   ⏱ proceso: 15 min · 📖 leídos: ESTADO, B22, definición técnica (scheduler/modelo), P09, SUB-nucleo, SUB-fuentes, API-nucleo-ejecutar-ingesta, configuración y modelos actuales · ⚠️ fricción: APScheduler persistente no debe pickle-ar objetos con conexiones; el brief ahora exige un entrypoint importable con argumentos primitivos
+- 2026-09-24 · Implementada la tarjeta completa. Decisiones: job store propio (`AlmacenTrabajosSQLite` sobre la tabla `job_programado` de la migración 3) en lugar del extra SQLAlchemy de APScheduler — evita una dependencia nueva y mantiene el SQL solo en `almacenamiento`; el arranque hace `start(paused=True)` → reconcilia → `resume()`, así ningún disparo se acepta antes de reconciliar; compensación catálogo→store con restauración del estado previo. El test de integración se llama `test_programador_persistente.py` (no `test_programador.py` como decía el brief): pytest no admite dos ficheros con el mismo basename sin paquetizar `tests/`. Siguiente: B23 (web) compone el scheduler real y registra las dependencias al arrancar.
+  ⏱ proceso: 95 min · 📖 leídos: B22, SUB-nucleo, SUB-almacenamiento, INTERFACES, CONTRATOS, DEPENDENCIAS, definición técnica §Arquitectura/§Modelo de datos, plan-pruebas P09, fuente del job store de APScheduler, código de ejecutor/repositorio/_catalogo/migraciones · ⚠️ fricción: APScheduler solo escribe en el store con el scheduler iniciado (las altas previas quedan pendientes); el nombre duplicado de ficheros de prueba obligó a renombrar el de integración
