@@ -33,8 +33,8 @@ class FuenteDeFilas:
 class TrabajosFalsos:
     """Doble de ``PuertoTrabajos``: altas en memoria con próxima ejecución del reloj falso.
 
-    ``disparar`` simula el vencimiento (los vencimientos acumulados se coalescen: una
-    llamada, una ejecución, igual que ``coalesce=True``) y traga la excepción como hace
+    ``disparar`` simula un vencimiento (una llamada, una ejecución; la política de coalescencia
+    se comprueba sobre el trabajo real, no aquí) y traga la excepción como hace
     el scheduler real, que la registra por su log y sigue con los demás trabajos.
     """
 
@@ -295,7 +295,7 @@ def test_disparar_ejecuta_exactamente_una_ingesta_programada(repo, trabajos):
     ).fetchall()
     assert [(fila["tipo"], fila["resultado"]) for fila in filas] == [
         ("programada", "ok_con_cambios")
-    ]  # una llamada al vencimiento, una ejecución (coalescida)
+    ]  # una llamada al vencimiento, una ejecución (la coalescencia real: test de integración)
 
 
 def test_fallo_de_la_factoria_queda_en_ejecucion_y_no_afecta_a_otros(repo, trabajos):
@@ -342,3 +342,35 @@ def test_registrar_dependencias_reemplaza_por_clave(repo):
     dependencias = DependenciasEjecucion(repositorio=repo, factoria_fuentes=lambda o: None)
     registrar_dependencias(CLAVE, dependencias)
     assert dependencias_registradas(CLAVE) is dependencias
+
+
+def test_si_la_reconciliacion_inicial_falla_el_puerto_no_queda_arrancado(repo, trabajos):
+    crear_activo(repo, "a")
+    repo.conexion.execute("DELETE FROM configuracion WHERE clave = 'frecuencia_minima'")
+
+    with pytest.raises(ValueError, match="frecuencia_minima"):
+        programador(repo, trabajos).iniciar()
+
+    assert trabajos.iniciado is False  # cerrado en el except: sin scheduler huérfano
+    assert trabajos.reanudado is False
+
+
+def test_si_la_compensacion_tambien_falla_sube_el_error_original(repo, trabajos, caplog):
+    origen = repo.crear_origen("a", "json_api", programacion_activa=False, frecuencia=None)
+    trabajos.fallar_al_añadir.add(id_trabajo(origen.id))
+
+    gestor = programador(repo, trabajos)
+    cambiar = repo.cambiar_programacion
+    llamadas = []
+
+    def cambiar_y_romper(*args, **kwargs):
+        llamadas.append(1)
+        if len(llamadas) == 2:  # la segunda es la compensación
+            raise OSError("catálogo caído")
+        return cambiar(*args, **kwargs)
+
+    repo.cambiar_programacion = cambiar_y_romper
+    with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError, match="job store caído"):
+        gestor.programar(origen.id, "600")
+
+    assert any("compensación" in r.getMessage() for r in caplog.records)

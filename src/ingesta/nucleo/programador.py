@@ -246,8 +246,14 @@ class Programador:
         """
         registrar_dependencias(self._clave, self._dependencias)
         self._trabajos.start()
-        resumen = self.sincronizar()
-        self._trabajos.reanudar()
+        try:
+            resumen = self.sincronizar()
+            self._trabajos.reanudar()
+        except BaseException:
+            # no dejar el puerto arrancado en pausa si la reconciliación no pudo completarse
+            with suppress(Exception):
+                self._trabajos.close()
+            raise
         return resumen
 
     def cerrar(self) -> None:
@@ -369,6 +375,10 @@ class Programador:
 
     def _compensar(self, origen_id: str, previa: tuple[bool, str | None]) -> None:
         """Restaura la programación previa del origen si el job store falló a posteriori."""
-        self._repositorio.cambiar_programacion(
-            origen_id, programacion_activa=previa[0], frecuencia=previa[1]
-        )
+        try:
+            self._repositorio.cambiar_programacion(
+                origen_id, programacion_activa=previa[0], frecuencia=previa[1]
+            )
+        except Exception:
+            # el error original del job store sigue siendo la causa: no lo enmascares
+            REGISTRO.exception("La compensación del origen %s también falló", origen_id)

@@ -1,7 +1,10 @@
 # P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
 # el comportamiento, sin tocar código. Sin SQL: el lector de claves es un doble en memoria.
 
+from types import SimpleNamespace
+
 import pytest
+from httpx import Response
 
 from ingesta.config import (
     CLAVE_FRECUENCIA_MINIMA,
@@ -15,7 +18,7 @@ from ingesta.config import (
     leer_tamano_maximo_fuente,
     validar_intervalo_frecuencia,
 )
-from ingesta.fuentes import FuenteArchivo
+from ingesta.fuentes import ErrorTamano, FuenteArchivo
 
 
 class ConfiguracionEnMemoria:
@@ -94,14 +97,42 @@ def test_cambiar_un_limite_cambia_la_aceptacion_sin_tocar_codigo():
 # -- tamano_maximo_fuente: el límite que se inyecta en FuenteArchivo (P09)
 
 
-def test_tamano_maximo_fuente_cambia_el_limite_inyectado_en_fuente_archivo():
+URL_ARCHIVO = "https://fuente.test/datos.csv"
+
+
+def contenido_de(n_bytes: int) -> bytes:
+    """Un CSV válido de exactamente ``n_bytes`` (cabecera + una fila con relleno)."""
+    base = b"a\n"
+    return base + b"x" * (n_bytes - len(base))
+
+
+def descargar(respx_mock, fuente: FuenteArchivo, n_bytes: int) -> list:
+    respx_mock.get(URL_ARCHIVO).mock(return_value=Response(200, content=contenido_de(n_bytes)))
+    origen = SimpleNamespace(
+        id="o1",
+        tipo="archivo_csv",
+        url=URL_ARCHIVO,
+        configuracion_extraccion={},
+        cortesia={},
+    )
+    return list(fuente.leer(origen))
+
+
+def test_tamano_maximo_fuente_de_configuracion_mueve_el_corte_de_fuente_archivo(respx_mock):
     config = ConfiguracionEnMemoria(tamano_maximo_fuente="1024")
-    limite = leer_tamano_maximo_fuente(config)
-    fuente = FuenteArchivo(tamano_maximo_fuente=limite)
-    assert fuente._tamano_maximo == 1024
-    config.valores[CLAVE_TAMANO_MAXIMO_FUENTE] = "2048"
-    fuente = FuenteArchivo(tamano_maximo_fuente=leer_tamano_maximo_fuente(config))
-    assert fuente._tamano_maximo == 2048  # otro valor de Configuracion, otro límite inyectado
+
+    def fuente() -> FuenteArchivo:
+        return FuenteArchivo(tamano_maximo_fuente=leer_tamano_maximo_fuente(config))
+
+    assert len(descargar(respx_mock, fuente(), 1024)) == 1  # N bytes: acepta
+    with pytest.raises(ErrorTamano):
+        descargar(respx_mock, fuente(), 1025)  # N+1: rechaza
+
+    config.valores[CLAVE_TAMANO_MAXIMO_FUENTE] = "2048"  # solo cambia Configuracion
+    assert len(descargar(respx_mock, fuente(), 1025)) == 1  # lo que antes se rechazaba
+    assert len(descargar(respx_mock, fuente(), 2048)) == 1
+    with pytest.raises(ErrorTamano):
+        descargar(respx_mock, fuente(), 2049)  # el corte se movió a 2048
 
 
 def test_tamano_maximo_fuente_rechaza_valores_que_fuente_archivo_rechazaria():

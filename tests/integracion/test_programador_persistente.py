@@ -223,3 +223,25 @@ def test_fuera_de_limites_el_store_real_no_recibe_nada(montaje):
     vigente = repo.origen(origen.id)
     assert vigente.programacion_activa is False
     assert vigente.frecuencia is None
+
+
+def test_el_almacen_actualiza_limpia_irrecuperables_y_vacia(montaje):
+    repo, fabricar = montaje
+    a = crear_activo(repo, "a")
+    b = crear_activo(repo, "b")
+    montado = fabricar()
+    montado.gestor.iniciar()
+    almacen = montado.scheduler._lookup_jobstore("default")
+
+    job = montado.scheduler.get_job(id_trabajo(a.id))
+    job.modify(max_instances=1, misfire_grace_time=30)  # pasa por update_job
+    assert almacen.lookup_job(id_trabajo(a.id)).misfire_grace_time == 30
+
+    repo.conexion.execute(
+        "UPDATE job_programado SET estado = ? WHERE id = ?", (b"no es un pickle", id_trabajo(b.id))
+    )
+    assert {j.id for j in almacen.get_all_jobs()} == {id_trabajo(a.id)}
+    assert set(filas_job(repo)) == {id_trabajo(a.id)}  # el corrupto se borró de la tabla
+
+    almacen.remove_all_jobs()
+    assert filas_job(repo) == {}
