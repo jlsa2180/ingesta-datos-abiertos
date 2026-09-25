@@ -100,6 +100,25 @@ Corrección tras ronda 1 · Desarrollador · Claude Sonnet 5   (rama feat/B22-sc
     si `ejecutar_ingesta_programada` omite orígenes pausados en carrera.
 ```
 
+```
+Ronda 2 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit revisado: 64058be · feat/B22-scheduler-por-origen (diff 38ff9bc..64058be)
+Verificación: make verificar test → verde (exit 0; 0 errores, 4 avisos ajenos a B22; atlas OK; 280 pruebas, cobertura 97 %)
+Criterios de la tarjeta: 1-9 cumplidos (el 8 queda cerrado con el hallazgo 1 de la ronda 1)
+Ronda 1, punto por punto:
+ 1 ✓ (era BLOQUEANTE) test_tamano_maximo_fuente_de_configuracion_mueve_el_corte_de_fuente_archivo prueba comportamiento real de FuenteArchivo
+    con respx (sin red): N bytes acepta, N+1 lanza ErrorTamano; al cambiar solo la clave a 2048 se acepta 1025 y 2048 y se rechaza 2049.
+    Ya no toca atributos privados. Reproducido: pasa.
+ 2 ✓ La prueba con TrabajosFalsos ya no afirma cubrir coalescencia; el criterio 6 se apoya en `job.coalesce is True` del trabajo real.
+ 3 ✓ Nueva prueba de integración: update_job (vía job.modify), limpieza de estado corrupto (fila borrada) y remove_all_jobs; trabajos.py 97 %.
+ 4 ✓ iniciar() cierra el puerto y relanza si la reconciliación falla; prueba con frecuencia_minima ausente (iniciado/reanudado False).
+ 5 ✓ _compensar registra su propio fallo y deja subir el error original del job store; prueba con caplog.
+ 6 Sin cambio, correcto: nota para el Coordinador (misfire_gracia_segundos en definicion-tecnica.md §Modelo de datos).
+ 7 Sin cambio: nota para B23.
+Checklist de lineamientos: ✓ 1-8 (el diff solo toca nucleo/programador.py, pruebas y tarjeta; reglas de arquitectura intactas)
+Hallazgos nuevos: ninguno.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
