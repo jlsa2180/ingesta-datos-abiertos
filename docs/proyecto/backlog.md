@@ -7,15 +7,16 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (2/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | tecnica | F01 | NFR5 | — | — | 2026-09-23 | — | — |  |
+| [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | tecnica | F01 | NFR5 | — | GLM 5.3 Flash | 2026-09-23 | 2026-09-27 | — |  |
+
+## Listo (1/5)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-21 | — | — |  |
 
 ## Backlog (13)

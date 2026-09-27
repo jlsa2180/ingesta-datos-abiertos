@@ -24,7 +24,7 @@ src/ingesta/fuentes/_config_ckan.py	fuentes	codigo	191	Configuración declarativ
 src/ingesta/fuentes/_config_tabla_html.py	fuentes	codigo	114	Configuración declarativa del conector tabla_html: errores, protocolos y la
 src/ingesta/fuentes/_robots.py	fuentes	codigo	104	Robot Exclusion Protocol para el conector tabla_html: el subconjunto mínimo de
 src/ingesta/fuentes/_sobre_ckan.py	fuentes	codigo	170	El sobre de la API CKAN: validación de `success`/`result`, parseo de los datasets
-src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	146	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
+src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	144	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
 src/ingesta/fuentes/archivo.py	fuentes	codigo	400	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
 src/ingesta/fuentes/ckan.py	fuentes	codigo	262	Conector ckan: descubre datasets y recursos de un portal CKAN (`package_search`)
 src/ingesta/fuentes/json_api.py	fuentes	codigo	301	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
@@ -75,6 +75,7 @@ tests/integracion/test_tabla_html.py	pruebas	prueba	668	B12: el conector tabla_h
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
 tests/unit/test_configuracion.py	pruebas	prueba	151	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
+tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_fachada_repositorio.py	pruebas	prueba	60	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
 tests/unit/test_hash.py	pruebas	prueba	126	P12: invariantes del hash con Hypothesis — determinismo, orden irrelevante y cambio de celda.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.

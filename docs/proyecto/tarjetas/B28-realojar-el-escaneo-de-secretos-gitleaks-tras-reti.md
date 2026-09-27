@@ -1,17 +1,17 @@
 # B28 — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 9
 CUBRE: NFR5
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-23
-INICIO: —
+INICIO: 2026-09-27
 CIERRE: —
-RAMA: —
+RAMA: feat/B28-gitleaks
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -104,9 +104,25 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Seguridad: `make secretos` (documentado en `make help`) escanea el historial Git completo con
+  gitleaks 8.21.2 —versión, plataforma y SHA-256 fijados en `tools/gitleaks.py`—, redacta los
+  valores en la salida y falla ante cualquier hallazgo; sin binario, falla cerrado con
+  instrucciones (o `GITLEAKS_BIN`). El binario solo se guarda en `.cache/` (ignorada por git).
+- Añadido: prueba canaria (`tests/unit/test_escaneo_secretos.py`) en un repositorio Git temporal:
+  detecta una credencial ficticia aleatoria (jamás versionada aquí), comprueba la redacción de la
+  salida y que una excepción deliberada `[allowlist]` (regla + ruta exacta, sintaxis 8.21.x) solo
+  excluye su ruta anclada. Sin red: si no hay binario cacheado, se omite avisando de `make secretos`.
+- Cambiado: `make test` ejecuta `secretos` antes de pytest, por lo que el pre-push del kit
+  (`make verificar test`) y el job `verificar` de GitHub Actions (sin cambios: ya usa
+  `fetch-depth: 0` y `make test`) bloquean secretos sin segundo gancho ni resultados subidos.
+- Eliminado: `.pre-commit-config.yaml`, inerte desde B19; sin reinstalar `pre-commit` y con
+  `core.hooksPath=ganchos` intacto (no hay referencias en Makefile, pyproject, uv.lock ni .github).
+- Documentación: `plan-pruebas.md` §2 refleja los comandos y lugares reales (gitleaks en
+  `make secretos` y en CI); markdownlint queda expresamente fuera, sin protección vigente.
+- Impacto en comportamiento: primera ejecución de `make secretos`/`make test` descarga el binario
+  (~10 MB) y lo cachea; a partir de ahí el escaneo añade < 1 s al bucle.
+- Atlas actualizado: generado (la canaria entra en el inventario del subsistema pruebas; `tools/`
+  queda fuera de los globs del atlas) · ninguno más.
 
 ## Notas
 
@@ -121,3 +137,17 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   Makefile, kit.mk, ganchos nativos, workflow verificar, pyproject y configuración pre-commit
   reaparecida · ⚠️ fricción: la configuración retirada por B19 reapareció en main y puede dar una
   falsa sensación de cobertura aunque no exista el ejecutable ni ningún invocador
+- 2026-09-27 · Implementación completa y verificada (`make setup lint verificar test secretos` en
+  verde; canaria aislada pasa; historial de `main` limpio: 0 hallazgos, no hubo que parar). Dos
+  detalles de gitleaks 8.21.2 que conviene recordar: solo lee `.gitleaks.toml` del directorio actual
+  (la herramienta pasa `--config` explícito) y la sintaxis de allowlist global de esa serie es
+  `[allowlist]` con campo `rules` (la `[[allowlists]]` con `ruleID` llegó en 8.25); la canaria fija
+  por contrato una excepción estrecha regla+ruta. Fuera de tarjeta (para el Coordinador): `make
+  lint` ya estaba en rojo en `main` por formato de `src/ingesta/fuentes/_tabla_sencilla.py`;
+  aplicado `ruff format` mecánico (sin lógica) para poder dejar el portero en verde — si el PO lo
+  quiere trazado, abrir defecto. Sigue: revisión del Validador.
+  ⏱ proceso: 35 min · 📖 leídos: ESTADO, B28, ficha desarrollador, AGENTS/AGENTS.proyecto,
+  plan-pruebas §2, charter §NFR, atlas/INDEX, Makefile, kit.mk, workflow verificar, atlas.config,
+  scripts/atlas.py (globs) · ⚠️ fricción: la semántica de allowlists cambió dos veces en gitleaks
+  (8.21 y 8.25): cualquier futura exclusión debe seguir anclada a regla+ruta y documentarse en la
+  canaria; y `make lint` en rojo preexistente en main retrasó el cierre

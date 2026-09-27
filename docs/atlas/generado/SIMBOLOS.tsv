@@ -3,10 +3,10 @@ _VistaArchivo	clase	src/ingesta/fuentes/ckan.py	255	fuentes
 abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	186	almacenamiento
 AlmacenTrabajosSQLite	clase	src/ingesta/almacenamiento/trabajos.py	19	almacenamiento
 aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	175	almacenamiento
-cabecera_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	56	fuentes
+cabecera_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	55	fuentes
 CampoRegistro	clase	src/ingesta/almacenamiento/modelos.py	113	almacenamiento
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	49	almacenamiento
-celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	84	fuentes
+celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	83	fuentes
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
 columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	77	almacenamiento
 ConfiguracionArchivo	clase	src/ingesta/fuentes/_config_archivo.py	34	fuentes
@@ -14,7 +14,7 @@ ConfiguracionCkan	clase	src/ingesta/fuentes/_config_ckan.py	54	fuentes
 ConfiguracionDescubrimiento	clase	src/ingesta/fuentes/_config_ckan.py	44	fuentes
 ConfiguracionJsonApi	clase	src/ingesta/fuentes/_config.py	76	fuentes
 ConfiguracionTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	30	fuentes
-contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	130	fuentes
+contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	128	fuentes
 DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	60	nucleo
@@ -62,7 +62,7 @@ leer_tamano_maximo_fuente	funcion	src/ingesta/config/limites.py	95	config
 LimitesFrecuencia	clase	src/ingesta/config/limites.py	59	config
 MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	22	almacenamiento
 MixinVersiones	clase	src/ingesta/almacenamiento/_versiones.py	9	almacenamiento
-normalizado	funcion	src/ingesta/fuentes/_tabla_sencilla.py	144	fuentes
+normalizado	funcion	src/ingesta/fuentes/_tabla_sencilla.py	142	fuentes
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
 OrigenArchivo	clase	src/ingesta/fuentes/_config_archivo.py	47	fuentes
 OrigenCkan	clase	src/ingesta/fuentes/_config_ckan.py	69	fuentes
@@ -75,7 +75,7 @@ Programador	clase	src/ingesta/nucleo/programador.py	210	nucleo
 publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamiento
 PuertoRutasExtraccion	clase	src/ingesta/catalogo/rutas.py	75	catalogo
 PuertoTrabajos	clase	src/ingesta/nucleo/programador.py	107	nucleo
-rechazar_spans	funcion	src/ingesta/fuentes/_tabla_sencilla.py	48	fuentes
+rechazar_spans	funcion	src/ingesta/fuentes/_tabla_sencilla.py	47	fuentes
 RecursoDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	43	fuentes
 RecursoResuelto	clase	src/ingesta/fuentes/ckan.py	38	fuentes
 registrar_dependencias	funcion	src/ingesta/nucleo/programador.py	55	nucleo
@@ -84,14 +84,14 @@ ReglasRobots	clase	src/ingesta/fuentes/_robots.py	14	fuentes
 Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	16	almacenamiento
 ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 ResumenSincronizacion	clase	src/ingesta/nucleo/programador.py	196	nucleo
-seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	108	fuentes
+seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	107	fuentes
 sin_relleno	funcion	src/ingesta/fuentes/_celdas_archivo.py	50	fuentes
 sobre_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	92	fuentes
 tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	33	almacenamiento
 tabla_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	16	fuentes
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	38	almacenamiento
 temporal	funcion	src/ingesta/fuentes/_celdas_archivo.py	43	fuentes
-texto_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	125	fuentes
+texto_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	123	fuentes
 tipo_archivo_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	164	fuentes
 TrabajosApscheduler	clase	src/ingesta/nucleo/programador.py	126	nucleo
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	162	almacenamiento
