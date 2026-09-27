@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1, R2 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-27 | — |  |
+—
 
 ## Listo (0/5)
 
@@ -34,7 +32,7 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (10)
+## Hecho (11)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -48,6 +46,7 @@
 | [B13](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md) | Conector: descarga de ficheros CSV/Excel | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B22](tarjetas/B22-scheduler-por-origen-con-configuracion-parametriza.md) | Scheduler por origen con configuración parametrizable | funcionalidad | F01 | O1, NFR6 | P09 | GLM 5.3 Flash | 2026-09-21 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B10](tarjetas/B10-conector-ckan-con-descubrimiento-de-recursos.md) | Conector: CKAN con descubrimiento de recursos | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
+| [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1, R2 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-27 | 2026-09-27 | ✓ |
 
 ## Histórico
 
