@@ -38,8 +38,7 @@ def tabla_de(contenido: bytes, selector: str, url: str) -> Any:
         raise ErrorRespuesta(f"el selector {selector!r} resolvió un <{tabla.tag}>, no una <table>")
     if contiene_tabla(tabla):
         raise ErrorRespuesta(
-            "la tabla seleccionada contiene tablas anidadas: fuera del alcance de "
-            "tablas sencillas"
+            "la tabla seleccionada contiene tablas anidadas: fuera del alcance de tablas sencillas"
         )
     rechazar_spans(tabla)
     return tabla
@@ -116,8 +115,7 @@ def seleccion_de(cabecera: list[str], mapeo: Mapping[str, str]) -> list[int]:
     faltan = [visible for visible in mapeo.values() if normalizado(visible) not in posicion_de]
     if faltan:
         raise ErrorRespuesta(
-            f"el mapeo declara cabeceras que no están en la tabla: {faltan} "
-            f"(cabecera: {cabecera})"
+            f"el mapeo declara cabeceras que no están en la tabla: {faltan} (cabecera: {cabecera})"
         )
     return [posicion_de[normalizado(visible)] for visible in mapeo.values()]
 
