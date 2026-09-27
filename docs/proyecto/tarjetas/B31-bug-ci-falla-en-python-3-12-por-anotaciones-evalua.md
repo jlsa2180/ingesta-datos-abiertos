@@ -1,6 +1,6 @@
 # B31 — bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: defecto
 FASE: F01
 PRIORIDAD: 1
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-24
 INICIO: 2026-09-24
-CIERRE: —
+CIERRE: 2026-09-26
 RAMA: fix/B31-python-312-anotaciones
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-26
 VERSION: —
 
 <!--
