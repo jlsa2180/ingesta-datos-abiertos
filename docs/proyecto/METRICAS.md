@@ -7,7 +7,7 @@
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
 | F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-27 | +4 d | ⚪ |
-| F01 MVP núcleo de ingesta | en curso | 12/19 | 63 % | 10 % | 6.63 | 2026-11-04 | 2026-10-25 | -10 d | 🟢 |
+| F01 MVP núcleo de ingesta | en curso | 12/20 | 60 % | 10 % | 6.30 | 2026-11-04 | 2026-10-29 | -6 d | 🟢 |
 | F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
 | F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
 | F04 Interfaz para no técnicos | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
@@ -46,7 +46,7 @@ Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 4
 |---|---|
 | Retrabajo (tarjetas con >1 ronda de revisión) | 35 % |
 | Rondas de revisión por tarjeta (media) | 1.4 |
-| Defectos abiertos / cerrados | 0 / 1 |
+| Defectos abiertos / cerrados | 1 / 1 |
 | Casos de prueba por estado | pendiente: 13 |
 
 ## Por implementador (persona / modelo de IA)

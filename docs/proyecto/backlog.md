@@ -3,19 +3,20 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | Claude Sonnet 5 | 2026-09-21 | 2026-09-27 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-21 | — | — |  |
 | [B35](tarjetas/B35-bug-robustecer-extraccion-de-gitleaks-y-trazar-for.md) | bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 | defecto | F01 | NFR5 | — | — | 2026-09-27 | — | — |  |
 
 ## Backlog (13)
