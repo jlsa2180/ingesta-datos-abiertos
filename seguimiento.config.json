@@ -1,5 +1,6 @@
 {
   "_ayuda": "Configuración de scripts/seguimiento.py. Definiciones en docs/proceso/indicadores.md.",
+  "nombre_proyecto": "Ingesta de datos abiertos",
   "proyecto": "docs/proyecto",
   "atlas": "docs/atlas",
   "plantillas": "docs/plantillas",
