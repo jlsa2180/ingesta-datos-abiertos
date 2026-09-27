@@ -11,15 +11,16 @@
 
 —
 
-## Listo (0/5)
-
-—
-
-## Backlog (13)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1 | P11 | — | 2026-09-16 | — | — |  |
+| [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1, R2 | P11 | — | 2026-09-16 | — | — |  |
+
+## Backlog (12)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-21 | — | — |  |
 | [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | funcionalidad | F01 | — | — | — | 2026-09-23 | — | — |  |
 | [B24](tarjetas/B24-historial-de-ejecuciones-consultable.md) | Historial de ejecuciones consultable | funcionalidad | F01 | O3, NFR7 | P10 | — | 2026-09-21 | — | — |  |
