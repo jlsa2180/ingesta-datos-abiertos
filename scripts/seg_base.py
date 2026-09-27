@@ -12,6 +12,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 HOY = dt.date.today()
 
 POR_DEFECTO = {
+    "nombre_proyecto": "",
     "proyecto": "docs/proyecto",
     "atlas": "docs/atlas",
     "plantillas": "docs/plantillas",

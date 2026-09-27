@@ -139,6 +139,9 @@ def nuevo_adr(titulo: str) -> Path:
 def release(version: str) -> None:
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         sys.exit("Versión inválida: usa X.Y.Z")
+    nombre = str(cfg().get("nombre_proyecto", "")).strip()
+    if vacio(nombre):
+        sys.exit("Configura nombre_proyecto en seguimiento.config.json antes de publicar.")
     pend = [t for t in tarjetas() if t.estado == "Hecho" and vacio(t["VERSION"])]
     if not pend:
         sys.exit("No hay tarjetas Hecho pendientes de publicar.")
@@ -154,7 +157,10 @@ def release(version: str) -> None:
     txt, marca = cl.read_text(encoding="utf-8"), "<!-- RELEASES -->"
     if marca not in txt:
         sys.exit(f"Falta el marcador {marca} en CHANGELOG.md")
-    cl.write_text(txt.replace(marca, marca + "\n\n" + "\n".join(bloque).rstrip() + "\n", 1), encoding="utf-8")
+    txt = txt.replace("# Changelog — [Nombre del proyecto]", f"# Changelog — {nombre}", 1)
+    txt = txt.replace("**Fecha:** AAAA-MM-DD", f"**Fecha:** {HOY}", 1)
+    txt = txt.replace(marca, marca + "\n\n" + "\n".join(bloque).rstrip(), 1).rstrip("\n") + "\n"
+    cl.write_text(txt, encoding="utf-8")
     for t in pend:
         t.poner("VERSION", f"v{version}")
     print(f"CHANGELOG actualizado con {len(pend)} tarjeta(s). Después: commit 'chore(v{version}): release' "
