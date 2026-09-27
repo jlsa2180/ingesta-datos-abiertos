@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B12** — Conector: scraping de tablas HTML sencillas · ronda 1
+- —
 
 ## Bloqueadas
 
@@ -24,19 +24,20 @@
 
 - **B31** — bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py
 - **B10** — Conector: CKAN con descubrimiento de recursos
+- **B12** — Conector: scraping de tablas HTML sencillas
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 53 % / 10 % |
-| Semáforo (SPI) | 🟢 5.53 |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-02 (-2 d) |
+| Avance F01 (trabajo / tiempo) | 58 % / 10 % |
+| Semáforo (SPI) | 🟢 6.08 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-29 (-6 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 39 % |
+| Retrabajo (tarjetas con >1 ronda) | 37 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
@@ -50,6 +51,7 @@
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
 - ⚠️ rama poc/B02-nucleo: 5 días sin integrar (máx. 2); parte la tarjeta o intégrala
+- ⚠️ 9 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
