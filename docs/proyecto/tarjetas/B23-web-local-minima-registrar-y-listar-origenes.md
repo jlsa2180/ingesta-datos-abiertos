@@ -98,12 +98,78 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador (Claude Sonnet 5)   Modo: completa   Commit/rama revisada: 198f00b (feat/B23-web-local, base main)
+Verificación: make verificar test secretos → verde (509 pruebas, cobertura 96 %; src/ingesta/composicion.py al 0 %)
+Criterios de la tarjeta: cumplidos 1,2,3,4,6,7,9,10 · parcial 5 (ver hallazgo 3) · incumplido 8 (ver hallazgo 1)
+Checklist de lineamientos: ✓ 1-7 | hallazgo en 8 (seguridad/i18n, ver hallazgo 1)
+Hallazgos:
+1. (BLOQUEANTE) Criterio 8 no se cumple para los mensajes de validación del alta: las
+   excepciones `ErrorAltaOrigen` están siempre en español a pesar de que la etiqueta que las
+   envuelve sí se traduce. Reproducido con `idioma=en`:
+   `POST /origenes` con `nombre=""` → 400, `role="alert"` muestra
+   "The source could not be registered: nombre: obligatorio" (mensaje de datos en español
+   dentro de una página en inglés). Mismo patrón en `catalogo/origenes.py`
+   (`"configuracion_extraccion: JSON inválido (...)"`, `"debe ser un objeto JSON..."`) y en
+   `almacenamiento/puerto_origenes.py` (`"tipo: conector desconocido..."`,
+   `"destino: tipo no soportado..."`, `"el destino csv necesita una carpeta"`). Ninguno de
+   estos textos es clave de `config.i18n`, y `test_i18n.py`/`test_web.py` no cubren el
+   contenido de `error`, solo la plantilla y la etiqueta que lo rodea. Corrección concreta:
+   que `ErrorAltaOrigen` lleve una clave i18n (o un código estructurado) en vez de un
+   `str` ya formateado en español, y que `app.py` resuelva el texto con `t(...)` antes de
+   renderizarlo; añadir una prueba que compruebe `idioma=en` sobre cada camino de error
+   (nombre/tipo/url vacíos, tipo desconocido, JSON inválido, csv sin carpeta).
+2. (menor) `src/ingesta/composicion.py` tiene 0 % de cobertura automatizada (40 sentencias)
+   pese a ser el único camino que ensambla repositorio real, `Despachador`, `Programador`
+   y el cierre ordenado que usa `make run`; el propio diario de la tarjeta reconoce que solo
+   se "comprobó a mano". Repetí esa comprobación de forma independiente: arrancar
+   `uvicorn ingesta.composicion:app` en un directorio temporal, `GET /origenes` (200),
+   `POST /origenes` con alta válida (303, aparece en el listado) y `CTRL-C` para el cierre
+   ordenado funcionan correctamente sin `--workers`. Al apagar aparece en el log
+   `Error getting due jobs from job store 'default': Cannot operate on a closed database.`
+   — una carrera pre-existente entre el hilo en segundo plano de APScheduler
+   (`BackgroundScheduler.shutdown(wait=False)`, código de B22, no tocado por B23) y el
+   cierre del job store; no aparece en `tests/integracion/test_programador_persistente.py`
+   porque esas pruebas no dejan correr el scheduler el tiempo suficiente para que compita
+   con el cierre. No bloquea B23 (comportamiento heredado de B22, no cambia el resultado
+   observable: la app cierra igual) pero conviene una tarjeta de mantenimiento para (a)
+   dar a `composicion.py` una prueba real bajo `TestClient` que ejercite alta+cierre sin el
+   `Programador` (ya que con él reproduce `LIMIT-nucleo-programador-hilo-unico`, documentado
+   y confirmado) y (b) investigar el orden de cierre del scheduler para que no loguee ese
+   error de carrera. Nota para BXX (nueva tarjeta de mantenimiento; no B23).
+3. (menor) LIMIT-web-alta-csv-destino-huerfano y LIMIT-nucleo-programador-hilo-unico están
+   documentadas con honestidad en el atlas y explican por qué la composición completa con
+   `Programador` no se prueba bajo `TestClient`; las reproduje de forma independiente
+   (`sqlite3.ProgrammingError: SQLite objects created in a thread can only be used in that
+   same thread` al montar `construir_app` + `TestClient` con el `Programador` real) y
+   confirman lo declarado. Sin corrección exigida en esta ronda; ya está registrado como
+   deuda de riesgo medio.
+4. (menor) La advertencia `StarletteDeprecationWarning: Using httpx with starlette.testclient
+   is deprecated; install httpx2` solo aparece por `fastapi.testclient`/`starlette.testclient`
+   (herramienta de pruebas), nunca por código bajo `src/ingesta/web/` — el propio
+   `test_web.py::test_ningun_modulo_de_web_importa_almacenamiento_fuentes_sqlite3_ni_httpx`
+   lo confirma por AST. Es deuda aceptable de la cadena de pruebas, no una incompatibilidad
+   real de producción; no bloquea B23.
+
+Sondas propias adicionales (independientes de las del Desarrollador), todas en verde salvo
+lo anotado en el hallazgo 1:
+- Dos `POST /origenes` concurrentes (5 hilos) con el mismo nombre sobre `RepositorioOrigenes`
+  real (SQLite WAL): 1 alta 303, 4 rechazadas 400, un solo origen persistido — sin duplicados
+  ni bloqueo.
+- HTML malicioso en `nombre`/`descripcion` y en el propio mensaje de error (`tipo` con
+  `<script>...</script>`): escapado correctamente en listado y en la página de error
+  (Jinja2 autoescape activo).
+- `ingesta.composicion` real bajo `uvicorn` (sin `--workers`) en directorio temporal: arranque,
+  alta válida, listado y cierre ordenado con `CTRL-C`, sin red — ver hallazgo 2 para el único
+  matiz encontrado.
+- Repetidas las trazas de importación de `ingesta.web` (`test_importacion_web.py`) de forma
+  manual: sin hilos, ficheros ni sockets.
+- Confirmado el orden estable del listado (`ORDER BY nombre` en `_catalogo.py`) y que
+  `TIPOS_ORIGEN_DISPONIBLES`/`TIPOS_DESTINO_DISPONIBLES` excluyen `socrata` y `bd_externa`
+  respectivamente, coherente con criterios 3 y 6.
+- No repetí P03/P06 (fuera de alcance de B23, la tarjeta no los declara; solo P05, cubierto
+  salvo el hallazgo 1).
+
+Veredicto: CAMBIOS
 ```
 
 ## Cambios
