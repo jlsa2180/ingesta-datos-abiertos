@@ -18,7 +18,7 @@ VERSION: —
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada
-TIPO: defecto | defecto | tecnica | docs   (los defectos cuentan en los indicadores de calidad)
+TIPO: funcionalidad | defecto | tecnica | docs   (los defectos cuentan en los indicadores de calidad)
 PRIORIDAD: número; menor = antes
 CUBRE: O/CE/NFR/R del charter y riesgos (p. ej. "O1, NFR2"), o "—" si es técnica
 PRUEBAS: casos P del plan de pruebas que esta tarjeta crea o debe pasar
