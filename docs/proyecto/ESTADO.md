@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 · prioridad 9
 - **B23** — Web local mínima: registrar y listar orígenes · prioridad 10
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)

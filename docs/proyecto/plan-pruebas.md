@@ -17,7 +17,7 @@
 | Unitarios | `pytest` + `hypothesis` (invariantes del hash) + reloj inyectado | `make test-rapido` | < 30 s | local, CI |
 | Integración | `pytest` + `respx` (HTTP) + SQLite temporal + TestClient de FastAPI | `make test` | < 3 min | antes de revisión |
 | E2E | flujo registrar origen → ingesta → cambio → historial | `make test` | < 1 min | antes de revisión |
-| Seguridad estática | gitleaks (pendiente de nuevo alojamiento, ver B28), auditoría de dependencias | `make test` | — | CI |
+| Seguridad estática | gitleaks 8.21.2 (versión y checksum fijados en `tools/gitleaks.py`) sobre el historial Git completo, con salida redactada; hallazgo = fallo | `make secretos` (incluido en `make test`) | < 30 s | local, CI (job `verificar`) |
 | Carga / rendimiento | script de ~200 orígenes simulados | `make carga` | — | manual, F03 |
 | Aceptación manual | guion §6 | — | — | cierre de fase |
 

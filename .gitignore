@@ -29,3 +29,6 @@ data/
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# Binarios locales de herramientas (gitleaks, con checksum verificado)
+.cache/

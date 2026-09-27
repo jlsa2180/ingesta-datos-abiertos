@@ -1,7 +1,7 @@
 # Comandos del PROYECTO (este fichero es tuyo: el kit no lo toca al actualizar).
 # Stack: uv + ruff + pytest (definicion-tecnica.md §Stack). Los comandos del kit
 # (seguimiento, atlas, daily, métricas…) viven en kit.mk.
-.PHONY: help setup lint format test-rapido test run grabar-fixture carga
+.PHONY: help setup lint format test-rapido test secretos run grabar-fixture carga
 
 help: ## Lista los comandos
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -20,8 +20,11 @@ format: ## Aplica el formato
 test-rapido: ## Solo tests unitarios (< 30 s)
 	uv run pytest tests/unit -q
 
-test: ## Todas las pruebas automáticas (con cobertura)
+test: secretos ## Todas las pruebas automáticas (escaneo de secretos + cobertura)
 	uv run pytest --cov=src/ingesta --cov-report=term-missing
+
+secretos: ## Escanea el historial Git completo en busca de secretos (gitleaks v8.21.2, redactado)
+	uv run python tools/gitleaks.py detectar
 
 run: ## Arranca la aplicación en local
 	uv run uvicorn ingesta.web.app:app --reload
