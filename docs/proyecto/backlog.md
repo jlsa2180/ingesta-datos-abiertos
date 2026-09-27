@@ -11,16 +11,17 @@
 
 —
 
-## Listo (0/5)
-
-—
-
-## Backlog (15)
+## Listo (2/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
+| [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | tecnica | F01 | NFR5 | — | — | 2026-09-23 | — | — |  |
 | [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-21 | — | — |  |
-| [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | funcionalidad | F01 | — | — | — | 2026-09-23 | — | — |  |
+
+## Backlog (13)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B24](tarjetas/B24-historial-de-ejecuciones-consultable.md) | Historial de ejecuciones consultable | funcionalidad | F01 | O3, NFR7 | P10 | — | 2026-09-21 | — | — |  |
 | [B16](tarjetas/B16-organizacion-de-origenes-en-carpetas-y-subcarpetas.md) | Organización de orígenes en carpetas y subcarpetas | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
 | [B15](tarjetas/B15-exportacion-importacion-de-configuracion-de-origen.md) | Exportación/importación de configuración de orígenes | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
