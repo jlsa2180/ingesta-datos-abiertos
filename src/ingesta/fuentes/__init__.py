@@ -18,6 +18,11 @@ from ._config import (
     Paginacion,
     validar_configuracion,
 )
+from ._config_tabla_html import (
+    ConfiguracionTablaHtml,
+    ErrorRobots,
+    OrigenTablaHtml,
+)
 from ._sobre_ckan import DatasetDescubierto, RecursoDescubierto
 from .archivo import (
     ConfiguracionArchivo,
@@ -32,11 +37,13 @@ from .ckan import (
     OrigenCkan,
 )
 from .json_api import MOTIVACION_AUTOMATICA, FuenteJsonApi
+from .tabla_html import FuenteTablaHtml
 
 __all__ = [
     "ConfiguracionArchivo",
     "ConfiguracionCkan",
     "ConfiguracionJsonApi",
+    "ConfiguracionTablaHtml",
     "DatasetDescubierto",
     "ErrorConfiguracion",
     "ErrorDato",
@@ -46,14 +53,17 @@ __all__ = [
     "ErrorRed",
     "ErrorRespuesta",
     "ErrorRecurso",
+    "ErrorRobots",
     "ErrorTamano",
     "FuenteArchivo",
     "FuenteCkan",
     "FuenteJsonApi",
+    "FuenteTablaHtml",
     "MOTIVACION_AUTOMATICA",
     "OrigenArchivo",
     "OrigenCkan",
     "OrigenJsonApi",
+    "OrigenTablaHtml",
     "Paginacion",
     "RecursoDescubierto",
     "validar_configuracion",
