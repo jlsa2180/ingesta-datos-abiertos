@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B12** — Conector: scraping de tablas HTML sencillas · ronda 1
 
 ## Bloqueadas
 
@@ -49,8 +49,7 @@
 - ⚠️ CE1: ninguna tarjeta lo cubre
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ rama poc/B02-nucleo: 4 días sin integrar (máx. 2); parte la tarjeta o intégrala
-- ⚠️ kit 1.14.1 instalado; hay 1.14.3 en el origen: `make actualizar-kit`
+- ⚠️ rama poc/B02-nucleo: 5 días sin integrar (máx. 2); parte la tarjeta o intégrala
 
 ## Siguientes IDs libres
 

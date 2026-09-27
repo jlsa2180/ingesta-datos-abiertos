@@ -1,6 +1,6 @@
 # B12 — Conector: scraping de tablas HTML sencillas
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 9
@@ -65,9 +65,9 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- sin cambios visibles: preparación documental de B12; implementación pendiente
-- Impacto en comportamiento: ninguno hasta implementar la tarjeta
-- Atlas actualizado: ninguno en esta preparación; la implementación deberá actualizar los elementos enumerados en §Ficheros
+- Añadido: conector `tabla_html` — ingesta declarativa de tablas HTML estáticas sencillas: validación de una pasada antes del primer HTTP (URL http(s) sin credenciales, selector CSS, mapeo obligatorio), robots.txt del mismo origen con User-Agent identificable inyectado (denegación aborta antes del HTML; 404 permite continuar), `cortesia.timeout` y `cortesia.rate_limit` (peticiones/segundo por dominio, reloj y espera inyectables), descarga por streaming con `tamano_maximo_fuente`, parseo selectolax de la única `<table>` sencilla y mapeo entregado auditado al catálogo tras validar la tabla completa
+- Impacto en comportamiento: nuevo tipo de origen `tabla_html` disponible para `ejecutar_ingesta`; sin cambios en los conectores existentes (json_api, archivo, ckan)
+- Atlas actualizado: SUB-fuentes, INTERFACES (INTF-nucleo-fuente), CONTRATOS (CONTRACT-tabla-html-declarativa), DEPENDENCIAS (DEP-selectolax nuevo, DEP-httpx ampliado), LIMITACIONES (LIMIT-fuentes-tabla-html-alcance) y generado/
 
 ## Notas
 
@@ -75,3 +75,5 @@ Veredicto: pendiente
 
 - 2026-09-27 · Preparada en Listo. B19, B20, B22 y B30 están en Hecho; WIP tras el cambio: Listo 1, En curso 0, En revisión 0. La fixture real de Wikipedia sigue sin grabarse y requiere permiso del PO: B12 usará una fixture pequeña, representativa y documentada sin red; la validación contra la fuente real queda en el guion manual P11. Sigue: implementación por el Desarrollador en su propia rama.
   ⏱ proceso: 25 min · 📖 leídos: ESTADO, B12, rol Coordinador, marco de trabajo (DoR/WIP), SUB-fuentes, INTF-nucleo-fuente, INTF-catalogo-rutas-extraccion, CONTRACT-json-api-declarativa, CONTRACT-archivo-declarativa, DEPENDENCIAS, B10/B13 como patrones, D5/stack/arquitectura/integraciones, P11, inventario #5, fixture wikipedia_tabla y código/pruebas actuales de fuentes · ⚠️ fricción: el brief original no definía semántica de robots/rate limit, límites de descarga ni el subconjunto de HTML sencillo; la fixture real no está autorizada
+- 2026-09-27 · Implementada y pasada a En revisión. Nueve criterios cubiertos: `_config_tabla_html.py` (validación de una pasada, `ErrorRobots`), `_robots.py` (subconjunto RFC 9309), `tabla_html.py` (HTTP, cortesía, límites, entrega) y `_tabla_sencilla.py` (parseo puro; partición por el aviso de >400 líneas, como en B10); 61 pruebas de integración con respx/reloj falso + e2e con SQLite temporal; fixture sintética documentada. Sin red real; P11 sigue pendiente de su guion manual.
+  ⏱ proceso: 165 min · 📖 leídos: rol Desarrollador, ESTADO, B12, SUB-fuentes, INTF-nucleo-fuente, INTF-catalogo-rutas-extraccion, CONTRACT-archivo/json-api/ckan-declarativa, definicion-tecnica (D5, stack, arquitectura, integraciones), código y pruebas de B09/B10/B13 · ⚠️ fricción: selectolax incluye el propio nodo en `node.css()` (la detección de tablas anidadas necesita recorrido propio); el aviso de 400 líneas obligó a una partición no prevista en §Ficheros (cohesiva, registrada en el atlas)
