@@ -57,6 +57,20 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit/rama revisada: 69c6a42 · fix/B31-python-312-anotaciones (main...rama)
+Verificación: make verificar test → verde (0 errores, 5 avisos ajenos; 357 pruebas, cobertura 98 %). CI run 36086469850 (headSha 69c6a42, job verificar, Python 3.12.14): success, 357 passed
+Criterios de la tarjeta: cumplidos
+  1. import de ingesta.almacenamiento y .destino en 3.12.13 local: OK; sobre main falla con NameError: DestinoRegistro
+  2. imports de DestinoRegistro/Repositorio siguen bajo TYPE_CHECKING (destino.py:19-21); sin imports nuevos en ejecución
+  3. código de producción: solo +5 líneas (comentario + from __future__ import annotations); firmas y comportamiento intactos
+  4. tests/unit/test_compatibilidad_python.py importa fachada y módulo de forma explícita
+  5. Actions en verde con 3.12 sobre el HEAD de la rama
+Checklist de lineamientos: ✓ 1-8
+Hallazgos: Ninguno bloqueante. Menor: la regresión solo protege cuando pytest corre en <3.14 (en 3.14 las anotaciones ya son diferidas); el job de CI en 3.12 la hace efectiva.
+Veredicto: VISTO BUENO   (el Validador nunca escribe APROBADO: eso es del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
