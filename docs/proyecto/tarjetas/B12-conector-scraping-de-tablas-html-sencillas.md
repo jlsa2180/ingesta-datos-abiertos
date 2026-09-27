@@ -52,12 +52,20 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit/rama revisada: a70e09a (feat/B12-tablas-html)
+Verificación: make verificar test → verde (419 passed, cobertura 98%; ruff check src/ingesta/fuentes tests/*tabla_html* → All checks passed)
+Criterios de la tarjeta: cumplidos 1-9
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+1. (menor) Crit. 2: los mensajes de `ErrorRed`/`ErrorHttp` de `_descargar_pagina`/`_descargar_robots` incluyen la URL completa tal cual (con query string), que podría llevar tokens/API keys en `?clave=...` — no hay credenciales de autoridad (ya rechazadas antes de HTTP) pero sí "URLs sensibles" en el sentido literal del criterio. Reproducido con `respx` simulando timeout sobre `https://example.com/x?api_key=SECRETO123&token=OTRO`: el mensaje resultante es `"timeout descargando https://example.com/x?api_key=SECRETO123&token=OTRO: boom"`. Es el mismo patrón ya existente y aceptado en json_api.py:143/145, archivo.py:164/166 y ckan.py:193 (B10 ya lo señaló como "menor"/deuda compartida en su propia ronda 1); no es una regresión de B12 sino la continuación de un patrón previo. Corrección propuesta: si el PO quiere cerrarlo, enmascarar la query string en los tres/cuatro conectores a la vez (nota compartida B09/B10/B12), no solo en B12.
+Veredicto: VISTO BUENO
+
+Verificación adicional (sondas independientes fuera de la suite, sin tocar el repo):
+- Validación de una pasada antes de HTTP: URL con credenciales (solo password), selector en blanco, mapeo vacío, nombre técnico inválido, rate_limit negativo/cero/bool/string — todos rechazados con ErrorConfiguracion, sin llamada HTTP.
+- robots.txt: denegación aborta antes del HTML (confirmado en tests); rate limit espacia correctamente robots→página del mismo dominio con reloj falso (0.5 s para rate_limit=2).
+- Parseo: rowspan en mayúsculas (`ROWSPAN`) detectado igual que en minúsculas; fila de datos que mezcla `<th>` con `<td>` rechazada; entidades HTML y `&nbsp;` se colapsan correctamente a espacio simple en el texto normalizado.
+- e2e (tests/e2e/test_ingesta_tabla_html.py): alta auditada del mapeo, preservación de nombre_visible/incluido editados por el usuario, no duplica campos en la relectura, detecta la celda cambiada (ok_con_cambios, 1 fila cambiada) — reproducido con make test.
+- Confirmado en código: `fuentes` no importa `almacenamiento` ni `sqlite3` desde ningún fichero de tabla_html (grep sin resultados); atlas (CONTRATOS, INTERFACES, DEPENDENCIAS, LIMITACIONES, subsistemas/fuentes.md, generado/) coherente con el código y sin ediciones fuera de lo generado.
 ```
 
 ## Cambios
@@ -77,3 +85,5 @@ Veredicto: pendiente
   ⏱ proceso: 25 min · 📖 leídos: ESTADO, B12, rol Coordinador, marco de trabajo (DoR/WIP), SUB-fuentes, INTF-nucleo-fuente, INTF-catalogo-rutas-extraccion, CONTRACT-json-api-declarativa, CONTRACT-archivo-declarativa, DEPENDENCIAS, B10/B13 como patrones, D5/stack/arquitectura/integraciones, P11, inventario #5, fixture wikipedia_tabla y código/pruebas actuales de fuentes · ⚠️ fricción: el brief original no definía semántica de robots/rate limit, límites de descarga ni el subconjunto de HTML sencillo; la fixture real no está autorizada
 - 2026-09-27 · Implementada y pasada a En revisión. Nueve criterios cubiertos: `_config_tabla_html.py` (validación de una pasada, `ErrorRobots`), `_robots.py` (subconjunto RFC 9309), `tabla_html.py` (HTTP, cortesía, límites, entrega) y `_tabla_sencilla.py` (parseo puro; partición por el aviso de >400 líneas, como en B10); 61 pruebas de integración con respx/reloj falso + e2e con SQLite temporal; fixture sintética documentada. Sin red real; P11 sigue pendiente de su guion manual.
   ⏱ proceso: 165 min · 📖 leídos: rol Desarrollador, ESTADO, B12, SUB-fuentes, INTF-nucleo-fuente, INTF-catalogo-rutas-extraccion, CONTRACT-archivo/json-api/ckan-declarativa, definicion-tecnica (D5, stack, arquitectura, integraciones), código y pruebas de B09/B10/B13 · ⚠️ fricción: selectolax incluye el propio nodo en `node.css()` (la detección de tablas anidadas necesita recorrido propio); el aviso de 400 líneas obligó a una partición no prevista en §Ficheros (cohesiva, registrada en el atlas)
+- 2026-09-27 · Revisión completa (Validador). Nueve criterios de aceptación cumplidos; make verificar test en verde (419 pruebas, cobertura 98%) y ruff limpio. Sondas propias fuera de la suite (config inválida sin HTTP, robots/rate limit con reloj falso, rowspan en mayúsculas, mezcla th/td, entidades y nbsp, e2e con celda cambiada) confirman lo declarado. Único hallazgo, menor y no bloqueante: las URLs con query string en los mensajes de ErrorRed/ErrorHttp podrían llevar tokens (mismo patrón ya aceptado en json_api/archivo/ckan, señalado antes en la ronda 1 de B10). Veredicto: VISTO BUENO. Sigue: decisión del PO sobre aprobar y publicar; P11 permanece pendiente de su guion manual.
+  ⏱ proceso: 55 min · 📖 leídos: rol Validador, ESTADO, B12 (brief y criterios completos), SUB-fuentes, CHANGE-MAP de fuentes, CONTRACT-tabla-html-declarativa, INTF-nucleo-fuente, diff completo main...feat/B12-tablas-html, código de tabla_html.py/_config_tabla_html.py/_robots.py/_tabla_sencilla.py, tests/integracion/test_tabla_html.py, tests/e2e/test_ingesta_tabla_html.py, fixture wikipedia_tabla · ⚠️ fricción: ninguna
