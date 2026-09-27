@@ -21,7 +21,7 @@
 | Lead time (creada → cierre) | 2 d | 8 d |
 | Cycle time (inicio → cierre) | 0 d | 1 d |
 
-WIP medio (según diarios): 0.4 · Tarjetas cerradas en total: 17
+WIP medio (según diarios): 0.5 · Tarjetas cerradas en total: 17
 
 | Semana (lunes) | Cerradas |
 |---|---|

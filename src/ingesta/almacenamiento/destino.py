@@ -1,5 +1,10 @@
 # Interfaz Destino (plano de datos por origen), escritura atómica de versión y ayuda de columnas.
 
+# Las anotaciones se guardan sin evaluar (PEP 563): DestinoRegistro y Repositorio solo se
+# importan bajo TYPE_CHECKING y en Python <3.14 su evaluación al definir abrir_destino
+# lanzaría NameError.
+from __future__ import annotations
+
 import csv
 from abc import ABC, abstractmethod
 from collections import Counter
