@@ -11,9 +11,13 @@
 
 —
 
-## Listo (0/5)
+## Listo (3/5)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B33](tarjetas/B33-prueba-de-carga-y-rendimiento-de-ingesta-y-web.md) | Prueba de carga y rendimiento de ingesta y web | tecnica | F03 | NFR3 | P06 | — | 2026-09-27 | — | — |  |
+| [B32](tarjetas/B32-validar-ce1-con-diez-fuentes-reales-durante-cuatro.md) | Validar CE1 con diez fuentes reales durante cuatro semanas | funcionalidad | F03 | CE1, O1 | P02 | — | 2026-09-27 | — | — |  |
+| [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
 
 ## Backlog (12)
 
