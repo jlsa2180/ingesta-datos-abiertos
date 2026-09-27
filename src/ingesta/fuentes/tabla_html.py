@@ -14,7 +14,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
-from selectolax.parser import HTMLParser
 
 from ingesta.catalogo import PuertoRutasExtraccion, validar_contexto_cambio
 
@@ -27,6 +26,7 @@ from ._config_tabla_html import (
     validar_configuracion,
 )
 from ._robots import permite, reglas_de, url_robots
+from ._tabla_sencilla import cabecera_de, celdas_de, seleccion_de, tabla_de
 from .json_api import MOTIVACION_AUTOMATICA
 
 
@@ -125,11 +125,11 @@ class FuenteTablaHtml:
         try:
             self._respetar_robots(cliente, config)
             contenido = self._descargar_pagina(cliente, config)
-            tabla = self._tabla_de(contenido, config)
-            cabecera = self._cabecera_de(tabla)
-            celdas = self._celdas_de(tabla, len(cabecera))
+            tabla = tabla_de(contenido, config.selector, config.url)
+            cabecera = cabecera_de(tabla)
+            celdas = celdas_de(tabla, len(cabecera))
             # mapeo resuelto contra la cabecera: la entrega al catálogo no va a medias
-            seleccion = self._seleccion_de(cabecera, config)
+            seleccion = seleccion_de(cabecera, config.mapeo)
             self._entregar_campos(origen, config, cabecera, seleccion)
             for valores in celdas:
                 yield dict(
@@ -244,117 +244,6 @@ class FuenteTablaHtml:
                 ahora = self._reloj()
         self._ultimo_por_dominio[dominio] = ahora
 
-    def _tabla_de(self, contenido: bytes, config: ConfiguracionTablaHtml) -> Any:
-        """Resuelve el selector contra el HTML y devuelve la única tabla sencilla.
-
-        Un selector que no resuelva nada, que resuelva varios nodos o que acierte
-        en algo que no es una ``<table>`` es ``ErrorRespuesta``; una tabla con
-        tablas anidadas o celdas con rowspan/colspan también: es el alcance
-        sencillo de B12, no un parser de wikitables arbitrarias.
-        """
-        try:
-            texto = contenido.decode("utf-8")
-        except UnicodeDecodeError as error:
-            raise ErrorRespuesta(f"el HTML de {config.url} no es UTF-8 legible: {error}") from error
-        coincidentes = HTMLParser(texto).css(config.selector)
-        if not coincidentes:
-            raise ErrorRespuesta(
-                f"el selector {config.selector!r} no resolvió ninguna <table> en {config.url}"
-            )
-        if len(coincidentes) > 1:
-            raise ErrorRespuesta(
-                f"el selector {config.selector!r} resolvió {len(coincidentes)} nodos: "
-                "debe resolver exactamente una <table>"
-            )
-        tabla = coincidentes[0]
-        if tabla.tag != "table":
-            raise ErrorRespuesta(
-                f"el selector {config.selector!r} resolvió un <{tabla.tag}>, no una <table>"
-            )
-        if _contiene_tabla(tabla):
-            raise ErrorRespuesta(
-                "la tabla seleccionada contiene tablas anidadas: fuera del alcance de "
-                "tablas sencillas"
-            )
-        self._rechazar_spans(tabla)
-        return tabla
-
-    def _rechazar_spans(self, tabla: Any) -> None:
-        for celda in tabla.css("th") + tabla.css("td"):
-            if "rowspan" in celda.attributes or "colspan" in celda.attributes:
-                raise ErrorRespuesta(
-                    "la tabla usa rowspan/colspan: fuera del alcance de tablas sencillas"
-                )
-
-    def _cabecera_de(self, tabla: Any) -> list[str]:
-        """El texto normalizado de la única fila de cabecera ``<th>``.
-
-        Una tabla sin filas, una primera fila que mezcle ``<td>`` o que no lleve
-        ``<th>``, celdas de cabecera vacías o dos con el mismo texto normalizado
-        son ``ErrorRespuesta``: sin cabecera no hay mapeo posible.
-        """
-        filas = tabla.css("tr")
-        if not filas:
-            raise ErrorRespuesta("la tabla no tiene filas: falta la fila de cabecera <th>")
-        if filas[0].css("td"):
-            raise ErrorRespuesta(
-                "la primera fila mezcla <td> con la cabecera: la cabecera debe ser "
-                "una única fila de celdas <th>"
-            )
-        ths = filas[0].css("th")
-        if not ths:
-            raise ErrorRespuesta("la primera fila no es una cabecera de celdas <th>")
-        nombres = [_normalizado(_texto_de(th)) for th in ths]
-        for posicion, nombre in enumerate(nombres):
-            if not nombre:
-                raise ErrorRespuesta(f"la celda {posicion} de la cabecera de la tabla está vacía")
-        duplicadas = sorted({nombre for nombre in nombres if nombres.count(nombre) > 1})
-        if duplicadas:
-            raise ErrorRespuesta(f"la cabecera de la tabla tiene columnas duplicadas: {duplicadas}")
-        return nombres
-
-    def _celdas_de(self, tabla: Any, ancho: int) -> list[list[str | None]]:
-        """Lee y valida todas las filas de datos ``<td>`` antes de entregar nada.
-
-        Cada fila debe llevar exactamente el número de celdas de la cabecera y
-        ninguna ``<th>``; la celda vacía es un nulo y el resto, texto visible
-        normalizado, sin inferencia ni coerción de tipos. Se materializa la tabla
-        (pequeña por el alcance y el límite de tamaño) para que la entrega del
-        mapeo al catálogo no llegue nunca con filas inválidas por descubrir.
-        """
-        celdas: list[list[str | None]] = []
-        for numero, fila in enumerate(tabla.css("tr")[1:], start=2):
-            if fila.css("th"):
-                raise ErrorRespuesta(f"la fila {numero} mezcla <th> con las celdas <td> de datos")
-            tds = fila.css("td")
-            if not tds:
-                raise ErrorRespuesta(f"la fila {numero} no tiene celdas <td>")
-            if len(tds) != ancho:
-                raise ErrorRespuesta(
-                    f"la fila {numero} tiene {len(tds)} celdas y la cabecera {ancho} columnas"
-                )
-            celdas.append([_normalizado(_texto_de(td)) or None for td in tds])
-        return celdas
-
-    @staticmethod
-    def _seleccion_de(cabecera: list[str], config: ConfiguracionTablaHtml) -> list[int]:
-        """Resuelve contra la cabecera la posición que alimenta cada campo del mapeo.
-
-        El mapeo declara cabeceras visibles: se comparan normalizadas con la
-        cabecera de la tabla. Un mapeo hacia una cabecera que no está falla aquí,
-        ANTES de entregar nada al catálogo: el alta no se hace a medias.
-        """
-        posicion_de = {nombre: posicion for posicion, nombre in enumerate(cabecera)}
-        faltan = [
-            visible for visible in config.mapeo.values() if _normalizado(visible) not in posicion_de
-        ]
-        if faltan:
-            raise ErrorRespuesta(
-                f"el mapeo declara cabeceras que no están en la tabla: {faltan} "
-                f"(cabecera: {cabecera})"
-            )
-        return [posicion_de[_normalizado(visible)] for visible in config.mapeo.values()]
-
     def _entregar_campos(
         self,
         origen: OrigenTablaHtml,
@@ -446,27 +335,3 @@ class FuenteTablaHtml:
     def _cabeceras(self) -> dict[str, str]:
         """El User-Agent identificable inyectado, en ambas peticiones (robots y página)."""
         return {"user-agent": self._user_agent}
-
-
-def _texto_de(nodo: Any) -> str:
-    """El texto visible del nodo, descendiendo por los hijos y decodificando entidades."""
-    return nodo.text(deep=True, separator=" ", strip=True)
-
-
-def _contiene_tabla(nodo: Any) -> bool:
-    """¿Hay alguna ``<table>`` en el subárbol del nodo, excluido él mismo?
-
-    El CSS de selectolax incluye al propio nodo en la búsqueda, así que la
-    detección de tablas anidadas va por recorrido recursivo del subárbol.
-    """
-    hijo = nodo.child
-    while hijo is not None:
-        if hijo.tag == "table" or _contiene_tabla(hijo):
-            return True
-        hijo = hijo.next
-    return False
-
-
-def _normalizado(texto: str) -> str:
-    """Colapsa las rachas de blancos internas a un espacio y recorta los bordes."""
-    return " ".join(texto.split())
