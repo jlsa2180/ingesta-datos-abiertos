@@ -15,6 +15,9 @@ dependencies = [
     "uvicorn>=0.30",
     "selectolax>=0.3",
     "openpyxl>=3.1",
+    # formularios HTML de B23 (FastAPI Form()): sin esto, POST /origenes no puede leer
+    # datos "multipart/form-data" ni "application/x-www-form-urlencoded"
+    "python-multipart>=0.0.9",
 ]
 
 [dependency-groups]

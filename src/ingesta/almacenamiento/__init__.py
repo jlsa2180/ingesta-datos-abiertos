@@ -24,6 +24,7 @@ from .modelos import (
     VersionRegistro,
 )
 from .publicar import publicar_version
+from .puerto_origenes import RepositorioOrigenes
 from .repositorio import Repositorio
 from .trabajos import AlmacenTrabajosSQLite
 
@@ -41,6 +42,7 @@ __all__ = [
     "MIGRACIONES",
     "OrigenRegistro",
     "Repositorio",
+    "RepositorioOrigenes",
     "SUFIJO_HISTORICO",
     "VersionAEscribir",
     "VersionRegistro",

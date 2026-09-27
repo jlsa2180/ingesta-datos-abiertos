@@ -58,6 +58,17 @@ class MixinCatalogo:
     def destino(self, destino_id: str) -> DestinoRegistro:
         return DestinoRegistro.desde_fila(self._fila("destino", destino_id))
 
+    def destinos(self) -> list[DestinoRegistro]:
+        """Todos los destinos registrados, en orden determinista por nombre.
+
+        La usa el puerto de alta de orígenes (B23) para reutilizar un destino csv ya
+        registrado con la misma carpeta en lugar de duplicarlo.
+        """
+        return [
+            self.destino(fila["id"])
+            for fila in self._conexion.execute("SELECT id FROM destino ORDER BY nombre")
+        ]
+
     def destino_por_defecto(self) -> DestinoRegistro:
         """El destino ``sqlite_interna`` sembrado por las migraciones (exactamente uno)."""
         fila = self._conexion.execute("SELECT id FROM destino WHERE por_defecto = 1").fetchone()
