@@ -14,7 +14,7 @@ CIERRE: 2026-09-26
 RAMA: fix/B31-python-312-anotaciones
 BLOQUEO: —
 APROBADO: PO · 2026-09-26
-VERSION: —
+VERSION: v0.1.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

@@ -14,7 +14,7 @@ CIERRE: 2026-09-24
 RAMA: feat/B10-conector-ckan
 BLOQUEO: —
 APROBADO: PO · 2026-09-24
-VERSION: —
+VERSION: v0.1.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

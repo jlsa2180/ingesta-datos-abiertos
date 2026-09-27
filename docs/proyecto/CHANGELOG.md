@@ -1,12 +1,23 @@
-# Changelog — [Nombre del proyecto]
+# Changelog — Ingesta de datos abiertos
 
-> **Fecha:** AAAA-MM-DD · **Estado:** generado · **Ámbito:** proyecto
+> **Fecha:** 2026-09-27 · **Estado:** generado · **Ámbito:** proyecto
 
 Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado [SemVer](https://semver.org/lang/es/).
 
 **No se edita a mano.** Cada tarjeta escribe sus líneas en su §Cambios; `make release V=X.Y.Z` las reúne aquí, marca las tarjetas con su versión y deja listo el tag. Lo pendiente de publicar se ve en `ESTADO.md` (tarjetas Hecho sin versión).
 
 <!-- RELEASES -->
+
+## [0.1.0] — 2026-09-27
+
+### Añadido
+
+- conector `ckan` (`FuenteCkan`, `src/ingesta/fuentes/ckan.py`): descubrimiento de (B10)
+- conector `tabla_html` — ingesta declarativa de tablas HTML estáticas sencillas: validación de una pasada antes del primer HTTP (URL http(s) sin credenciales, selector CSS, mapeo obligatorio), robots.txt del mismo origen con User-Agent identificable inyectado (denegación aborta antes del HTML; 404 permite continuar), `cortesia.timeout` y `cortesia.rate_limit` (peticiones/segundo por dominio, reloj y espera inyectables), descarga por streaming con `tamano_maximo_fuente`, parseo selectolax de la única `<table>` sencilla y mapeo entregado auditado al catálogo tras validar la tabla completa (B12)
+
+### Corregido
+
+- importación de `ingesta.almacenamiento` (y `ingesta.almacenamiento.destino`) en Python 3.12: las anotaciones de `abrir_destino` se guardan sin evaluar (PEP 563) y ya no lanzan `NameError` por los tipos bajo `TYPE_CHECKING`. (B31)
 
 ## [0.0.1] — 2026-09-24
 
@@ -50,4 +61,3 @@ Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado 
 ### Eliminado
 
 - `.pre-commit-config.yaml` y la dependencia `pre-commit` (chocaba con `core.hooksPath` del kit 1.14.0); ruff queda en `make lint` y el CI. (B19)
-

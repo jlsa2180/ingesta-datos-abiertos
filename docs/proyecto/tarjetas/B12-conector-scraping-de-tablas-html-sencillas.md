@@ -14,7 +14,7 @@ CIERRE: 2026-09-27
 RAMA: feat/B12-tablas-html
 BLOQUEO: —
 APROBADO: PO · 2026-09-27
-VERSION: —
+VERSION: v0.1.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada
