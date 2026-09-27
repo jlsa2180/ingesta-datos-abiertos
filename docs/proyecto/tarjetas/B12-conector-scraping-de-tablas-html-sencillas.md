@@ -1,17 +1,17 @@
 # B12 — Conector: scraping de tablas HTML sencillas
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 9
 CUBRE: O1, R1, R2
 PRUEBAS: P11
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-16
-INICIO: —
+INICIO: 2026-09-27
 CIERRE: —
-RAMA: —
+RAMA: feat/B12-tablas-html
 BLOQUEO: —
 APROBADO: —
 VERSION: —
