@@ -1,8 +1,8 @@
-# Estado del proyecto (GENERADO 2026-09-26 — no editar)
+# Estado del proyecto (GENERADO 2026-09-27 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.0.1 · **Último diario:** [2026-09-24](diario/2026-09-24.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.0.1 · **Último diario:** [2026-09-27](diario/2026-09-27.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -29,9 +29,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 53 % / 7 % |
-| Semáforo (SPI) | 🟢 7.37 |
-| Fin previsto → previsión | 2026-11-04 → 2026-11-01 (-3 d) |
+| Avance F01 (trabajo / tiempo) | 53 % / 10 % |
+| Semáforo (SPI) | 🟢 5.53 |
+| Fin previsto → previsión | 2026-11-04 → 2026-11-02 (-2 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 2 d |
 | Bloqueadas ahora | 0 |
@@ -50,7 +50,6 @@
 - ⚠️ CE3: ninguna tarjeta lo cubre
 - ⚠️ NFR3: ninguna tarjeta lo cubre
 - ⚠️ rama poc/B02-nucleo: 4 días sin integrar (máx. 2); parte la tarjeta o intégrala
-- ⚠️ 8 commit(s) de main sin respaldar en 'origin': `make respaldo`
 - ⚠️ kit 1.14.1 instalado; hay 1.14.3 en el origen: `make actualizar-kit`
 
 ## Siguientes IDs libres
