@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 · ronda 1
+- —
 
 ## Bloqueadas
 
@@ -22,20 +22,20 @@
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- —
+- **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 58 % / 10 % |
-| Semáforo (SPI) | 🟢 6.08 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-29 (-6 d) |
+| Avance F01 (trabajo / tiempo) | 63 % / 10 % |
+| Semáforo (SPI) | 🟢 6.63 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-25 (-10 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
-| Cycle time p50 / p85 | 0 d / 2 d |
+| Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 37 % |
+| Retrabajo (tarjetas con >1 ronda) | 35 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
@@ -45,7 +45,7 @@
 
 ## Avisos
 
-- ninguno
+- ⚠️ 8 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
