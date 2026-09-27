@@ -198,3 +198,95 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: crecer hacia operaciones del catálogo (eso es del `Repositorio`) ni exponer el scheduler concreto.
 - RIESGO: medio
 - VERIFICADO: 2026-09-24
+
+### INTF-catalogo-origenes
+
+- ID: INTF-catalogo-origenes
+- RUTA: src/ingesta/catalogo/origenes.py:73
+- ESTADO: experimental
+- FIRMA: `PuertoOrigenes` (Protocol, runtime-checkable): `listar() -> list[ResumenOrigen]`, `dar_de_alta(solicitud: SolicitudAltaOrigen) -> ResumenOrigen`; DTO congelados `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`; `ErrorAltaOrigen(ValueError)`; funciones puras `validar_configuracion_extraccion(texto) -> dict` y `calcular_estado_origen(*, programacion_activa, frecuencia, resultado_ultima_ejecucion) -> str`; constantes `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`.
+- PROPOSITO: permitir que `web` liste y dé de alta orígenes sin conocer SQL ni los tipos de `almacenamiento` (regla de dependencias de B23: `web` solo importa `nucleo` y `catalogo`).
+- IMPLEMENTACION: `RepositorioOrigenes` (almacenamiento) sobre `Repositorio`; abre una conexión nueva por llamada (`repositorio_fabrica` inyectada) para no compartir la conexión del hilo que atiende la petición ASGI.
+- ENTRADAS / SALIDAS: `SolicitudAltaOrigen` (nombre, tipo, url, configuración de extracción como texto JSON, clave, política de versiones, destino); `ResumenOrigen` (id, nombre, tipo, tipo de destino, estado) apto para presentación.
+- ERRORES: `ErrorAltaOrigen` (subclase de `ValueError`) antes de escribir nada: tipo de conector desconocido, JSON de configuración inválido o no-objeto, destino no soportado o csv sin carpeta; `crear_origen` puede además rechazar un nombre duplicado (mismo `ValueError`, ver LIMIT-almacenamiento-bd-externa... véase LIMIT-web-alta-csv-destino-huerfano).
+- EFECTOS: el alta válida registra el origen (y, si hace falta, un destino csv nuevo o reutilizado) en una operación del catálogo; `listar` siempre relee el catálogo persistido, nunca un estado en memoria.
+- USADO-POR: web (B23, único consumidor); implementado por almacenamiento (`puerto_origenes.py`).
+- PROBADO-POR: tests/unit/test_catalogo_origenes.py (reglas puras), tests/integracion/test_web.py (con `RepositorioOrigenes` real y SQLite), tests/e2e/test_web_origenes.py.
+- CONTRATOS: FLOW-web-alta-origen
+- COMPATIBILIDAD: los DTO son nuevos en B23; añadir campos opcionales no rompe, quitar uno sí.
+- NO-DEBE: aceptar ni devolver tipos de `almacenamiento` (`OrigenRegistro`, `DestinoRegistro`); exponer `bd_externa`; dejar un registro parcial de origen ante un fallo de validación.
+- RIESGO: medio
+- VERIFICADO: 2026-09-27
+
+### INTF-nucleo-despacho
+
+- ID: INTF-nucleo-despacho
+- RUTA: src/ingesta/nucleo/despachador.py:21
+- ESTADO: experimental
+- FIRMA: `PuertoDespacho` (Protocol): `despachar(origen_id: str, *, tipo: str = "manual") -> bool`, `cerrar() -> None`
+- PROPOSITO: lanzar la primera ingesta de un alta manual en segundo plano, sin que la respuesta HTTP espere a que termine (criterio 5 de B23).
+- IMPLEMENTACION: `Despachador` (nucleo): `ThreadPoolExecutor` local (nunca una cola distribuida); cada tarea abre su propia conexión (`repositorio_fabrica()`) y su propia `Fuente` (`factoria_fuentes(origen, repositorio)` recibe esa misma conexión, para que un conector que hable con `catalogo` no cruce de hilo).
+- ENTRADAS / SALIDAS: el id del origen (nunca un `OrigenRegistro`: así ninguna capa por encima de `nucleo` necesita ese tipo de `almacenamiento`); `despachar` devuelve `True` si aceptó la tarea y `False` si el origen ya tenía una ejecución en curso (no se encola una segunda).
+- ERRORES: un fallo al abrir el repositorio o al construir la fuente se registra por logging y libera el origen; un fallo de la extracción lo captura y audita `ejecutar_ingesta` (cierra la `Ejecucion` en `error`).
+- CONCURRENCIA: como máximo una ejecución en curso por origen; distintos orígenes pueden ejecutarse a la vez (hasta `max_trabajadores`, por defecto 4).
+- USADO-POR: web (B23, a través de la composición, que inyecta un `Despachador` real o un doble en pruebas).
+- PROBADO-POR: tests/unit/test_despachador.py, tests/e2e/test_web_origenes.py (con `Despachador` real y una `Fuente` que bloquea hasta que la prueba la libera).
+- CONTRATOS: FLOW-web-alta-origen
+- NO-DEBE: bloquear a quien llama a `despachar`; compartir una conexión SQLite entre hilos; crear más de una ejecución simultánea del mismo origen.
+- RIESGO: medio
+- VERIFICADO: 2026-09-27
+
+### API-config-i18n
+
+- ID: API-config-i18n
+- RUTA: src/ingesta/config/i18n/__init__.py:1
+- ESTADO: experimental
+- FIRMA: `texto(idioma, clave) -> str`, `catalogo(idioma) -> Mapping[str, str]`, `resolver_idioma(solicitado: str | None) -> str`; `ErrorTextoNoTraducido(KeyError)`; `IDIOMA_POR_DEFECTO = "es"`, `IDIOMAS_DISPONIBLES = ("es", "en")`; catálogos `i18n.es.TEXTOS`, `i18n.en.TEXTOS`.
+- PROPOSITO: única fuente de textos visibles de la UI (NFR2): ninguna plantilla de `web` escribe un texto en duro.
+- ENTRADAS / SALIDAS: un idioma y una clave; el texto correspondiente o `ErrorTextoNoTraducido` si el idioma o la clave no existen.
+- PRECONDICIONES: `es.TEXTOS` y `en.TEXTOS` tienen exactamente las mismas claves (lo vigila test_i18n.py, no el código en tiempo de ejecución).
+- ERRORES: `ErrorTextoNoTraducido` (nunca silenciosamente vacío) para idioma o clave desconocidos; `resolver_idioma` en cambio nunca lanza (cae al por defecto).
+- EFECTOS: ninguno (funciones puras sobre diccionarios en memoria).
+- USADO-POR: web (`crear_app` resuelve el idioma por petición y expone `t(clave)` a las plantillas).
+- PROBADO-POR: tests/unit/test_i18n.py (P05: igualdad de claves, resolución determinista, ausencia de texto en duro en las plantillas).
+- CONTRATOS: P05 (plan-pruebas.md)
+- COMPATIBILIDAD: añadir una clave nueva exige tocar los dos catálogos a la vez (si no, test_i18n.py falla).
+- NO-DEBE: negociar por cabecera HTTP; tocar SQL; dejar una clave sin traducir en algún idioma.
+- RIESGO: bajo
+- VERIFICADO: 2026-09-27
+
+### API-web-crear-app
+
+- ID: API-web-crear-app
+- RUTA: src/ingesta/web/app.py:29
+- ESTADO: experimental
+- FIRMA: `crear_app(*, origenes: PuertoOrigenes, despachador: PuertoDespacho, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI`
+- PROPOSITO: montar la aplicación FastAPI de B23 con inyección de dependencias total: ni la factoría ni importar el módulo abren la base, arrancan hilos o hacen HTTP (criterio 9 de B23).
+- ENTRADAS / SALIDAS: los puertos ya construidos y, opcionalmente, ganchos de ciclo de vida ASGI; devuelve la `FastAPI` lista para montar con uvicorn o `TestClient`.
+- ERRORES: ninguno propio; los de las rutas se documentan en API-web-rutas-origenes.
+- EFECTOS: ninguno al llamarla (solo registra rutas y plantillas); los ganchos `al_iniciar`/`al_apagar` se ejecutan cuando el ASGI arranca/para (lifespan), nunca al construir la app.
+- USADO-POR: `ingesta.composicion` (real: inyecta `RepositorioOrigenes`, `Despachador` y los ganchos de `Programador`/cierre); tests (dobles de `PuertoOrigenes`/`PuertoDespacho`).
+- PROBADO-POR: tests/integracion/test_web.py, tests/e2e/test_web_origenes.py, tests/unit/test_importacion_web.py (sonda de importación).
+- CONTRATOS: FLOW-web-alta-origen
+- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama.
+- NO-DEBE: construir sus propias dependencias reales; importar `almacenamiento`, `fuentes`, `sqlite3` ni `httpx`.
+- RIESGO: medio
+- VERIFICADO: 2026-09-27
+
+### API-web-rutas-origenes
+
+- ID: API-web-rutas-origenes
+- RUTA: src/ingesta/web/app.py:41
+- ESTADO: experimental
+- FIRMA: `GET /origenes?idioma=` → HTML (listado); `GET /origenes/nuevo?idioma=` → HTML (formulario vacío); `POST /origenes` (form: `nombre`, `descripcion`, `tipo`, `url`, `configuracion_extraccion`, `clave`, `politica_versiones`, `destino_tipo`, `destino_carpeta`, `idioma`) → `303 See Other` a `/origenes` en alta válida, `400` con el formulario repoblado en alta inválida.
+- PROPOSITO: las tres rutas de B23 (criterios 1 y 2): listar, mostrar el formulario y procesar el alta.
+- ENTRADAS / SALIDAS: ver FIRMA; el listado usa `PuertoOrigenes.listar()`, el alta `PuertoOrigenes.dar_de_alta()` + `PuertoDespacho.despachar()`.
+- ERRORES: cualquier `ValueError` de `dar_de_alta` (incluido `ErrorAltaOrigen`) vuelve a renderizar el formulario con los valores tecleados y `400`; nunca deja un origen a medias.
+- EFECTOS: una alta válida crea el origen (y, si hace falta, un destino csv) y despacha su primera ingesta antes de redirigir.
+- USADO-POR: navegador o cualquier cliente HTTP local (uso previsto: uso personal, sin autenticación — F01 no la exige).
+- PROBADO-POR: tests/integracion/test_web.py, tests/e2e/test_web_origenes.py.
+- CONTRATOS: FLOW-web-alta-origen
+- COMPATIBILIDAD: es la primera versión; cambiar los nombres de campo del formulario rompe a cualquier cliente ya integrado.
+- NO-DEBE: bloquear la respuesta esperando la extracción; mostrar `bd_externa` como destino; dejar texto en duro (usa `config.i18n`).
+- RIESGO: medio
+- VERIFICADO: 2026-09-27

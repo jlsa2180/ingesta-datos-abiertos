@@ -9,6 +9,7 @@ Cómo viaja una petición o un dato por el sistema: qué se toca, en qué orden 
 | ID | Flujo | Disparador | Subsistemas | Prueba E2E |
 |---|---|---|---|---|
 | FLOW-ingesta-con-cambio | Ingesta de un origen con detección de cambios por hash | `ejecutar_ingesta` (manual o programada, B22) | nucleo → fuentes → almacenamiento (datos vía `Fuente`) | tests/e2e/test_cambio_detectado.py, test_ingesta_json_api.py |
+| FLOW-web-alta-origen | Alta manual de un origen y su primera ingesta no bloqueante | `POST /origenes` (B23) | web → catalogo → almacenamiento (alta) · web → nucleo (despacho) → almacenamiento/fuentes (ingesta en segundo plano) | tests/e2e/test_web_origenes.py |
 
 ## FLOW-ingesta-con-cambio
 
@@ -27,3 +28,21 @@ Cómo viaja una petición o un dato por el sistema: qué se toca, en qué orden 
 | 6 | `src/ingesta/nucleo/ejecutor.py:82` | Cierra `Ejecucion`: `ok_con_cambios` con conteos o `ok_sin_cambios` (0·3) sin publicar | — |
 
 Contratos implicados: CONTRACT-cambios-por-hash, CONTRACT-publicacion-atomica, CONTRACT-destinos-paridad
+
+## FLOW-web-alta-origen
+
+- ID: FLOW-web-alta-origen
+- ESTADO: produccion
+- CUBRE: O2, NFR2, NFR3 (parte: no bloquear la interfaz)
+- VERIFICADO: 2026-09-27
+
+| Paso | Dónde (`ruta:línea`) | Qué pasa | Si falla… |
+|---|---|---|---|
+| 1 | `src/ingesta/web/app.py` (`dar_de_alta_origen`) | El formulario llega por `POST /origenes`; `formularios.construir_solicitud` arma `SolicitudAltaOrigen` y comprueba los campos independientes del conector (nombre, tipo, url) | campo obligatorio vacío → `ErrorAltaOrigen`, formulario repoblado, `400` |
+| 2 | `src/ingesta/catalogo/origenes.py` (`validar_configuracion_extraccion`) | Valida que la configuración de extracción sea un JSON de objeto | JSON inválido o no-objeto → `ErrorAltaOrigen`, `400`, nada escrito |
+| 3 | `src/ingesta/almacenamiento/puerto_origenes.py` (`RepositorioOrigenes.dar_de_alta`) | Tipo de conector contra `TIPOS_ORIGEN_DISPONIBLES`; resuelve destino (reutiliza csv por carpeta o usa el sqlite_interna por defecto); `Repositorio.crear_origen` en una operación del catálogo | tipo desconocido, destino csv sin carpeta o nombre duplicado → `ErrorAltaOrigen`/`ValueError`, `400`, sin registro parcial |
+| 4 | `src/ingesta/web/app.py` (tras el alta) | `PuertoDespacho.despachar(origen_id)` encola la primera ingesta y la petición redirige (`303`) sin esperar | el despachador ya tenía una ejecución de ese origen en curso → no encola una segunda, la respuesta redirige igual |
+| 5 | `src/ingesta/nucleo/despachador.py` (`Despachador._ejecutar`, en un hilo aparte) | Abre su propia conexión, construye la `Fuente` del tipo del origen y llama a `ejecutar_ingesta` (FLOW-ingesta-con-cambio) | lo audita `ejecutar_ingesta` cerrando la `Ejecucion` en `error`; un fallo fuera de ese contrato se registra por logging y libera el origen |
+| 6 | `src/ingesta/web/app.py` (`GET /origenes`, petición posterior) | `PuertoOrigenes.listar()` relee el catálogo persistido; el estado del origen refleja la última ejecución completada (`ultima_ejecucion_completada`) | ejecución aún en curso → estado `nunca_ejecutado` hasta que cierre |
+
+Contratos implicados: FLOW-ingesta-con-cambio (paso 5 lo reutiliza entero). No hay CONTRACT propio nuevo: B23 no introduce invariantes de persistencia adicionales.

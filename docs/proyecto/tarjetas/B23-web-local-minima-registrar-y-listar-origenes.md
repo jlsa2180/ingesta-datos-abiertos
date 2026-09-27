@@ -1,6 +1,6 @@
 # B23 — Web local mínima: registrar y listar orígenes
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 10
@@ -111,9 +111,21 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: primera web local (`GET/POST /origenes`, `GET /origenes/nuevo`) para registrar un
+  origen a mano, elegir su destino (`sqlite_interna` por defecto o `csv`), lanzar su primera
+  ingesta sin bloquear la respuesta y listar los orígenes con tipo, destino y estado
+  (`nunca_ejecutado`/`ok`/`ok_con_cambios`/`error`/`pausado`); interfaz completa en español e
+  inglés (`?idioma=es|en`, `es` por defecto).
+- Añadido: `ingesta.composicion` (raíz de composición) para `make run`, y `Despachador`
+  (`ingesta.nucleo`) para el despacho no bloqueante de ingestas.
+- Impacto en comportamiento: nueva dependencia `python-multipart` (formularios HTML);
+  `make run` ahora arranca `ingesta.composicion:app` en vez de `ingesta.web.app:app`.
+- Atlas actualizado: generado · subsistemas/web.md (nueva) · subsistemas/catalogo.md ·
+  subsistemas/almacenamiento.md · subsistemas/nucleo.md · subsistemas/config.md ·
+  INTERFACES INTF-catalogo-origenes, INTF-nucleo-despacho, API-config-i18n, API-web-crear-app,
+  API-web-rutas-origenes · FLUJOS FLOW-web-alta-origen · DEPENDENCIAS DEP-python-multipart y
+  regla `web` · LIMITACIONES LIMIT-web-alta-csv-destino-huerfano,
+  LIMIT-nucleo-programador-hilo-unico, LIMIT-config-i18n-sin-negociacion-http
 
 ## Notas
 
@@ -128,3 +140,32 @@ Veredicto: pendiente
   SUB-nucleo/catalogo/almacenamiento/config, interfaces, contratos y APIs actuales · ⚠️ fricción:
   el modelo de catálogo vive aún en almacenamiento y exigía explicitar un puerto para que la web
   no incumpla su regla de dependencias
+- 2026-09-27 · Implementados los diez criterios: puerto `catalogo.PuertoOrigenes` (DTO
+  inmutables, `calcular_estado_origen`, `validar_configuracion_extraccion`) implementado por
+  `almacenamiento.RepositorioOrigenes`; despacho no bloqueante con `nucleo.Despachador`
+  (`ThreadPoolExecutor` local, una conexión SQLite por tarea); `web.crear_app` inyectable
+  (`PuertoOrigenes`, `PuertoDespacho`, ganchos de ciclo de vida ASGI opcionales) sin efectos al
+  importar; catálogos i18n es/en completos (`config.i18n`); raíz de composición
+  `ingesta.composicion` para `make run`. Decisión de diseño clave: tanto `RepositorioOrigenes`
+  como `Despachador` abren una conexión SQLite **nueva por llamada/tarea** en vez de compartir
+  una: sqlite3 exige que cada conexión se use desde el hilo que la creó, y ni `TestClient` ni
+  un `ThreadPoolExecutor` garantizan que sea el mismo hilo que montó la composición (mismo
+  patrón que ya usaba `AlmacenTrabajosSQLite` en B22). `Programador` no se tocó (sigue con una
+  única conexión persistente, patrón de B22): por eso la composición real completa
+  (`ingesta.composicion`) no se prueba bajo `TestClient` con el programador incluido —
+  documentado como LIMIT-nucleo-programador-hilo-unico— pero sí se comprobó a mano que
+  funciona en un único hilo (equivalente a uvicorn real, sin `--workers`). Pruebas nuevas:
+  `tests/unit/test_i18n.py`, `test_catalogo_origenes.py`, `test_despachador.py`,
+  `test_importacion_web.py`; `tests/integracion/test_web.py` (altas válidas/inválidas, ambos
+  destinos, idioma, catálogo persistente, regla de imports por AST); `tests/e2e/test_web_origenes.py`
+  (alta real con `Despachador` real y una `Fuente` bloqueada por `threading.Event` hasta que la
+  prueba la libera). `make verificar test secretos` en verde (509 pruebas, cobertura 96 %).
+  ⏱ proceso: 210 min · 📖 leídos: tarjeta B23 completa, ADR-0005, definicion-tecnica.md
+  (§Modelo de datos, §Arquitectura), código de nucleo/almacenamiento/catalogo/config/fuentes y
+  sus pruebas de integración/e2e existentes, atlas.config.json · ⚠️ fricción: FastAPI/Starlette
+  recientes ya no soportan `@app.on_event`, hubo que usar `lifespan` inyectable; `TestClient`
+  ejecuta todo el ciclo ASGI en un hilo propio, lo que obligó a rediseñar `RepositorioOrigenes`
+  y `Despachador` para abrir su propia conexión por operación en vez de compartir una; el atlas
+  resuelve dependencias por nombre de fichero sin extensión, así que una plantilla llamada
+  `base.html` colisionaba con imports de terceros como `apscheduler.jobstores.base` (se
+  renombró a `layout.html`).
