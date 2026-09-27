@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.0.1 · **Último diario:** [2026-09-27](diario/2026-09-27.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.1.0 · **Último diario:** [2026-09-27](diario/2026-09-27.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -22,9 +22,7 @@
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- **B31** — bug: CI falla en Python 3.12 por anotaciones evaluadas en destino.py
-- **B10** — Conector: CKAN con descubrimiento de recursos
-- **B12** — Conector: scraping de tablas HTML sencillas
+- —
 
 ## Indicadores clave
 
@@ -47,17 +45,13 @@
 
 ## Avisos
 
-- ⚠️ CE1: ninguna tarjeta lo cubre
-- ⚠️ CE3: ninguna tarjeta lo cubre
-- ⚠️ NFR3: ninguna tarjeta lo cubre
-- ⚠️ rama poc/B02-nucleo: 5 días sin integrar (máx. 2); parte la tarjeta o intégrala
-- ⚠️ 9 commit(s) de main sin respaldar en 'origin': `make respaldo`
+- ninguno
 
 ## Siguientes IDs libres
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B32 |
+| Tarjeta | B35 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |

@@ -1,6 +1,6 @@
 # B32 — Validar CE1 con diez fuentes reales durante cuatro semanas
 
-ESTADO: Listo
+ESTADO: Backlog
 TIPO: funcionalidad
 FASE: F03
 PRIORIDAD: 43

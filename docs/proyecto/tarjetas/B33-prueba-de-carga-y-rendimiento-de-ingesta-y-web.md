@@ -1,6 +1,6 @@
 # B33 — Prueba de carga y rendimiento de ingesta y web
 
-ESTADO: Listo
+ESTADO: Backlog
 TIPO: tecnica
 FASE: F03
 PRIORIDAD: 42

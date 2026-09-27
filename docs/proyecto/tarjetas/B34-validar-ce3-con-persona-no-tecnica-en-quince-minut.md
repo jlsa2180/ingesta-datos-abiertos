@@ -1,6 +1,6 @@
 # B34 — Validar CE3 con persona no técnica en quince minutos
 
-ESTADO: Listo
+ESTADO: Backlog
 TIPO: funcionalidad
 FASE: F04
 PRIORIDAD: 60
