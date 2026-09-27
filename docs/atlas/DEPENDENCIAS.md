@@ -20,7 +20,8 @@ Versión exacta: en el lockfile, **no aquí**. Aquí van el porqué y el impacto
 
 | ID | Dependencia | Tipo | Para qué | Dónde se usa | Licencia | Decisión | Alternativa si falla |
 |---|---|---|---|---|---|---|---|
-| DEP-httpx | httpx | librería | Cliente HTTP de los conectores (json_api, archivo; ckan y socrata después) y, en pruebas, su doble respx | fuentes (json_api.py, archivo.py), pruebas | BSD-3-Clause | D2 (stack), PoC B02 | `urllib.request` de la stdlib |
+| DEP-httpx | httpx | librería | Cliente HTTP de los conectores (json_api, archivo, ckan y tabla_html; socrata después) y, en pruebas, su doble respx | fuentes (json_api.py, archivo.py, ckan.py, tabla_html.py), pruebas | BSD-3-Clause | D2 (stack), PoC B02 | `urllib.request` de la stdlib |
+| DEP-selectolax | selectolax | librería | Parser HTML del conector tabla_html (motor Modest, rápido y sin build): resuelve el selector CSS de la tabla y extrae el texto de las celdas con entidades decodificadas | fuentes (tabla_html.py) | MIT | D2 (stack) | BeautifulSoup4 + html.parser (más lenta; misma función) |
 | DEP-openpyxl | openpyxl | librería | Lector XLSX del conector archivo, en modo `read_only` (no carga la hoja en memoria) y `data_only` (valor calculado, no la fórmula) | fuentes (archivo.py), generación de su fixture en pruebas | MIT | D2 (stack), B13 | hoja de cálculo exportada a CSV por la fuente |
 | DEP-apscheduler | APScheduler 3.x (`>=3.10,<4`; la 4 sigue en beta) | librería | Scheduler por origen con trabajos persistidos: trigger de intervalo, `max_instances`, coalescencia y su interfaz de job store | nucleo (programador.py: scheduler, adaptador), almacenamiento (trabajos.py: `BaseJobStore`), composición de B23 | MIT | D2 (stack), B22 | job store propio sin APScheduler o, en F03, orquestadora externa (plan B de D2) |
 

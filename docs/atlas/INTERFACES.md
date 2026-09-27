@@ -168,14 +168,14 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ESTADO: produccion
 - FIRMA: `Fuente` (Protocol): `leer(origen: OrigenRegistro) -> Iterable[Mapping[str, object]]`
 - PROPOSITO: lo que nucleo le pide a un conector: recorrer las filas crudas de un origen, sin persistir nada.
-- IMPLEMENTACIONES: `FuenteJsonApi` (B09, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/json_api.py:36`), `FuenteArchivo` (B13, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/archivo.py:34`), `FuenteCkan` (B10, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/ckan.py:99`, delega en `FuenteArchivo` tras resolver el recurso en CKAN); socrata, tabla_html (FUTURO, NO IMPLEMENTADO); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
+- IMPLEMENTACIONES: `FuenteJsonApi` (B09, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/json_api.py:36`), `FuenteArchivo` (B13, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/archivo.py:34`), `FuenteCkan` (B10, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/ckan.py:99`, delega en `FuenteArchivo` tras resolver el recurso en CKAN), `FuenteTablaHtml` (B12, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/tabla_html.py:33`, consulta el robots.txt del origen y aplica la cortesía antes de pedir el HTML); socrata (FUTURO, NO IMPLEMENTADO); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
 - COMO-EXTENDER: implementar `leer` con la firma dada; al ser un protocolo estructural, los conectores no importan nucleo para satisfacerlo.
 - ENTRADAS / SALIDAS: el origen registrado; mapeos columna→valor JSON-serializables (nulos y tipos conservados por el conector).
 - ERRORES: cualquier excepción de la extracción la registra `ejecutar_ingesta` cerrando la ejecución en `error`; la fila que falte un campo de `Origen.clave` o traiga valores no serializables provoca ese camino.
 - CONCURRENCIA: una lectura cada vez por origen (monousuario).
-- USADO-POR: API-nucleo-ejecutar-ingesta; implementado por B09, B10 y B13 y las fuentes falsas de las pruebas.
-- PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py (json_api); tests/integracion/test_archivo.py, tests/e2e/test_ingesta_archivo.py (archivo); tests/integracion/test_ckan.py, tests/e2e/test_ingesta_ckan.py (ckan); tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
-- CONTRATOS: CONTRACT-cambios-por-hash, CONTRACT-json-api-declarativa, CONTRACT-archivo-declarativa, CONTRACT-ckan-declarativa
+- USADO-POR: API-nucleo-ejecutar-ingesta; implementado por B09, B10, B12 y B13 y las fuentes falsas de las pruebas.
+- PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py (json_api); tests/integracion/test_archivo.py, tests/e2e/test_ingesta_archivo.py (archivo); tests/integracion/test_ckan.py, tests/e2e/test_ingesta_ckan.py (ckan); tests/integracion/test_tabla_html.py, tests/e2e/test_ingesta_tabla_html.py (tabla_html); tests/e2e/test_cambio_detectado.py (`FuenteFalsa`, `FuenteQueFalla`)
+- CONTRATOS: CONTRACT-cambios-por-hash, CONTRACT-json-api-declarativa, CONTRACT-archivo-declarativa, CONTRACT-ckan-declarativa, CONTRACT-tabla-html-declarativa
 - COMPATIBILIDAD: un solo método (`leer`); ampliarlo exigirá tocar todos los conectores.
 - NO-DEBE: persistir (regla de `fuentes`) ni llamar a la red en las pruebas (fixtures).
 - RIESGO: medio

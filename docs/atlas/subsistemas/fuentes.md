@@ -4,9 +4,9 @@ ID: SUB-fuentes
 RUTA: src/ingesta/fuentes/
 ESTADO: produccion
 RESPONSABILIDAD: leer los registros de cada tipo de origen con conectores declarativos y entregarlos por el protocolo `Fuente`, sin persistir nada
-DEPENDE-DE: DEP-httpx (cliente HTTP de json_api, ckan y archivo), DEP-openpyxl (lector XLSX de archivo); el catálogo lo toca solo por su puerto público `PuertoRutasExtraccion` (INTF-catalogo-rutas-extraccion), que el ensamblado le inyecta
+DEPENDE-DE: DEP-httpx (cliente HTTP de json_api, ckan, archivo y tabla_html), DEP-openpyxl (lector XLSX de archivo), DEP-selectolax (parser HTML de tabla_html); el catálogo lo toca solo por su puerto público `PuertoRutasExtraccion` (INTF-catalogo-rutas-extraccion), que el ensamblado le inyecta
 USADO-POR: nucleo (`ejecutar_ingesta` consume sus filas vía INTF-nucleo-fuente), web (B23 instanciará el conector según `Origen.tipo`)
-PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py, tests/integracion/test_archivo.py, tests/e2e/test_ingesta_archivo.py, tests/integracion/test_ckan.py, tests/e2e/test_ingesta_ckan.py
+PROBADO-POR: tests/integracion/test_json_api.py, tests/e2e/test_ingesta_json_api.py, tests/integracion/test_archivo.py, tests/e2e/test_ingesta_archivo.py, tests/integracion/test_ckan.py, tests/e2e/test_ingesta_ckan.py, tests/integracion/test_tabla_html.py, tests/e2e/test_ingesta_tabla_html.py
 DOCS: definicion-tecnica.md §Arquitectura, inventario-fuentes.md, D5, plan-pruebas.md (P11)
 RIESGO: alto
 VERIFICADO: 2026-09-24
@@ -24,14 +24,21 @@ conservando tipos y nulos; ckan valida ids estables de dataset y recurso y la se
 `archivo` antes del primer HTTP, descubre datasets y recursos con `package_search` (hasta el
 límite explícito, con indicador de compatibilidad CSV/XLSX) y, en cada `leer`, resuelve la
 URL vigente del recurso con `package_show` para delegar TODA la descarga y el parseo en
-`FuenteArchivo` (mismo cliente, catálogo, contexto, timeout y límite), sin duplicar nada de B13.
+`FuenteArchivo` (mismo cliente, catálogo, contexto, timeout y límite), sin duplicar nada de B13;
+tabla_html valida URL sin credenciales, selector CSS y mapeo antes del primer HTTP, consulta el
+`robots.txt` del mismo origen con un User-Agent identificable inyectado (denegación → `ErrorRobots`,
+404 permite continuar), respeta `cortesia.timeout` y `cortesia.rate_limit` (por dominio, con reloj y
+espera inyectables) y descarga robots y página por streaming con el límite `tamano_maximo_fuente`;
+el selector debe resolver una única `<table>` sencilla (cabecera `<th>` única, datos `<td>` sin
+spans ni tablas anidadas) y el mapeo casa cabeceras visibles normalizadas renombrándolas a nombres
+técnicos, con celda vacía como nulo y sin inferencia de tipos.
 
 **No hace:** ninguna persistencia ni SQL (escribe `almacenamiento`); el mapeo se entrega al
 catálogo por el puerto `PuertoRutasExtraccion` inyectado — crear lo que falta y actualizar
 solo `ruta_extraccion` de lo existente, con el contexto de auditoría que aporta el
 llamador—; programación (B22); reintentos, POST ni autenticación (no-objetivos de B09/B13/B10,
 F02); el límite de tamaño no se consulta aquí: llega inyectado al construir el conector;
-conectores socrata y tabla_html (tarjetas B11-B12).
+conector socrata (tarjeta B11).
 
 ## Ficheros por papel
 
@@ -43,14 +50,17 @@ Detalle completo: `awk -F '\t' '$2=="fuentes"' docs/atlas/generado/ARCHIVOS.tsv`
 | Conector json_api | `json_api.py` (`FuenteJsonApi`, normalización de valores, entrega del mapeo) |
 | Conector archivo | `archivo.py` (`FuenteArchivo`, límites de descarga y del XLSX descomprimido, parsers CSV/XLSX, resolución y entrega del mapeo) |
 | Conector ckan | `ckan.py` (`FuenteCkan`, descubrimiento `package_search`, resolución `package_show` por ids estables, delegación en FuenteArchivo) |
-| Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
+| Conector tabla_html | `tabla_html.py` (`FuenteTablaHtml`, robots.txt del origen, cortesía por dominio, límites de descarga y entrega del mapeo) |
+| Tabla sencilla (privado) | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`: selector único, estructura válida y texto normalizado sobre el árbol de selectolax) |
+| Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_config_tabla_html.py` (`ErrorRobots`, `validar_configuracion` de tabla_html, protocolo `OrigenTablaHtml`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
+| Robots.txt (privado) | `_robots.py` (`url_robots`, `reglas_de`, `permite`: subconjunto mínimo de RFC 9309) |
 | Helpers de celdas (privado) | `_celdas_archivo.py` (`valor_csv`, `valor_xlsx`, `temporal`, `sin_relleno`) |
 
 ## Interfaces que expone
 
 | ID | Nombre | Ficha |
 |---|---|---|
-| INTF-nucleo-fuente | `FuenteJsonApi`, `FuenteArchivo` y `FuenteCkan` (implementan el protocolo `Fuente`) | [INTERFACES.md](../INTERFACES.md) |
+| INTF-nucleo-fuente | `FuenteJsonApi`, `FuenteArchivo`, `FuenteCkan` y `FuenteTablaHtml` (implementan el protocolo `Fuente`) | [INTERFACES.md](../INTERFACES.md) |
 
 Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 [INTERFACES.md](../INTERFACES.md)), inyectado por quien ensambla la ingesta.
@@ -70,7 +80,11 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 | Cambiar el descubrimiento de ckan | `ckan.py` (`descubrir`, `_datasets_de`, `_recurso_descubierto_de`, `_tipo_archivo_de`), `_config_ckan.py` (`validar_descubrimiento`) | test_ckan (base sin endpoint y sin query, q/rows en la petición, sobre completo count/results, compatibles y no compatibles, registros inmutables, config inválida sin HTTP) | CONTRACT-ckan-declarativa | seleccionar por posición o URL volátil; sobre CKAN incompleto aceptado |
 | Cambiar la resolución del recurso de ckan | `ckan.py` (`leer`, `_resolver`, `_recurso_resuelto_de`, `_vista_de`), `_config_ckan.py` (`validar_configuracion`) | test_ckan (show por id, ausente/duplicado, sin URL absoluta, formato no soportado antes de descargar, URL cambiada usada sin reconfigurar, configuración completa antes de HTTP) | CONTRACT-ckan-declarativa, INTF-nucleo-fuente | ingesta de un recurso equivocado o descargas inútiles |
 | Cambiar la delegación de ckan en archivo | `ckan.py` (`FuenteCkan.__init__`, `_entregar`, `_vista_de`) | test_ckan (equivalencia con FuenteArchivo directa, límite de tamaño que viaja, XLSX delegado, timeout en resolución y descarga, mapeo al catálogo con el contexto) | CONTRACT-ckan-declarativa, CONTRACT-archivo-declarativa | duplicar parser o límites; contexto de auditoría perdido |
-| Añadir un conector (socrata, tabla_html…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
+| Cambiar la validación declarativa de tabla_html | `_config_tabla_html.py` (`validar_configuracion`) | test_tabla_html (config inválida antes de HTTP sin llamadas) | CONTRACT-tabla-html-declarativa | HTTP inútil a fuentes de terceros; config rota aceptada |
+| Cambiar la evaluación de robots.txt | `_robots.py` (`reglas_de`, `permite`, `url_robots`), `tabla_html.py` (`_respetar_robots`, `_descargar_robots`) | test_tabla_html (permitido/denegado/ausente, grupo específico sobre comodín, patrón más largo y anclas, User-Agent en ambas peticiones) | CONTRACT-tabla-html-declarativa | peticiones contra la voluntad del sitio; bloqueos por robots mal evaluado |
+| Cambiar los límites y la cortesía de tabla_html | `tabla_html.py` (`_bytes_de`, `_esperar_turno`, `FuenteTablaHtml.__init__`) | test_tabla_html (Content-Length excesivo, chunks sin cabecera, límite justo, timeout con cliente inyectado, rate limit con reloj falso y por dominio) | CONTRACT-tabla-html-declarativa | descargas incontroladas o rachas de peticiones al mismo dominio |
+| Cambiar el parseo y la entrega de tabla_html | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`), `tabla_html.py` (`_entregar_campos`), `_config_tabla_html.py` (`ErrorRobots`) | test_tabla_html (selector cero/múltiple/no-table, cabeceras vacías/duplicadas, filas irregulares, spans, anidadas, mapeo huérfano sin catálogo, entrega con contexto), e2e test_ingesta_tabla_html | CONTRACT-tabla-html-declarativa, INTF-catalogo-rutas-extraccion | tablas complejas parseadas mal; altas a medias o mapeo desfasado |
+| Añadir un conector (socrata…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
 
 ## Reglas locales
 
@@ -145,6 +159,19 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
   independiente del formato (con los propios validadores de B13) y la exclusividad
   la rechaza el conector archivo al construir su vista, aún antes de descargar —
   DECLARADO EN DOCUMENTACIÓN (CONTRACT-ckan-declarativa).
+- En tabla_html, la cortesía manda sobre robots y página por igual: la URL se
+  rechaza si lleva credenciales, el User-Agent identificable se inyecta al
+  construir (no hay valor por defecto: el llamador se identifica), `cortesia.rate_limit`
+  se expresa en peticiones máximas por segundo y espacia por dominio con reloj y
+  espera inyectables (`time.monotonic`/`time.sleep` por defecto); sin rate limit
+  no hay espera artificial. El robots.txt (subconjunto mínimo de RFC 9309 en
+  `_robots.py`) se consulta ANTES del HTML: denegación → `ErrorRobots` sin pedir
+  la página, ausente (404) → se continúa, otro estado/timeout/red → jerarquía de
+  errores. El selector debe resolver exactamente una `<table>` sencilla y TODO el
+  mapeo se resuelve contra la cabecera normalizada tras validar la tabla completa
+  (pequeña por alcance y límite): la entrega al catálogo no llega nunca con filas
+  inválidas por descubrir — CONFIRMADO POR PRUEBA (test_tabla_html,
+  test_ingesta_tabla_html).
 - Pruebas sin red: `respx` sirve las fixtures versionadas de `tests/fixtures/` (en
   archivo, un cliente de streaming falso cubre los caminos que respx no puede
   reproducir, como la cabecera Content-Length ausente); regrabar una fixture real
@@ -154,4 +181,5 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 ## Limitaciones conocidas
 
 LIMIT-fuentes-json-api-rutas, LIMIT-fuentes-json-api-get-sin-auth,
-LIMIT-fuentes-ckan-alcance (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).
+LIMIT-fuentes-ckan-alcance, LIMIT-fuentes-tabla-html-alcance (detalle en
+[LIMITACIONES.md](../LIMITACIONES.md)).

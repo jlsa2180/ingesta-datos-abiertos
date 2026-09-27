@@ -15,11 +15,10 @@
 
 —
 
-## Backlog (13)
+## Backlog (12)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1 | P11 | — | 2026-09-16 | — | — |  |
 | [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-21 | — | — |  |
 | [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | funcionalidad | F01 | — | — | — | 2026-09-23 | — | — |  |
 | [B24](tarjetas/B24-historial-de-ejecuciones-consultable.md) | Historial de ejecuciones consultable | funcionalidad | F01 | O3, NFR7 | P10 | — | 2026-09-21 | — | — |  |
@@ -33,7 +32,7 @@
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (10)
+## Hecho (11)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -47,6 +46,7 @@
 | [B13](tarjetas/B13-conector-descarga-de-ficheros-csv-excel.md) | Conector: descarga de ficheros CSV/Excel | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B22](tarjetas/B22-scheduler-por-origen-con-configuracion-parametriza.md) | Scheduler por origen con configuración parametrizable | funcionalidad | F01 | O1, NFR6 | P09 | GLM 5.3 Flash | 2026-09-21 | 2026-09-24 | 2026-09-24 | ✓ |
 | [B10](tarjetas/B10-conector-ckan-con-descubrimiento-de-recursos.md) | Conector: CKAN con descubrimiento de recursos | funcionalidad | F01 | O1 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-24 | 2026-09-24 | ✓ |
+| [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1, R2 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-27 | 2026-09-27 | ✓ |
 
 ## Histórico
 
