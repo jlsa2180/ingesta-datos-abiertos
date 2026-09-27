@@ -9,8 +9,8 @@
 | F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-27 | +4 d | ⚪ |
 | F01 MVP núcleo de ingesta | en curso | 11/19 | 58 % | 10 % | 6.08 | 2026-11-04 | 2026-10-29 | -6 d | 🟢 |
 | F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
-| F03 Escala y base de conocimiento | pendiente | 0/2 | 0 % | — | — | — | 2026-10-05 | — | ⚪ sin datos |
-| F04 Interfaz para no técnicos | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
+| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
 | F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
 

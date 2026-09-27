@@ -15,7 +15,7 @@
 
 —
 
-## Backlog (12)
+## Backlog (15)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -29,7 +29,10 @@
 | [B26](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md) | Portabilidad: verificación en macOS, Windows y Linux | tecnica | F01 | NFR1 | P04 | — | 2026-09-21 | — | — |  |
 | [B14](tarjetas/B14-estudiar-changedetection-io-antes-del-monitor-de-s.md) | Estudiar changedetection.io antes del monitor de salud | docs | F02 | CE2, R1 | — | — | 2026-09-18 | — | — |  |
 | [B27](tarjetas/B27-destino-base-de-datos-externa-por-origen.md) | Destino base de datos externa por origen | funcionalidad | F03 | O1 | P06 | — | 2026-09-22 | — | — |  |
+| [B33](tarjetas/B33-prueba-de-carga-y-rendimiento-de-ingesta-y-web.md) | Prueba de carga y rendimiento de ingesta y web | tecnica | F03 | NFR3 | P06 | — | 2026-09-27 | — | — |  |
+| [B32](tarjetas/B32-validar-ce1-con-diez-fuentes-reales-durante-cuatro.md) | Validar CE1 con diez fuentes reales durante cuatro semanas | funcionalidad | F03 | CE1, O1 | P02 | — | 2026-09-27 | — | — |  |
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
+| [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
 ## Hecho (11)
