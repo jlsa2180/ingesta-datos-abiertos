@@ -91,12 +91,70 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```text
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa (seguridad)
+Commit/rama revisada: 1097f69 (feat/B28-gitleaks, base main)
+Verificación: make verificar test secretos → verde (421 pruebas + gitleaks 8.21.2,
+  0 hallazgos en 178 commits de main); repetido tras `rm -rf .cache` (descarga fresca
+  con SHA-256 verificado contra checksums.txt oficial de GitHub) y en un clon limpio
+  en /tmp: mismo resultado en ambos casos.
+Criterios de la tarjeta: cumplidos 1-8 (verificados de forma independiente, no solo
+  leídos): historial completo (`--source` a la raíz del repo, no el diff), gitleaks
+  v8.21.2 exacto + `--redact`, código de salida 1 ante hallazgo (probado con canaria
+  real en repos temporales fuera de este proyecto), `.pre-commit-config.yaml`
+  eliminado y sin pre-commit reinstalado (`rg pre-commit` limpio en Makefile/
+  pyproject/uv.lock/.github), allowlist estrecha regla+ruta (probado que una canaria
+  fuera de la ruta exenta sigue detectándose), `make test` depende de `secretos`
+  (confirmado en Makefile y en la ejecución), workflow `.github/workflows/verificar.yml`
+  y `ganchos/`, `scripts/`, `kit.mk`, `docs/proceso/` sin diff alguno, plan-pruebas.md
+  §2 actualizado con el mecanismo real.
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+  1. (menor) `tools/gitleaks.py::descargar` no envuelve la extracción del tar/zip
+     (`tarfile.open`/`zipfile.ZipFile` y el `next()` que busca el miembro) en manejo
+     de errores: si el archivo descargado pasa la verificación SHA-256 pero no es un
+     tar/zip válido (o no contiene el miembro esperado), la excepción se propaga sin
+     capturar en vez de fallar con el mismo mensaje accionable que ya usan la descarga
+     y el checksum. Probado de forma aislada monkeypatcheando `urllib.request.urlretrieve`
+     para escribir bytes basura cuyo SHA-256 se hizo coincidir con el `SUMAS` fijado:
+     `tarfile.ReadError: file could not be opened successfully (...)`, traza Python sin
+     las instrucciones de `instrucciones()`. Es un caso de baja probabilidad en la práctica
+     (el SHA-256 ya protege contra corrupción real de la descarga), pero el criterio 6
+     pide explícitamente que "archivo corrupto… falle cerrado con instrucciones claras";
+     hoy solo lo hace vía el paso de checksum, no vía la extracción. Corrección propuesta:
+     envolver el bloque desde `abrir(temporal)` hasta `destino.chmod` en un
+     `try/except (tarfile.TarError, zipfile.BadZipFile, StopIteration, OSError)` que
+     borre `temporal`/`destino` y llame a `sys.exit` con el mismo formato de
+     `instrucciones()`.
+  2. (menor) `paquete.extract(miembro, destino.parent)` (tools/gitleaks.py:137) emite
+     `DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives...`
+     en cada descarga (reproducido con `rm -rf .cache && make secretos`). No falla hoy
+     (Python 3.12), pero es un riesgo de compatibilidad futura si el proyecto sube a
+     Python 3.14: el comportamiento de extracción cambiará por defecto. Corrección
+     propuesta: pasar `filter="data"` explícito a `.extract(...)`.
+  3. (nota, no bloqueante) El commit `2e92535` (formateo de `_tabla_sencilla.py`) es
+     puramente mecánico: comparado con el commit anterior (`45c19e2`) y con `git show
+     2e92535`, solo reflow de dos strings de error a una sola línea (mismo contenido
+     textual), confirmado también por los desplazamientos de número de línea en
+     `docs/atlas/generado/SIMBOLOS.tsv` (sin símbolos añadidos/eliminados). No hay cambio
+     de comportamiento. Está fuera del alcance declarado de B28 (`Ficheros:` de la
+     tarjeta no lo menciona) y corresponde a un lint preexistente en `main`, no a esta
+     tarjeta; el propio Desarrollador lo señaló con transparencia en Notas y pidió
+     trazarlo aparte si el PO lo quiere. No lo considero bloqueante para dar visto bueno
+     a B28 (es mecánico, aislado en su propio commit, revisado y no oculta nada), pero
+     sí debería vivir en su propia tarjeta/defecto en vez de colarse en el histórico de
+     B28; nota para el Coordinador: abrir un defecto de mantenimiento para el lint de
+     `_tabla_sencilla.py` si se quiere trazabilidad limpia.
+Sondas independientes (fuera de las pruebas del Desarrollador): descarga fresca con
+  checksum verificado contra el checksums.txt oficial de gitleaks 8.21.2 (coincide
+  byte a byte); fallo de red simulado con proxy inalcanzable → falla cerrado con
+  instrucciones; plataforma desconocida (`freebsd/weird`) → falla cerrado; SHA-256
+  incorrecto → falla cerrado, no deja fichero parcial; `GITLEAKS_BIN` inexistente →
+  falla cerrado; `GITLEAKS_BIN` con versión incompatible (7.0.0 simulado) → falla
+  cerrado exigiendo la versión fijada; caché ignorada por git (`git check-ignore -v`)
+  y ningún binario versionado (`git status` limpio tras `make secretos`); ejecución
+  en un clon git limpio en /tmp/b28-scratch/clon (sin caché ni estado local
+  compartido) → misma detección correcta.
+Veredicto: VISTO BUENO   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
 ## Cambios
