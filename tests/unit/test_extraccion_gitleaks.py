@@ -37,6 +37,17 @@ def tar_con(*miembros: tuple[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
+def tar_de(*miembros: tarfile.TarInfo | tuple[tarfile.TarInfo, bytes]) -> bytes:
+    """Paquete TAR.GZ real en memoria con miembros TarInfo ya construidos
+    (tipo, linkname, dispositivo…), con contenido opcional para los regulares."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as paquete:
+        for item in miembros:
+            info, datos = item if isinstance(item, tuple) else (item, None)
+            paquete.addfile(info, io.BytesIO(datos) if datos is not None else None)
+    return buffer.getvalue()
+
+
 def zip_con(*miembros: tuple[str, bytes]) -> bytes:
     """Paquete ZIP real en memoria con los miembros dados."""
     buffer = io.BytesIO()
@@ -187,4 +198,55 @@ def test_zip_con_ruta_de_fuga_no_escapa_del_destino(tmp_path, monkeypatch):
     # El ZIP se sanea (desmonta rutas absolutas y ".."): extrae en el ensayo, nunca fuera.
     destino = descargar(tmp_path, monkeypatch, "paquete.zip", zip_con(("../gitleaks", b"sanear\n")))
     assert destino.read_bytes() == b"sanear\n"
+    assert [r.name for r in destino.parent.iterdir()] == [destino.name]
+
+
+def test_tar_hardlink_con_destino_inexistente_falla_cerrado(tmp_path, monkeypatch):
+    # Regresión exacta de la ronda 1 de revisión: con `filter="data"`, un hardlink
+    # cuyo linkname no resuelve a otro miembro del propio archivo hace que
+    # `extract` lance KeyError (LookupError, no TarError) antes de aplicar el
+    # filtro. Debe caer en el mismo fallo cerrado que el resto de la extracción.
+    destino = tmp_path / "cache" / "gitleaks" / "gitleaks"
+    info = tarfile.TarInfo("gitleaks")
+    info.type = tarfile.LNKTYPE
+    info.linkname = "no_existe_en_el_archivo"
+    fallo = fallo_cerrado(tmp_path, monkeypatch, "paquete.tar.gz", tar_de(info))
+    con_instrucciones(fallo, "paquete.tar.gz")
+    sin_restos(destino, "paquete.tar.gz")
+    assert "Traceback" not in str(fallo), "el fallo no debe exponer traza Python"
+
+
+def test_tar_symlink_a_ruta_absoluta_falla_cerrado(tmp_path, monkeypatch):
+    destino = tmp_path / "cache" / "gitleaks" / "gitleaks"
+    info = tarfile.TarInfo("gitleaks")
+    info.type = tarfile.SYMTYPE
+    info.linkname = "/etc/passwd"
+    fallo = fallo_cerrado(tmp_path, monkeypatch, "paquete.tar.gz", tar_de(info))
+    con_instrucciones(fallo, "paquete.tar.gz")
+    sin_restos(destino, "paquete.tar.gz")
+
+
+def test_tar_dispositivo_de_caracteres_falla_cerrado(tmp_path, monkeypatch):
+    destino = tmp_path / "cache" / "gitleaks" / "gitleaks"
+    info = tarfile.TarInfo("gitleaks")
+    info.type = tarfile.CHRTYPE
+    info.devmajor = 1
+    info.devminor = 3
+    fallo = fallo_cerrado(tmp_path, monkeypatch, "paquete.tar.gz", tar_de(info))
+    con_instrucciones(fallo, "paquete.tar.gz")
+    sin_restos(destino, "paquete.tar.gz")
+
+
+def test_tar_hardlink_valido_a_miembro_regular_se_instala(tmp_path, monkeypatch):
+    # `filter="data"` no rechaza todos los enlaces: un hardlink interno cuyo
+    # destino regular existe en el propio paquete se extrae bien. La garantía
+    # documentada es que fallan cerrado los que escapan o no resuelven.
+    datos = b"ejecutable inerte de la sonda\n"
+    regular = tarfile.TarInfo("regular")
+    regular.size = len(datos)
+    enlace = tarfile.TarInfo("gitleaks")
+    enlace.type = tarfile.LNKTYPE
+    enlace.linkname = "regular"
+    destino = descargar(tmp_path, monkeypatch, "paquete.tar.gz", tar_de((regular, datos), enlace))
+    assert destino.read_bytes() == datos
     assert [r.name for r in destino.parent.iterdir()] == [destino.name]
