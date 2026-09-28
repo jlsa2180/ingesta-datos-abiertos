@@ -1,0 +1,184 @@
+# Composición real (B36, criterios 1-3): `construir_app` ensambla Repositorio,
+# Despachador, scheduler con job store SQLite y Programador reales sobre una BD temporal;
+# el alta dispara la primera ingesta contra un servidor HTTP local real (loopback: sin
+# Internet ni fuentes reales) y el apagado sigue el orden único documentado sin dejar
+# hilos, conexiones ni avisos del job store cerrado. Sin `sleep`: la barrera es el
+# cierre, que espera a lo aceptado.
+
+import http.server
+import importlib.util
+import json
+import logging
+import threading
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from ingesta import composicion
+from ingesta.almacenamiento import Repositorio
+from ingesta.fuentes import FuenteArchivo, FuenteCkan, FuenteJsonApi, FuenteTablaHtml
+
+REGISTROS = {"datos": [{"pais": "ES", "valor": "1"}, {"pais": "PT", "valor": "2"}]}
+
+
+class _ServidorJson(http.server.BaseHTTPRequestHandler):
+    """La «fuente» de la prueba: un puerto local real que sirve un documento fijo."""
+
+    def do_GET(self):
+        cuerpo = json.dumps(REGISTROS).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(cuerpo)))
+        self.end_headers()
+        self.wfile.write(cuerpo)
+
+    def log_message(self, formato, *args):  # silencio: nada de ruido en la salida
+        pass
+
+
+@pytest.fixture
+def servidor_json():
+    servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _ServidorJson)
+    hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+    hilo.start()
+    yield f"http://127.0.0.1:{servidor.server_address[1]}"
+    servidor.shutdown()
+    servidor.server_close()
+
+
+def datos_alta(url):
+    return {
+        "nombre": "Población",
+        "descripcion": "",
+        "tipo": "json_api",
+        "url": url,
+        "configuracion_extraccion": json.dumps({"ruta_registros": "datos"}),
+        "clave": "",
+        "politica_versiones": "solo_ultima",
+        "destino_tipo": "sqlite_interna",
+        "destino_carpeta": "",
+    }
+
+
+def sin_hilos_de_fondo() -> bool:
+    """True si no queda vivo ningún hilo del scheduler ni de los ejecutores."""
+    nombres = {hilo.name for hilo in threading.enumerate()}
+    return not any(
+        nombre == "APScheduler" or nombre.startswith("ThreadPoolExecutor") for nombre in nombres
+    )
+
+
+def sin_avisos_de_cierre(mensajes: list[str]) -> bool:
+    """True si el log no muestra la carrera heredada de B22 ni accesos a la BD cerrada."""
+    return not any(
+        "Cannot operate on a closed database" in mensaje or "Error getting due jobs" in mensaje
+        for mensaje in mensajes
+    )
+
+
+def test_la_composicion_real_alta_lista_y_cierra_en_orden(tmp_path, servidor_json, caplog):
+    ruta_bd = tmp_path / "control" / "app.sqlite"  # subdirectio inexistente: mkdir parents
+    app = composicion.construir_app(ruta_bd)
+
+    with caplog.at_level(logging.WARNING), TestClient(app) as cliente:
+        # montaje real: el lifespan arrancó el Programador real (iniciar, sin
+        # ProgrammingError de hilo) sobre el job store SQLite real
+        alta = cliente.post("/origenes", data=datos_alta(servidor_json), follow_redirects=False)
+        assert alta.status_code == 303  # aceptada sin esperar a la extracción
+        assert alta.headers["location"].startswith("/origenes")
+
+        listado = cliente.get("/origenes")
+        assert listado.status_code == 200
+        assert "Población" in listado.text  # el listado lee el catálogo persistido
+
+        # al salir del context manager ya ocurrió el apagado completo (lifespan):
+        # despachador → scheduler → job store → repositorio, en el orden único
+
+    mensajes = [registro.getMessage() for registro in caplog.records]
+    assert sin_avisos_de_cierre(mensajes)
+    assert sin_hilos_de_fondo()
+
+    # el trabajo aceptado se resolvió según contrato: la primera ingesta terminó contra
+    # el puerto local y publicó; el apagado la esperó antes de cerrar las conexiones
+    with Repositorio(ruta_bd) as repo:
+        (origen,) = repo.origenes()
+        ejecucion = repo.ultima_ejecucion_completada(origen.id)
+        assert ejecucion is not None
+        assert ejecucion.tipo == "manual"
+        assert ejecucion.resultado == "ok_con_cambios"
+        # sin programación activa, la reconciliación del arranque no sembró trabajos
+        assert repo.conexion.execute("SELECT COUNT(*) FROM job_programado").fetchone()[0] == 0
+
+
+def test_reiniciar_la_composicion_reconcilia_un_solo_trabajo(tmp_path, servidor_json):
+    """CONTRACT-programacion-persistente a través de la composición real: el reinicio
+    sobre la misma SQLite siembra exactamente un trabajo por origen activo."""
+    ruta_bd = tmp_path / "app.sqlite"
+
+    with TestClient(composicion.construir_app(ruta_bd)) as cliente:
+        alta = cliente.post("/origenes", data=datos_alta(servidor_json), follow_redirects=False)
+        assert alta.status_code == 303
+
+    with Repositorio(ruta_bd) as repo:
+        (origen,) = repo.origenes()
+        repo.cambiar_programacion(origen.id, programacion_activa=True, frecuencia="3600")
+
+    with TestClient(composicion.construir_app(ruta_bd)) as cliente:
+        assert cliente.get("/origenes").status_code == 200
+
+    with Repositorio(ruta_bd) as repo:
+        filas = repo.conexion.execute("SELECT id, proxima_ejecucion FROM job_programado").fetchall()
+        assert [fila["id"] for fila in filas] == [f"ingesta:{origen.id}"]  # uno, sin duplicar
+        assert filas[0]["proxima_ejecucion"] is not None  # próxima ejecución persistida
+
+
+def test_construir_fuente_mapea_cada_tipo_al_conector_real(tmp_path, reloj):
+    """El mapeo tipo → conector de la composición, sin HTTP: solo ensamblado."""
+    with Repositorio(tmp_path / "control.sqlite", reloj=reloj.ahora) as repo:
+        casos = {
+            "json_api": FuenteJsonApi,
+            "ckan": FuenteCkan,
+            "archivo_csv": FuenteArchivo,
+            "archivo_excel": FuenteArchivo,
+            "tabla_html": FuenteTablaHtml,
+        }
+        for tipo, conector in casos.items():
+            origen = repo.crear_origen(f"origen-{tipo}", tipo, url="https://example.org")
+            assert isinstance(
+                composicion.construir_fuente(origen, repo, tamano_maximo=1024), conector
+            )
+
+        origen_sin_conector = repo.crear_origen("futuro", "socrata")
+        with pytest.raises(NotImplementedError):
+            composicion.construir_fuente(origen_sin_conector, repo, tamano_maximo=1024)
+
+
+def test_la_ruta_por_defecto_viene_del_entorno(monkeypatch, tmp_path):
+    monkeypatch.setenv("INGESTA_BD", str(tmp_path / "otra" / "control.sqlite"))
+    assert composicion.ruta_bd_por_defecto() == tmp_path / "otra" / "control.sqlite"
+
+    monkeypatch.delenv("INGESTA_BD")
+    assert composicion.ruta_bd_por_defecto() == Path("data/control.sqlite")
+
+
+def test_importar_composicion_es_inerte_y_app_se_construye_al_pedirla(tmp_path, monkeypatch):
+    """`import ingesta.composicion` no abre nada; `ingesta.composicion:app` (uvicorn) sí."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("INGESTA_BD", raising=False)
+
+    especificacion = importlib.util.spec_from_file_location(
+        "composicion_sonda", Path(composicion.__file__)
+    )
+    sonda = importlib.util.module_from_spec(especificacion)
+    especificacion.loader.exec_module(sonda)  # lo que hace un `import` desde cero
+    assert not (tmp_path / "data").exists()  # importar: sin ficheros, sin base
+
+    with pytest.raises(AttributeError):
+        _ = sonda.atributo_inexistente  # solo `app` se construye perezosamente
+
+    # lo que uvicorn resuelve con `ingesta.composicion:app`: construir al pedir el atributo
+    with TestClient(sonda.app) as cliente:
+        assert cliente.get("/origenes").status_code == 200
+    assert (tmp_path / "data" / "control.sqlite").exists()  # construir_app abrió el plano
+    assert sin_hilos_de_fondo()  # y el apagado del ciclo de vida no deja hilos vivos

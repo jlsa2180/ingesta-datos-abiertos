@@ -6,10 +6,10 @@ ESTADO: produccion
 RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar, y despachar en segundo plano la primera ingesta de un alta manual (B23)
 DEPENDE-DE: almacenamiento (API-almacenamiento-repositorio, API-almacenamiento-publicar-version, INTF-almacenamiento-destino, AlmacenTrabajosSQLite en la composición), config (API-config-limites), DEP-apscheduler
 USADO-POR: web (B23, a través de la composición: `PuertoDespacho` dispara la primera ingesta de un alta; el programador y las ejecuciones siguen sin exponerse en la UI), fuentes (B09 implementa INTF-nucleo-fuente)
-PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/unit/test_despachador.py, tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/e2e/test_web_origenes.py, tests/integracion/test_programador_persistente.py
+PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/unit/test_despachador.py, tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/e2e/test_web_origenes.py, tests/integracion/test_programador_persistente.py, tests/integracion/test_composicion.py (B36)
 DOCS: definicion-tecnica.md §Modelo de datos, D4, D5, D11, ADR-0005, plan-pruebas.md (P01, P05, P09, P12, P13)
 RIESGO: alto
-VERIFICADO: 2026-09-27
+VERIFICADO: 2026-09-28
 
 ## Objetivo y límites
 
@@ -41,7 +41,8 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Fachada (`__all__`) | `__init__.py` |
 | Ejecutor | `ejecutor.py` (`ejecutar_ingesta`, protocolo `Fuente`, `ResumenIngesta`) |
 | Detección de cambios | `cambios.py` (`hash_fila`, `clave_canonica`, `hash_archivo`, `Deteccion`, `detectar_cambios`) |
-| Programador (B22) | `programador.py` (`Programador`, `PuertoTrabajos`, `TrabajosApscheduler`, `ejecutar_ingesta_programada`, `DependenciasEjecucion`, `ResumenSincronizacion`, `id_trabajo`) |
+| Programador (B22) | `programador.py` (`Programador`, `DependenciasEjecucion`, `ResumenSincronizacion`, `ejecutar_ingesta_programada`, `id_trabajo`) |
+| Puerto de trabajos (B22; cierre B36) | `trabajos.py` (`PuertoTrabajos`, `TrabajosApscheduler`) |
 | Despacho no bloqueante (B23) | `despachador.py` (`Despachador`, `PuertoDespacho`) |
 
 ## Interfaces que expone
@@ -62,7 +63,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Cambiar estados finales o conteos | `ejecutor.py` | test_cambio_detectado (P01) | CONTRACT-cambios-por-hash, P10 | conteos parciales publicados en error |
 | Nueva política de entrada (vacío, duplicados, clave ausente) | `cambios.py` + `ejecutor.py` | test_cambio_detectado | CONTRACT-cambios-por-hash | colapso silencioso (hallazgo 5 de B02) |
 | Añadir parámetros de ejecución (salud, tipo) | `ejecutor.py` | test_cambio_detectado | — | valores de producto en duro (NFR6) |
-| Cambiar la sincronización o el disparo de trabajos | `programador.py` (+ `almacenamiento/trabajos.py`) | test_programador + test_programador_persistente | CONTRACT-programacion-persistente | trabajos duplicados o perdidos, ejecuciones solapadas, objetos con conexiones serializados en el job store |
+| Cambiar la sincronización o el disparo de trabajos | `programador.py` + `trabajos.py` (+ `almacenamiento/trabajos.py`) | test_programador + test_programador_persistente + test_composicion | CONTRACT-programacion-persistente | trabajos duplicados o perdidos, ejecuciones solapadas, objetos con conexiones serializados en el job store, acceso al store tras su cierre |
 | Cambiar el despacho no bloqueante | `despachador.py` | test_despachador + test_web_origenes (e2e) | FLOW-web-alta-origen | bloquear la petición HTTP, más de una ejecución simultánea por origen, conexión SQLite compartida entre hilos |
 
 ## Reglas locales
@@ -93,6 +94,18 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
   job store falla. CONFIRMADO EN CÓDIGO (`programador.py`), CONFIRMADO POR PRUEBA
   (test_programador.py, test_programador_persistente.py;
   CONTRACT-programacion-persistente).
+- Propiedad de conexiones y cierre (B36): el `Programador` abre una conexión dedicada por
+  operación y por ejecución de trabajo (`repositorio_fabrica`, el patrón del `Despachador`)
+  y la cierra siempre — ninguna conexión cruza de hilo, y la composición es segura bajo el
+  hilo de ciclo de vida de `TestClient` (LIMIT-nucleo-programador-hilo-unico cerrada). El
+  apagado tiene orden único: impedir nuevas ingestas, resolver lo aceptado, detener y
+  ESPERAR al scheduler (`TrabajosApscheduler.close`, idempotente), cerrar el job store
+  (`AlmacenTrabajosSQLite.close`) y cerrar el repositorio del plano de control; el propio
+  ciclo de APScheduler 3.x marca el almacén agotado antes de que el hilo haga su última
+  pasada, así la conexión no se cierra mientras su bucle pueda consultarla. CONFIRMADO EN
+  CÓDIGO (`programador.py`, `almacenamiento/trabajos.py`, `composicion.py`), CONFIRMADO POR
+  PRUEBA (test_programador_persistente.py sonda de cierre sin sleep,
+  test_composicion.py).
 - Un origen activo cuya frecuencia no es reconciliable (ausente, no canónica o fuera de los
   límites vigentes) no se programa —o se retira si lo estaba— y queda listado en
   `ResumenSincronizacion.descartadas` con su motivo: no bloquea a los demás orígenes.
@@ -123,13 +136,7 @@ LIMIT-nucleo-una-vez-aproximada: tras una caída del proceso, un vencimiento ya 
 sin ejecutar se pierde y uno ejecutado sin registrar puede repetirse;
 `misfire_gracia_segundos` acota la ventana y el reinicio no duplica por sí mismo; la garantía
 exactamente-una-vez queda para F03 (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).
-LIMIT-nucleo-programador-hilo-unico: `Programador` mantiene una única conexión
-`Repositorio` para toda su vida (patrón ya existente de B22); eso exige que quien la
-construya y quien dispare sus trabajos compartan hilo. `ingesta.composicion` cumple esto
-en producción (uvicorn con un solo proceso/hilo para el bucle de eventos), pero
-`TestClient` ejecuta el ciclo de vida ASGI en un hilo propio: probar la composición real
-completa (con `Programador`) bajo `TestClient` reproduce el error de sqlite3 "objects
-created in a thread can only be used in that same thread". B23 no lo corrige (es anterior,
-de B22, y no lo ejercía ninguna prueba existente): sus propias pruebas de web montan
-`crear_app` con un `Despachador` real (que sí abre una conexión por tarea) y sin
-`Programador`, evitando el problema (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).
+LIMIT-nucleo-programador-hilo-unico: cerrada en B36 — el `Programador` usa conexiones
+dedicadas por operación/ejecución y la composición abre su conexión del ciclo de vida en el
+hilo del lifespan, así la composición completa (con `Programador` real) se prueba bajo
+`TestClient` sin `ProgrammingError` (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).

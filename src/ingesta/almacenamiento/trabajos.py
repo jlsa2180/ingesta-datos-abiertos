@@ -28,6 +28,10 @@ class AlmacenTrabajosSQLite(BaseJobStore):
     scheduler pueda usarla sin compartir la conexión del ``Repositorio``; ambas conviven
     en WAL sobre el mismo fichero. Si la BD aún no tiene la tabla, aplica las migraciones
     (idempotente, CONTRACT-esquema-versionado); nunca edita una ya aplicada.
+
+    Ciclo de vida (B36): APScheduler cierra sus job stores antes de unir su hilo, así que
+    ``shutdown()`` no cierra la conexión; la cierra ``close()`` cuando el propietario
+    sabe que el bucle del scheduler ya no puede consultar (idempotente, con cerrojo).
     """
 
     def __init__(
@@ -43,11 +47,35 @@ class AlmacenTrabajosSQLite(BaseJobStore):
         self._conexion = sqlite3.connect(str(ruta), isolation_level=None, check_same_thread=False)
         self._conexion.row_factory = sqlite3.Row
         self._conexion.execute("PRAGMA synchronous=NORMAL")
+        self._cerrada = False
         instante = ahora or (lambda: datetime.now(UTC))
         aplicar_migraciones(self._conexion, ahora=lambda: instante().isoformat())
 
     def shutdown(self) -> None:
+        """Fin del job store ante APScheduler (B36): idempotente y SIN cerrar la conexión.
+
+        ``BaseScheduler.shutdown`` llama a este método antes de unir su hilo de fondo, y
+        ``BlockingScheduler.shutdown`` marca el evento de despertar justo después de cerrar
+        los job stores: el hilo del scheduler hace todavía una última pasada
+        (``_process_jobs``) que consulta el almacén. Cerrar aquí la conexión reproduce la
+        carrera heredada de B22 («Cannot operate on a closed database» en
+        ``get_due_jobs``). Por eso este método solo acota el ciclo de vida APScheduler;
+        la conexión la cierra ``close()``, que el propietario invoca cuando
+        ``scheduler.shutdown()`` ya devolvió y ningún bucle puede volver a consultar.
+        """
+
+    def close(self) -> None:
+        """Cierra la conexión (idempotente): precondición, scheduler ya parado y unido.
+
+        Es el paso «cerrar el job store» del orden único de apagado de la composición,
+        después de ``TrabajosApscheduler.close`` (que espera al hilo del scheduler) y
+        antes de cerrar el ``Repositorio`` del plano de control. Tras él, cualquier
+        acceso al almacén levanta el ``ProgrammingError`` canónico de sqlite3.
+        """
         with self._cerrojo:
+            if self._cerrada:
+                return
+            self._cerrada = True
             self._conexion.close()
 
     # -- operaciones del job store

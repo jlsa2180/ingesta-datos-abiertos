@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B36** — Robustecer composición y cierre del programador · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B36** — Robustecer composición y cierre del programador · prioridad 12
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -48,7 +48,6 @@
 ## Avisos
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
-- ⚠️ 13 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 

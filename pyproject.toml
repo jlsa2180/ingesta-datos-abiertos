@@ -38,6 +38,16 @@ packages = ["src/ingesta"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# B36 (criterio 7): toda advertencia nueva rompe la suite; la única permitida es la de la
+# cadena de pruebas FastAPI 0.141.1 + Starlette 1.7.0 + httpx 0.28.1 (sin httpx2), emitida
+# al importar starlette.testclient (starlette/testclient.py, try httpx2 → warnings.warn) vía
+# fastapi.testclient: herramienta de pruebas, nunca código de producción. Decisión: no se
+# actualizan dependencias solo para silenciarla; si cambia el mensaje o aparece otra,
+# la coincidencia precisa dejará de encajar y la suite fallará.
+filterwarnings = [
+    "error",
+    'ignore:Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead\.:starlette.exceptions.StarletteDeprecationWarning',
+]
 
 [tool.ruff]
 line-length = 100

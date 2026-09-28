@@ -2,7 +2,11 @@
 # APScheduler real: abre, cierra y reabre la misma BD para comprobar persistencia,
 # reconciliación, unicidad, política del trabajo y aislamiento. Sin sleep: los intervalos
 # quedan en el futuro y los vencimientos se disparan a mano vía el trabajo persistido.
+# B36 añade la sonda determinista de la carrera de cierre: el apagado del scheduler debe
+# terminar ANTES de cerrar la conexión del job store, sin consultarla después.
 
+import logging
+import threading
 from dataclasses import dataclass
 from datetime import UTC
 
@@ -26,6 +30,58 @@ class FuenteDeFilas:
         return iter(self._filas)
 
 
+class AlmacenEspiado(AlmacenTrabajosSQLite):
+    """Doble de control (B36, criterio 4): anota todo acceso posterior al cierre real.
+
+    La conexión se cierra con ``close()``; cualquier consulta del job store después de
+    ese instante (la carrera heredada de B22: la última pasada del hilo del scheduler
+    sobre un almacén ya cerrado) queda registrada en ``accesos_tras_cierre`` y la prueba
+    falla. Nunca usa ``sleep``: la secuencia la fija el propio ciclo de APScheduler
+    (``BaseScheduler.shutdown`` marca el almacén, ``BlockingScheduler.shutdown`` despierta
+    el hilo para su última pasada y ``BackgroundScheduler.shutdown`` lo une).
+    """
+
+    def __init__(self, ruta, **kwargs) -> None:
+        super().__init__(ruta, **kwargs)
+        self.accesos_tras_cierre: list[str] = []
+
+    def _anotar(self, nombre: str) -> None:
+        if self._cerrada:
+            self.accesos_tras_cierre.append(nombre)
+
+    def lookup_job(self, job_id):
+        self._anotar("lookup_job")
+        return super().lookup_job(job_id)
+
+    def get_due_jobs(self, now):
+        self._anotar("get_due_jobs")
+        return super().get_due_jobs(now)
+
+    def get_next_run_time(self):
+        self._anotar("get_next_run_time")
+        return super().get_next_run_time()
+
+    def get_all_jobs(self):
+        self._anotar("get_all_jobs")
+        return super().get_all_jobs()
+
+    def add_job(self, job):
+        self._anotar("add_job")
+        return super().add_job(job)
+
+    def update_job(self, job):
+        self._anotar("update_job")
+        return super().update_job(job)
+
+    def remove_job(self, job_id):
+        self._anotar("remove_job")
+        return super().remove_job(job_id)
+
+    def remove_all_jobs(self):
+        self._anotar("remove_all_jobs")
+        return super().remove_all_jobs()
+
+
 @dataclass
 class Montaje:
     """Un scheduler real montado sobre la BD temporal, su puerto y su programador."""
@@ -33,6 +89,7 @@ class Montaje:
     scheduler: BackgroundScheduler
     trabajos: TrabajosApscheduler
     gestor: Programador
+    almacen: AlmacenTrabajosSQLite
 
 
 @pytest.fixture
@@ -45,20 +102,18 @@ def montaje(tmp_path, reloj):
     repo.poner_configuracion("misfire_gracia_segundos", "60")
     montados: list[BackgroundScheduler] = []
 
-    def fabricar(factoria=None) -> Montaje:
-        scheduler = BackgroundScheduler(
-            jobstores={"default": AlmacenTrabajosSQLite(tmp_path / "control.sqlite")},
-            timezone=UTC,
-        )
+    def fabricar(factoria=None, almacen_cls=None) -> Montaje:
+        almacen = (almacen_cls or AlmacenTrabajosSQLite)(tmp_path / "control.sqlite")
+        scheduler = BackgroundScheduler(jobstores={"default": almacen}, timezone=UTC)
         trabajos = TrabajosApscheduler(scheduler, CLAVE, misfire_gracia=60)
         gestor = Programador(
-            repositorio=repo,
-            factoria_fuentes=factoria or (lambda origen: FuenteDeFilas([{"a": 1}])),
+            repositorio_fabrica=lambda: Repositorio(tmp_path / "control.sqlite", reloj=reloj.ahora),
+            factoria_fuentes=factoria or (lambda origen, repo: FuenteDeFilas([{"a": 1}])),
             trabajos=trabajos,
             clave_dependencias=CLAVE,
         )
         montados.append(scheduler)
-        return Montaje(scheduler=scheduler, trabajos=trabajos, gestor=gestor)
+        return Montaje(scheduler=scheduler, trabajos=trabajos, gestor=gestor, almacen=almacen)
 
     yield repo, fabricar
     for scheduler in montados:
@@ -168,7 +223,7 @@ def test_aislamiento_de_fallos_con_el_store_real(montaje):
     repo, fabricar = montaje
     a = crear_activo(repo, "a")
 
-    def factoria(origen):
+    def factoria(origen, repositorio):
         if origen.id == a.id:
             raise RuntimeError("conector roto")
         return FuenteDeFilas([{"a": 1}])
@@ -245,3 +300,43 @@ def test_el_almacen_actualiza_limpia_irrecuperables_y_vacia(montaje):
 
     almacen.remove_all_jobs()
     assert filas_job(repo) == {}
+
+
+# -- cierre determinista (B36): la ventana heredada de B22 no vuelve ----------------------
+
+
+def test_el_cierre_espera_al_scheduler_y_no_consulta_el_store_tras_cerrarlo(montaje, caplog):
+    """Reproduce la carrera de B22 de forma determinista (sin sleep) y prueba la corrección.
+
+    El ciclo de APScheduler 3.x la provocaba SIEMPRE: ``BaseScheduler.shutdown`` cerraba
+    la conexión del job store y a continuación ``BlockingScheduler.shutdown`` marcaba el
+    evento con el que el hilo de fondo hacía su última pasada (``_process_jobs``), que
+    consultaba una BD ya cerrada y dejaba en el log «Error getting due jobs from job
+    store 'default': Cannot operate on a closed database». Con el orden de B36 el
+    apagado une primero al hilo (``TrabajosApscheduler.close`` con espera) y la conexión
+    se cierra después (``AlmacenTrabajosSQLite.close``): la última pasada consulta un
+    almacén sano, no hay acceso tras el cierre y no queda ningún hilo del scheduler.
+    """
+    repo, fabricar = montaje
+    origen = crear_activo(repo, "a")
+    with caplog.at_level(logging.WARNING, logger="apscheduler"):
+        montado = fabricar(almacen_cls=AlmacenEspiado)
+        # dos ciclos completos de arranque y cierre sobre la misma BD: la ventana de B22
+        # se habría reproducido en el apagado de cada ciclo; el reinicio no pierde ni
+        # duplica el trabajo persistido (CONTRACT-programacion-persistente)
+        montado.gestor.iniciar()
+        for _ in range(2):
+            montado.gestor.cerrar()
+            montado.gestor.iniciar()
+        montado.gestor.cerrar()
+
+        montado.gestor.cerrar()  # cierre repetido: no-op (precondición del puerto)
+        montado.almacen.close()  # paso 4 del orden único: ya no hay bucle que consulte
+        montado.almacen.close()  # cierre repetido: no-op
+
+    assert montado.almacen.accesos_tras_cierre == []
+    mensajes = [registro.getMessage() for registro in caplog.records]
+    assert not any("Error getting due jobs" in mensaje for mensaje in mensajes)
+    assert not any("Cannot operate on a closed database" in mensaje for mensaje in mensajes)
+    assert all(hilo.name != "APScheduler" for hilo in threading.enumerate())
+    assert set(filas_job(repo)) == {id_trabajo(origen.id)}  # el trabajo sigue ahí, una vez

@@ -1,19 +1,19 @@
 # B36 — Robustecer composición y cierre del programador
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 12
 CUBRE: —
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-27
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-09-28
+CIERRE: 2026-09-28
+RAMA: fix/B36-cierre-composicion
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-28
 VERSION: —
 
 <!--
@@ -52,12 +52,24 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```text
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
+Ronda 1 · Revisor: Validador · Claude (Sonnet 5)   Modo: completa   Commit/rama revisada: 34c6005 (fix/B36-cierre-composicion, main 6ff4a72..34c6005)
+Verificación: make verificar test secretos → verde (557 pruebas, composicion.py 100 %, cobertura total 98 %, gitleaks sin hallazgos; único aviso preexistente no bloqueante: diario 2026-09-27 abierto)
+Criterios de la tarjeta: cumplidos 1-8
+Checklist de lineamientos: ✓ 1-8
+Hallazgos: Ninguno
+Veredicto: VISTO BUENO
+
+Evidencia de la revisión (reproducida de forma independiente, no solo leída de la tarjeta):
+- Ejecuté `make verificar test secretos`: 557 pasan, `src/ingesta/composicion.py` 100 %, cobertura total 98 %, gitleaks sin secretos; el único aviso es el diario 2026-09-27 abierto (limitación conocida del kit, ajena a B36).
+- Leí `tests/integracion/test_composicion.py`: usa `tmp_path`, un `http.server.ThreadingHTTPServer` real en `127.0.0.1` (sin Internet) como única "fuente", `TestClient` para el ciclo de vida ASGI real y comprueba alta, listado persistido, reinicio con reconciliación de un solo trabajo y ausencia de hilos/avisos tras el cierre; ningún doble sustituye la composición real (criterio 1-2).
+- Repetí 5 veces la sonda de cierre (`test_el_cierre_espera_al_scheduler_y_no_consulta_el_store_tras_cerrarlo`) y la suite de composición: deterministas, sin sleep, sin hilos vivos al terminar (criterio 4 y 8).
+- Refuté la corrección reintroduciendo temporalmente el cierre antiguo (`shutdown()` cerrando la conexión) y confirmé que la sonda falla exactamente con «Error getting due jobs from job store 'default': Cannot operate on a closed database», tal como afirma la tarjeta; repuse el fichero original sin diff resultante.
+- Leí el código instalado de APScheduler 3.11.3 (`BaseScheduler.shutdown`, `BlockingScheduler.shutdown`, `BackgroundScheduler.shutdown`, `_main_loop`) y confirmé la secuencia documentada: `state=STOPPED` → executors `shutdown(wait=True)` → `jobstore.shutdown()` (ahora no-op) → `event.set()` (despierta al hilo para una última pasada) → `_thread.join()`. El orden de B36 (`TrabajosApscheduler.close` espera al hilo antes de que `AlmacenTrabajosSQLite.close` cierre la conexión) es correcto frente a este ciclo real, no solo frente a una descripción.
+- Revisé `composicion.py::_apagar`: el orden (despachador.cerrar → programador.cerrar → almacen.close → cierre del repositorio del plano) coincide exactamente con el criterio 3; cada paso es idempotente (verificado en el código: `cerrojo_apagado`, `plano.pop()` con guarda, `close()` con bandera `_cerrada`, `scheduler.state == STATE_STOPPED` como precondición de no-op).
+- Confirmé que ninguna prueba usa red externa fuera de `127.0.0.1`/`tmp_path`, que `uv.lock` no cambió (dependencias sin actualizar, criterio 7) y que `pyproject.toml` solo permite la `StarletteDeprecationWarning` exacta (mensaje + categoría), con el resto de advertencias promovidas a error.
+- Verifiqué que `LIMIT-nucleo-programador-hilo-unico` no se oculta: `docs/atlas/LIMITACIONES.md` la marca cerrada con referencia a B36 y evidencia (código + prueba), no se ha borrado la fila.
+- Comprobé que `nucleo/programador.py` (335 líneas) y `nucleo/trabajos.py` (121 líneas) respetan el límite de tamaño; la partición documenta bien el porqué y no cambia la ruta persistida de `ejecutar_ingesta_programada`.
+- No hay cambios de alcance fuera de lo declarado en «Ficheros»: `pyproject.toml` solo toca `filterwarnings` (sin tocar dependencias), `uv.lock` intacto.
 ```
 
 ## Cambios
@@ -65,9 +77,15 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Corregido: el apagado ya no consulta el job store cerrado. `TrabajosApscheduler.close` detiene y ESPERA al scheduler (idempotente: repetido es no-op) y la conexión del job store la cierra después el propietario (`AlmacenTrabajosSQLite.close`, idempotente; `shutdown`, llamado por el propio APScheduler, ya no cierra mientras su bucle pueda consultar). Desaparece el «Error getting due jobs from job store 'default': Cannot operate on a closed database» al cerrar `make run`, heredado de B22.
+- Cambiado: `Programador` abre una conexión dedicada por operación y por ejecución de trabajo (`repositorio_fabrica` + factoría que recibe esa conexión, patrón del `Despachador`); `DependenciasEjecucion` lleva la fábrica, no una conexión. Cierra LIMIT-nucleo-programador-hilo-unico y un defecto latente que la limitación ocultaba: una ejecución programada real habría usado la conexión del hilo que compuso la app.
+- Añadido: prueba de composición real (`tests/integracion/test_composicion.py`): montaje completo bajo `TestClient` (los componentes son todos reales; no hay doble en el ciclo de vida), alta válida contra un servidor HTTP local real en `127.0.0.1` (sin Internet), listado persistido, reinicio que reconcilia un solo trabajo y cierre completo; `composicion.py` pasa de 0 % a 100 % de cobertura. `import ingesta.composicion` es ahora inerte y `app` se construye al pedirse el atributo (uvicorn `modulo:app` sin cambio; verificado con humo de uvicorn: 200 en las dos rutas y cierre por SIGINT sin el error de carrera).
+- Añadido: sonda determinista de la carrera de B22 (sin `sleep`, con un `AlmacenEspiado` que anota todo acceso al almacén tras su cierre): el apagado hace dos ciclos completos y falla si aparece el error de BD cerrada o cualquier consulta posterior; validada reintroduciendo el comportamiento antiguo (la prueba falla con el aviso exacto).
+- Cambiado: orden único de apagado documentado en `construir_app._apagar` (impedir nuevas ingestas → resolver lo aceptado → detener y esperar al scheduler → cerrar el job store → cerrar el repositorio del plano de control), seguro por construcción ante repetición; la conexión del plano de control de la composición nace en el hilo del lifespan para no cruzar de hilo al cerrarse.
+- Cambiado: `pyproject.toml` §`filterwarnings`: toda advertencia es error salvo la `StarletteDeprecationWarning` exacta de la cadena de pruebas (matriz fijada: fastapi 0.141.1 · starlette 1.7.0 · httpx 0.28.1, sin `httpx2`; origen: `starlette/testclient.py`, fallback a `httpx` cuando falta `httpx2`, importada vía `fastapi.testclient`). Decisión de la tarjeta: no se actualizan dependencias para silenciarla; ni `pyproject` (deps) ni `uv.lock` cambian.
+- Cambiado: `nucleo/programador.py` superó el límite de 400 líneas y se partió: `PuertoTrabajos` y `TrabajosApscheduler` viven ahora en `nucleo/trabajos.py` (dependencia en un solo sentido; la función persistida `ingesta.nucleo.programador:ejecutar_ingesta_programada` no cambia de ruta, los trabajos ya guardados siguen resolviéndose).
+- Impacto en comportamiento: sin funcionalidad nueva visible; `make run` arranca y se cierra sin el error de carrera, y las ingestas programadas ya no cruzan hilos con su conexión. El contrato de programación persistente se conserva (pruebas de B22 verdes y reinicio reconciliado a través de la composición).
+- Atlas actualizado: generado · subsistemas/nucleo · subsistemas/almacenamiento · INTERFACES (API-nucleo-programador, INTF-nucleo-trabajos) · CONTRATOS (CONTRACT-programacion-persistente) · DEPENDENCIAS (§Compatibilidad de la cadena de pruebas) · LIMITACIONES (LIMIT-nucleo-programador-hilo-unico cerrada)
 
 ## Notas
 
@@ -76,3 +94,7 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-09-27 · DoR completado a partir de la deuda menor trasladada por las dos rondas de B23. Queda Listo: B22 y B23 ya están Hecho, no tiene dependencias pendientes y el WIP pasa a 2/5 junto con B35. Prioridad 12 propuesta, inmediatamente después de B35 (11), porque elimina una carrera real de cierre y cubre el entrypoint de producción sin desplazar el ajuste de seguridad ya preparado. La advertencia Starlette/httpx queda deliberadamente como criterio de compatibilidad/versionado, no como autorización para actualizar dependencias sin evidencia. Sigue: ratificación de prioridad y autorización del PO al Desarrollador.
   ⏱ proceso: 14 min · 📖 leídos: ESTADO, rol Coordinador, B23 rondas 1/2 y notas, B22, plan de pruebas P05/P09, definición técnica, atlas INDEX/SUB-nucleo/SUB-almacenamiento/SUB-web/INTERFACES/CONTRATOS/DEPENDENCIAS/LIMITACIONES, `composicion.py`, `programador.py`, `trabajos.py`, `pyproject.toml` y versiones del lock · ⚠️ fricción: `TestClient` cambia el hilo del ciclo de vida y no puede usarse como si reprodujera uvicorn; la tarjeta exige declarar qué parte es real y qué parte es doble, además de una sonda determinista separada para la carrera
 - 2026-09-27 · El PO ratifica la prioridad 12 y ordena que B36 se implemente después de B35. Permanece Listo hasta completar o relevar B35.
+- 2026-09-28 · Implementados los 8 criterios y a En revisión. Decisiones técnicas: (1) se eligió adaptar la propiedad de conexiones del `Programador` (no el doble de ciclo de vida), porque además la composición real tenía un defecto latente — la ejecución de un trabajo programado corría en el hilo del executor con la conexión del hilo que compuso la app; con `repositorio_fabrica` (patrón `Despachador`) la composición completa es real bajo `TestClient` y no hay ningún doble en el ciclo de vida. (2) La carrera de B22 resultó determinista: `BlockingScheduler.shutdown` cierra los job stores ANTES de `event.set()` y de unir su hilo, así que la última pasada del hilo consultaba siempre una BD cerrada; la corrección reparte papeles — el puerto (`TrabajosApscheduler.close`) detiene y espera con `shutdown(wait=True)` y el propietario cierra la conexión después (`AlmacenTrabajosSQLite.shutdown` marca el fin del ciclo APScheduler sin cerrar; `close` cierra, idempotente). (3) La conexión del plano de control de la composición nace en el hilo del lifespan (uvicorn: bucle de eventos; `TestClient`: su portal) para que el paso 5 del apagado no cruce de hilo; la siembra pasó a conexión transitoria. (4) Advertencia registrada con matriz exacta (fastapi 0.141.1 / starlette 1.7.0 / httpx 0.28.1, sin `httpx2`; emisión en `starlette/testclient.py:48` vía `fastapi/testclient.py:1`) y filtro preciso en pytest con el resto a error; sin cambios de dependencias ni de lock. (5) `programador.py` pasó de 400 líneas al documentar todo esto: puerto partido a `nucleo/trabajos.py` en un solo sentido, sin tocar la ruta persistida de la función del trabajo. Pruebas: 557 verdes (`make verificar test secretos`), `composicion.py` 100 %, sin advertencias nuevas; humo real de uvicorn con cierre por SIGINT sin el aviso de carrera. Sigue: revisión del Validador.
+  ⏱ proceso: 120 min · 📖 leídos: AGENTS/AGENTS.proyecto, ESTADO, rol Desarrollador, B36 completa, B22 y B23 (dos rondas), atlas INDEX/SUB-nucleo/SUB-almacenamiento/SUB-web/INTERFACES/CONTRATOS/DEPENDENCIAS/LIMITACIONES, código (composicion, programador, nucleo-trabajos, almacenamiento-trabajos, despachador, web/app, puerto_origenes, repositorio), fuente de APScheduler 3.11 instalada, pyproject y versiones del lock · ⚠️ fricción: la carrera solo se entiende leyendo el código instalado de APScheduler (el cierre de job stores antes de despertar al hilo no está documentado a ese nivel); `TestClient` cambia el hilo de iniciar/apagar y obligó a mover la conexión del plano al lifespan; el límite de 400 líneas partió `programador.py` a mitad de tarjeta.
+- 2026-09-28 · Validación (rol Validador): revisado el diff completo main (6ff4a72) → fix/B36-cierre-composicion (34c6005) contra los 8 criterios de aceptación. `make verificar test secretos` en verde (557 pruebas, `composicion.py` 100 %, cobertura total 98 %, sin secretos). Reproduje de forma independiente: 5 repeticiones de la suite de composición y la sonda de cierre (deterministas, sin hilos vivos); refutación positiva reintroduciendo temporalmente el cierre antiguo (`shutdown()` cerrando la conexión), que hace fallar la sonda con el aviso exacto documentado, y reversión sin diff resultante; lectura del código instalado de APScheduler 3.11.3 (`BaseScheduler.shutdown`, `BlockingScheduler.shutdown`, `BackgroundScheduler.shutdown`) que confirma la secuencia real (estado parado → executors → jobstores.shutdown() → despertar el hilo → unirlo) en la que se apoya el orden de cierre de B36. Verifiqué que `LIMIT-nucleo-programador-hilo-unico` queda cerrada con evidencia (no oculta), que `uv.lock` no cambió y que el filtro de advertencias es preciso (mensaje + categoría exactos). Sin hallazgos. Veredicto: VISTO BUENO (registrado en §Revisión, ronda 1). No apruebo ni fusiono: queda para el PO.
+  ⏱ proceso: 55 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, docs/proceso/roles/validador.md, docs/proyecto/ESTADO.md, tarjeta B36 completa, docs/proceso/lineamientos-desarrollo.md §Revisión, diff completo main..fix/B36-cierre-composicion, `composicion.py`, `nucleo/programador.py`, `nucleo/trabajos.py`, `almacenamiento/trabajos.py`, `tests/integracion/test_composicion.py`, `tests/integracion/test_programador_persistente.py`, atlas (CONTRATOS, INTERFACES, DEPENDENCIAS, LIMITACIONES, subsistemas/nucleo, subsistemas/almacenamiento), código fuente instalado de APScheduler 3.11.3 · ⚠️ fricción: ninguna; la tarjeta documentó con suficiente detalle técnico como para poder refutarla directamente contra el código instalado de APScheduler

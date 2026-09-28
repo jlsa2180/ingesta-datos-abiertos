@@ -10,14 +10,13 @@ from .programador import (
     PREFIJO_TRABAJO,
     DependenciasEjecucion,
     Programador,
-    PuertoTrabajos,
     ResumenSincronizacion,
-    TrabajosApscheduler,
     dependencias_registradas,
     ejecutar_ingesta_programada,
     id_trabajo,
     registrar_dependencias,
 )
+from .trabajos import PuertoTrabajos, TrabajosApscheduler
 
 __all__ = [
     "DependenciasEjecucion",
