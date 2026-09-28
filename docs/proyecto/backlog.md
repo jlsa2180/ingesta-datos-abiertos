@@ -11,15 +11,16 @@
 
 —
 
-## Listo (0/5)
-
-—
-
-## Backlog (13)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B24](tarjetas/B24-historial-de-ejecuciones-consultable.md) | Historial de ejecuciones consultable | funcionalidad | F01 | O3, NFR7 | P10 | — | 2026-09-21 | — | — |  |
+
+## Backlog (12)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B16](tarjetas/B16-organizacion-de-origenes-en-carpetas-y-subcarpetas.md) | Organización de orígenes en carpetas y subcarpetas | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
 | [B15](tarjetas/B15-exportacion-importacion-de-configuracion-de-origen.md) | Exportación/importación de configuración de orígenes | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
 | [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | — | — | 2026-09-18 | — | — |  |
