@@ -172,6 +172,68 @@ lo anotado en el hallazgo 1:
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 2 · Revisor: Validador (Claude Sonnet 5)   Modo: ligera (mecánica: solo la corrección del hallazgo 1)   Commit/rama revisada: 331fe19 (feat/B23-web-local, base de la corrección 8aeef8e; funcional 8dfb4c6)
+Verificación: make verificar test secretos → verde (seguimiento 0 errores/0 avisos, atlas OK, gitleaks sin secretos, 534 pruebas, cobertura 96 %; src/ingesta/composicion.py sigue al 0 %, nota para BXX de la ronda 1, no repetida aquí)
+Criterios de la tarjeta: cumplidos 1-10, incluido el 8 (cierre del hallazgo 1)
+Checklist de lineamientos: ✓ 1-8
+
+Cierre del hallazgo 1 (BLOQUEANTE, ronda 1):
+- `ErrorAltaOrigen` (`src/ingesta/catalogo/origenes.py`) ya no compone texto: solo transporta
+  `codigo` (clave estable de `config.i18n`) y `parametros` (str). Repasado en código: ningún
+  `raise ErrorAltaOrigen("...")` con frase formateada queda en `catalogo/origenes.py`,
+  `almacenamiento/puerto_origenes.py` ni `web/formularios.py` — todos usan códigos
+  `alta_error_*`.
+- `web/app.py::_mensaje_de_error` resuelve `texto(idioma, error.codigo).format(**error.parametros)`
+  antes de renderizar; cualquier `ValueError` no previsto cae a `alta_error_interno` traducido
+  (no filtra excepciones internas). El escapado de `{nombre}`/`{existente}`/`{tipo}` etc. lo sigue
+  haciendo el autoescape de Jinja2 sobre el HTML ya interpolado, no el `.format`.
+- `es.TEXTOS`/`en.TEXTOS` tienen exactamente las mismas claves
+  (`test_es_y_en_tienen_exactamente_las_mismas_claves`, y repetido a mano:
+  `set(es.TEXTOS) == set(en.TEXTOS)` → True, 10 claves `alta_error_*` nuevas en ambos).
+  `test_todos_los_codigos_de_error_del_alta_existen_en_ambos_catalogos` extrae por AST todos los
+  `ErrorAltaOrigen("código")` de `catalogo/origenes.py`, `almacenamiento/puerto_origenes.py` y
+  `web/formularios.py` y confirma que cada uno está en `es` y en `en`; repetido a mano contando
+  los `raise ErrorAltaOrigen(` del código fuente (9 códigos distintos) contra ambos catálogos:
+  los 9 están en los dos.
+- Nuevo `ErrorNombreColisiona` (`almacenamiento/modelos.py`, subclase de `ValueError`) queda
+  interno a `almacenamiento`: `_catalogo.py` la lanza con `nombre`/`existente` como atributos
+  (no como texto), `puerto_origenes.py` la captura y la reconvierte a
+  `ErrorAltaOrigen("alta_error_nombre_colisiona", ...)` — `web` sigue sin ver ningún tipo de
+  `almacenamiento` (confirmado por `test_ningun_modulo_de_web_importa_almacenamiento_...`, AST,
+  sigue en verde) y el contrato público de `PuertoOrigenes.dar_de_alta` no cambia de forma
+  (sigue devolviendo `ResumenOrigen` o lanzando `ErrorAltaOrigen`).
+- Nombre no normalizable: `RepositorioOrigenes.dar_de_alta` llama a
+  `normalizar_identificador(solicitud.nombre)` en un `try` **antes** de `self._resolver_destino`,
+  o sea antes de crear cualquier destino csv nuevo — reduce la ventana de
+  LIMIT-web-alta-csv-destino-huerfano, tal como describe la nota de la ronda de corrección.
+
+Reproducciones independientes con TestClient (script ad-hoc, descartado tras usarlo), todas
+conformes:
+- Los 8 caminos de `CAMINOS_DE_ERROR` de `test_web.py` repetidos a mano en `en` y `es`: en cada
+  uno el texto del idioma pedido aparece y el texto del otro idioma NO aparece en absoluto (nombre
+  vacío, tipo vacío, url vacía, tipo desconocido, JSON inválido, JSON no-objeto, destino no
+  soportado, csv sin carpeta). Añadidos también nombre duplicado y nombre no normalizable en
+  ambos idiomas: mismo resultado, sin mezcla.
+- `nombre="<script>alert(1)</script>"` con `tipo` desconocido (para forzar el 400 después de que
+  el nombre llegue a la plantilla): la respuesta contiene `&lt;script&gt;alert(1)&lt;/script&gt;`
+  y en ningún punto el fragmento sin escapar `<script>alert(1)</script>`; ningún origen se creó.
+- Tras cada fallo (incluidos csv sin carpeta y nombre no normalizable con carpeta csv válida)
+  comprobé `Repositorio.destinos()` antes y después: mismo número de destinos en los dos casos
+  (no queda un destino csv huérfano) — confirma la reducción de ventana del hallazgo. También
+  `origenes.listar()` vacío y `despachador.despachos == []` tras cada fallo.
+- Página de error con `nombre="ConValor"` e `idioma=en`: `value="ConValor"` y
+  `name="idioma" value="en"` presentes en el HTML devuelto — valores e idioma se conservan.
+- No encontré ningún camino nuevo (respecto a la ronda 1) que filtre texto del idioma contrario.
+
+Hallazgos: ninguno nuevo. Los hallazgos 2-4 de la ronda 1 (cobertura de `ingesta.composicion`,
+carrera heredada de APScheduler al cerrar, advertencia Starlette/httpx) siguen abiertos tal cual
+se registraron, explícitamente fuera de esta ronda de corrección (según la nota del diario del
+27-09-2026) y sin agravarse: no bloquean B23; siguen siendo nota para BXX (mantenimiento).
+
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
