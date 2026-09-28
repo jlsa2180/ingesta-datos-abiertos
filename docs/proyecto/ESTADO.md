@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- **B36** — Robustecer composición y cierre del programador · GLM 5.3 Flash · desde 2026-09-28 · [tarjeta](tarjetas/B36-robustecer-composicion-y-cierre-del-programador.md)
+- —
 
 ## En revisión
 
-- —
+- **B36** — Robustecer composición y cierre del programador · ronda 1
 
 ## Bloqueadas
 

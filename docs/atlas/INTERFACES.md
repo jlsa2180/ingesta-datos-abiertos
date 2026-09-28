@@ -125,22 +125,22 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### API-nucleo-programador
 
 - ID: API-nucleo-programador
-- RUTA: src/ingesta/nucleo/programador.py:243
+- RUTA: src/ingesta/nucleo/programador.py:134
 - ESTADO: experimental
-- FIRMA: `Programador(*, repositorio, factoria_fuentes, trabajos: PuertoTrabajos, clave_dependencias)` · `iniciar() -> ResumenSincronizacion`, `cerrar()`, `sincronizar() -> ResumenSincronizacion`, `programar(origen_id, frecuencia) -> OrigenRegistro`, `pausar(origen_id)`, `reactivar(origen_id)` · tipos: `ResumenSincronizacion` (altas/reprogramadas/retiradas/descartadas), `DependenciasEjecucion` + `registrar_dependencias`/`dependencias_registradas`, `ejecutar_ingesta_programada(clave, origen_id)`, `id_trabajo(origen_id) -> "ingesta:<id>"`, `TrabajosApscheduler(scheduler, clave, *, misfire_gracia)`
+- FIRMA: `Programador(*, repositorio_fabrica, factoria_fuentes, trabajos: PuertoTrabajos, clave_dependencias)` · `iniciar() -> ResumenSincronizacion`, `cerrar()` (idempotente), `sincronizar() -> ResumenSincronizacion`, `programar(origen_id, frecuencia) -> OrigenRegistro`, `pausar(origen_id)`, `reactivar(origen_id)` · tipos: `ResumenSincronizacion` (altas/reprogramadas/retiradas/descartadas), `DependenciasEjecucion` (repositorio_fabrica + factoria_fuentes) + `registrar_dependencias`/`dependencias_registradas`, `ejecutar_ingesta_programada(clave, origen_id)`, `id_trabajo(origen_id) -> "ingesta:<id>"` · `PuertoTrabajos` y `TrabajosApscheduler(scheduler, clave, *, misfire_gracia)` viven en `src/ingesta/nucleo/trabajos.py` (INTF-nucleo-trabajos; relevo de B36 para respetar el límite de tamaño)
 - PROPOSITO: mantener exactamente un trabajo persistido por origen activo, con id estable `ingesta:<origen_id>`, reconciliando el job store contra el catálogo (fuente de verdad) en cada arranque; disparar la ingesta con `tipo="programada"` respetando los límites de `Configuracion`.
-- ENTRADAS / SALIDAS: `Repositorio` del plano de control, factoría de `Fuente` por origen (los conectores concretos de B09/B13 los aporta la composición), puerto de trabajos inyectado y clave de dependencias; resúmenes de sincronización y registros de origen como salida.
+- ENTRADAS / SALIDAS: fábrica de conexiones al plano de control y factoría de `Fuente` por origen y conexión (los conectores concretos de B09/B13 los aporta la composición), puerto de trabajos inyectado y clave de dependencias; resúmenes de sincronización y registros de origen como salida.
 - PRECONDICIONES: `frecuencia_minima`, `frecuencia_maxima` y `misfire_gracia_segundos` presentes en `Configuracion`; `iniciar()` llamado antes de `programar`/`pausar`/`reactivar` (composición real: arranque de la app y luego acciones del usuario); el job store persistente lo monta la composición (`AlmacenTrabajosSQLite` sobre la misma SQLite interna).
 - ERRORES: `ErrorConfiguracion` (config) con la clave en el mensaje si un intervalo no es canónico o queda fuera de los límites — antes de escribir nada; `KeyError` si el origen no existe; si el job store falla tras el alta, se compensa restaurando el estado previo del origen y se relanza.
-- EFECTOS: crea/reemplaza/repara/retira trabajos de forma idempotente; `iniciar` registra dependencias, arranca sin aceptar disparos, reconcilia y reanuda; los vencimientos invocan `ejecutar_ingesta_programada`, que resuelve origen vigente y factoría en el proceso vivo e invoca exactamente una vez `ejecutar_ingesta(..., tipo="programada")`.
-- CONCURRENCIA: monousuario; `max_instances=1` por origen y coalescencia de vencimientos acumulados.
+- EFECTOS: crea/reemplaza/repara/retira trabajos de forma idempotente; `iniciar` registra dependencias, arranca sin aceptar disparos, reconcilia y reanuda; los vencimientos invocan `ejecutar_ingesta_programada`, que abre la conexión dedicada de la ejecución, resuelve origen vigente y factoría en el proceso vivo e invoca exactamente una vez `ejecutar_ingesta(..., tipo="programada")`.
+- CONCURRENCIA: monousuario; `max_instances=1` por origen y coalescencia de vencimientos acumulados; conexiones propias por operación y por ejecución (nunca compartidas entre hilos, B36).
 - USADO-POR: web/B23 (programar/pausar/reactivar desde la UI); la composición del proceso monta `TrabajosApscheduler` + `AlmacenTrabajosSQLite` y registra las dependencias.
-- PROBADO-POR: tests/unit/test_programador.py (scheduler y reloj falsos, sin sleep), tests/integracion/test_programador_persistente.py (job store SQLite real: abrir/cerrar/reabrir)
+- PROBADO-POR: tests/unit/test_programador.py (scheduler y reloj falsos, sin sleep), tests/integracion/test_programador_persistente.py (job store SQLite real: abrir/cerrar/reabrir; sonda determinista de la carrera de cierre), tests/integracion/test_composicion.py (composición real bajo `TestClient` y reinicio reconciliado, B36)
 - CONTRATOS: CONTRACT-programacion-persistente
-- COMPATIBILIDAD: `ResumenSincronizacion` es un registro congelado (tuplas); se ampliará añadiendo campos.
-- NO-DEBE: serializar en el job store nada que no sea función importable + primitivos; fijar frecuencias ni umbrales en duro (NFR6); eliminar el trabajo de un origen por un fallo de su ingesta.
+- COMPATIBILIDAD: `ResumenSincronizacion` es un registro congelado (tuplas); se ampliará añadiendo campos. B36 cambió el constructor (`repositorio=` → `repositorio_fabrica=`, factoría con conexión por operación) y `DependenciasEjecucion` (repositorio_fabrica): es la adaptación de propiedad de conexiones de LIMIT-nucleo-programador-hilo-unico.
+- NO-DEBE: serializar en el job store nada que no sea función importable + primitivos; fijar frecuencias ni umbrales en duro (NFR6); eliminar el trabajo de un origen por un fallo de su ingesta; cerrar el job store antes de que su scheduler haya terminado.
 - RIESGO: alto
-- VERIFICADO: 2026-09-24
+- VERIFICADO: 2026-09-28
 
 ### API-config-limites
 
@@ -184,20 +184,20 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### INTF-nucleo-trabajos
 
 - ID: INTF-nucleo-trabajos
-- RUTA: src/ingesta/nucleo/programador.py:123
+- RUTA: src/ingesta/nucleo/trabajos.py:21
 - ESTADO: experimental
-- FIRMA: `PuertoTrabajos` (Protocol): `start()`, `reanudar()`, `close()`, `añadir(id_trabajo, intervalo_segundos)`, `quitar(id_trabajo)` (idempotente), `intervalo(id_trabajo) -> int | None`, `ids() -> set[str]`
-- PROPOSITO: aislar la lógica de sincronización y disparo del programador de APScheduler: `start` arranca sin aceptar disparos y `reanudar` los acepta (la reconciliación ocurre entre ambos); `añadir` crea o reemplaza el trabajo periódico del origen.
-- IMPLEMENTACIONES: `TrabajosApscheduler` (nucleo, sobre un scheduler APScheduler 3.x montado con `AlmacenTrabajosSQLite` por la composición; política `max_instances=1`, `coalesce=True`, `misfire_grace_time` de `Configuracion`); en pruebas, dobles con reloj falso que disparan bajo demanda sin sleep.
+- FIRMA: `PuertoTrabajos` (Protocol): `start()`, `reanudar()`, `close()` (idempotente), `añadir(id_trabajo, intervalo_segundos)`, `quitar(id_trabajo)` (idempotente), `intervalo(id_trabajo) -> int | None`, `ids() -> set[str]`
+- PROPOSITO: aislar la lógica de sincronización y disparo del programador de APScheduler: `start` arranca sin aceptar disparos y `reanudar` los acepta (la reconciliación ocurre entre ambos); `añadir` crea o reemplaza el trabajo periódico del origen; `close` detiene el puerto ESPERANDO a que su bucle termine (B36) y solo después puede cerrarse el job store persistente.
+- IMPLEMENTACIONES: `TrabajosApscheduler` (nucleo, sobre un scheduler APScheduler 3.x montado con `AlmacenTrabajosSQLite` por la composición; política `max_instances=1`, `coalesce=True`, `misfire_grace_time` de `Configuracion`; `close` respeta el ciclo de APScheduler 3.x y deja el job store marcado, no cerrado); en pruebas, dobles con reloj falso que disparan bajo demanda sin sleep y el `AlmacenEspiado` de test_programador_persistente.
 - ENTRADAS / SALIDAS: ids `ingesta:<origen_id>` e intervalos en segundos; el trabajo siempre apunta a `ejecutar_ingesta_programada` con primitivos.
-- ERRORES: `TypeError` si un trabajo del store no es de intervalo (defensiva); `quitar` tolera ids ausentes.
-- CONCURRENCIA: la implementación real se usa desde el hilo del proceso que la compuso.
+- ERRORES: `TypeError` si un trabajo del store no es de intervalo (defensiva); `quitar` tolera ids ausentes; `close` repetido es no-op.
+- CONCURRENCIA: la implementación real se usa desde el hilo del proceso que la compuso; `close` puede llamarse desde el hilo del ciclo de vida ASGI (bloquea hasta que el hilo del scheduler termina).
 - USADO-POR: API-nucleo-programador (único consumidor; el programador no conoce APScheduler por este puerto).
-- PROBADO-POR: tests/unit/test_programador.py (doble), tests/integracion/test_programador_persistente.py (adaptador real sobre job store SQLite)
+- PROBADO-POR: tests/unit/test_programador.py (doble), tests/integracion/test_programador_persistente.py (adaptador real sobre job store SQLite, incluida la sonda de cierre), tests/integracion/test_composicion.py (cierre completo del ciclo de vida)
 - CONTRATOS: CONTRACT-programacion-persistente
 - NO-DEBE: crecer hacia operaciones del catálogo (eso es del `Repositorio`) ni exponer el scheduler concreto.
 - RIESGO: medio
-- VERIFICADO: 2026-09-24
+- VERIFICADO: 2026-09-28
 
 ### INTF-catalogo-origenes
 

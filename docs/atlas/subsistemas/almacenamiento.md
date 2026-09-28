@@ -6,10 +6,10 @@ ESTADO: produccion
 RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, y job store persistente del scheduler (B22)
 DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion` y `PuertoOrigenes` sobre el plano de control)
 USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes` y lo inyecta en `web` a través de `PuertoOrigenes`; `web` en sí nunca importa este subsistema)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_programador_persistente.py (job store, B22), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D11, NFR4, NFR6
 RIESGO: alto
-VERIFICADO: 2026-09-27
+VERIFICADO: 2026-09-28
 
 ## Objetivo y límites
 
@@ -125,9 +125,15 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
   del Job; al restaurar, un trabajo irrecuperable se registra y se elimina en vez de
   bloquear el scheduler para siempre. Abre **conexión propia** (`check_same_thread=False`
   + cerrojo) porque el bucle del scheduler corre en su hilo: no comparte la conexión del
-  `Repositorio`, conviven en WAL sobre el mismo fichero. CONFIRMADO EN CÓDIGO
-  (`trabajos.py`), CONFIRMADO POR PRUEBA
-  (test_programador_persistente.py::test_persistencia_unicidad_y_proxima_conservada_tras_reabrir).
+  `Repositorio`, conviven en WAL sobre el mismo fichero. Ciclo de vida (B36): `shutdown()`
+  —que llama el propio APScheduler al apagar, ANTES de unir su hilo— no cierra la
+  conexión (el hilo hace todavía una última pasada que la consultaría: la carrera
+  heredada de B22); la cierra `close()` (idempotente, bajo cerrojo) cuando el propietario
+  sabe que el bucle ya no puede consultar. CONFIRMADO EN CÓDIGO (`trabajos.py`),
+  CONFIRMADO POR PRUEBA
+  (test_programador_persistente.py::test_persistencia_unicidad_y_proxima_conservada_tras_reabrir
+  y la sonda determinista de cierre,
+  ::test_el_cierre_espera_al_scheduler_y_no_consulta_el_store_tras_cerrarlo).
 - `cambiar_programacion` solo persiste lo que el programador ya validó: la forma canónica
   de la frecuencia (texto decimal en segundos) se produce en `config`/`nucleo`, no aquí.
   CONFIRMADO EN CÓDIGO (`_catalogo.py` `cambiar_programacion`).

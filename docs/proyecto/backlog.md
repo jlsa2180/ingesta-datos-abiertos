@@ -3,15 +3,15 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (1/2)
+## En curso (0/2)
+
+—
+
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B36](tarjetas/B36-robustecer-composicion-y-cierre-del-programador.md) | Robustecer composición y cierre del programador | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-09-27 | 2026-09-28 | — |  |
-
-## En revisión (0/2)
-
-—
 
 ## Listo (0/5)
 
