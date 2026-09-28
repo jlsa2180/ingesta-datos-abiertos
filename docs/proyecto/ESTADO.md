@@ -47,7 +47,7 @@
 
 ## Avisos
 
-- ninguno
+- ⚠️ 2 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
