@@ -138,6 +138,71 @@ Sondas independientes (fuera de las pruebas del Desarrollador, sin red real, en
 Veredicto: CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude Sonnet 5   Modo: completa (seguridad)
+Commit/rama revisada: 36341b2 (fix/B35-gitleaks-extraccion, base de la corrección
+  68532c1; commit funcional 1d40657, commit de pruebas 462612f)
+Verificación: make verificar test secretos → verde (seguimiento 0 error/0 aviso, atlas
+  OK, gitleaks 8.21.2 0 hallazgos en 204 commits, 551 pruebas incl. las 17 de
+  tests/unit/test_extraccion_gitleaks.py —4 nuevas sobre la ronda 1—, cobertura 96%).
+Criterios de la tarjeta: 1, 2 y 3 ahora cumplidos también para el hardlink roto
+  (verificado de forma independiente, ver Sondas); 4, 5, 6, 7, 8 se mantienen cumplidos
+  (repetido `git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py`: vacío).
+Checklist de lineamientos: ✓ 1-8.
+Cierre de los hallazgos de la ronda 1:
+  1. (BLOQUEANTE, cerrado) `descargar` (tools/gitleaks.py:169-183) captura ahora
+     `KeyError` junto a `tarfile.TarError`, `zipfile.BadZipFile`, `StopIteration` y
+     `OSError`, sin ampliar a `Exception`/`BaseException`. Reproducido en un worktree
+     de la base `68532c1` que el `KeyError` seguía propagándose con traceback completo
+     hasta `tarfile.py::_find_link_target` y `sys.exit()` nunca se alcanzaba (código de
+     salida 0 en el proceso Python porque la excepción no controlada no se disparó vía
+     `sys.exit`, solo se vio el traceback); en `36341b2`, con el mismo TAR (hardlink
+     `linkname="no_existe"`), el proceso termina con `sys.exit` (código de salida
+     distinto de cero, confirmado con `$?`), mensaje "ERROR: falló la extracción de
+     ... ("linkname 'no_existe' not found"). Borra .cache/gitleaks/ y reintenta;
+     gitleaks v8.21.2 no está disponible..." con las instrucciones de B28, sin
+     "Traceback" en el mensaje ni en stderr, y `destino.parent` queda vacío (ni
+     `.tar.gz.descarga` ni destino parcial). La prueba de regresión
+     `test_tar_hardlink_con_destino_inexistente_falla_cerrado` reproduce exactamente
+     el caso descrito en la ronda 1.
+  2. (menor, cerrado) Se añadieron las 3 pruebas sugeridas:
+     `test_tar_symlink_a_ruta_absoluta_falla_cerrado`,
+     `test_tar_dispositivo_de_caracteres_falla_cerrado` (ambas fallan cerradas sin
+     restos, comportamiento ya correcto pero ahora cubierto explícitamente) y
+     `test_tar_hardlink_valido_a_miembro_regular_se_instala` (fija que `filter="data"`
+     permite un hardlink interno cuyo destino existe, sin degradar la garantía real).
+     El docstring de `instalar_ejecutable` y §Cambios ya no dicen "nada puede escapar"
+     de forma ambigua respecto a enlaces: distinguen "enlaces que escapen del destino"
+     (rechazados) de "hardlink interno a un miembro regular del propio paquete" (sí se
+     permite), coherente con lo verificado.
+Sondas independientes (propias, sin red real, con dobles de urlretrieve y checksum
+  aceptado por SUMAS, en directorios temporales fuera del repo):
+  - Hardlink roto (`type=LNKTYPE`, `linkname="no_existe"`, ningún otro miembro en el
+    TAR): `sys.exit` con código de salida distinto de cero, mensaje "falló la
+    extracción de sonda.tar.gz" con instrucciones de B28, sin "Traceback", y
+    `destino.parent` vacío tras el intento.
+  - Symlink TAR a ruta absoluta (`/etc/passwd`): `FilterError` capturada como
+    `TarError`, mismo patrón de fallo cerrado, sin restos.
+  - Dispositivo de caracteres TAR (`type=CHRTYPE`, devmajor/devminor): `FilterError`
+    capturada, fallo cerrado, sin restos.
+  - Hardlink interno válido (`linkname` apunta a un miembro `regular` presente en el
+    mismo TAR): se instala correctamente, contenido idéntico al del miembro regular,
+    sin `sys.exit`.
+  - Regresión contra la base: en un `git worktree` de `68532c1` (antes del fix), el
+    mismo TAR de hardlink roto produce un traceback Python completo terminado en
+    `KeyError: "linkname 'no_existe' not found"`, sin `sys.exit`, confirmando que
+    `36341b2` corrige exactamente el defecto descrito en la ronda 1 (worktree
+    eliminado tras la comprobación, sin dejar cambios en el repositorio).
+  - `git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py` vacío (repetido,
+    confirmado también por mí); `rg "sleep\(|httpx\.(get|post)|requests\."
+    tests/unit/test_extraccion_gitleaks.py` sin coincidencias (no hay red real ni
+    `sleep`).
+  - `make verificar test secretos`: verde, 551 pruebas, gitleaks 8.21.2 sin hallazgos
+    en 204 commits.
+Hallazgos: ninguno.
+Veredicto: VISTO BUENO   (el Validador nunca escribe APROBADO: eso es del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
