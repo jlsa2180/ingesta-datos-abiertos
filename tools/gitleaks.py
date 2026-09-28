@@ -3,8 +3,8 @@
 `make secretos` lo invoca en modo `detectar` sobre el historial Git completo de
 este repositorio; la prueba canaria lo usa en `--sin-descarga` sobre un
 repositorio temporal. El binario solo se guarda en `.cache/` (ignorada por git).
-Cualquier fallo de descarga o de checksum falla cerrado con instrucciones.
-Solo biblioteca estándar: sin dependencias nuevas.
+Cualquier fallo de descarga, checksum o extracción falla cerrado con
+instrucciones. Solo biblioteca estándar: sin dependencias nuevas.
 """
 
 import hashlib
@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -111,6 +112,37 @@ def exigir_version(binario: str, de_donde: str) -> str:
     return binario
 
 
+def limpiar_intento(temporal: Path, destino: Path) -> None:
+    """Tras un fallo no queda ni el temporal, ni el destino, ni parciales de la extracción."""
+    temporal.unlink(missing_ok=True)
+    destino.unlink(missing_ok=True)
+
+
+def instalar_ejecutable(paquete: Path, archivo: str, destino: Path) -> None:
+    """Extrae el ejecutable esperado del paquete ya verificado y lo deja en `destino`.
+
+    Se extrae a un directorio de ensayo dentro de la caché: si algo falla a mitad,
+    los restos quedan confinados ahí y se borran con él. TAR se extrae con
+    `filter="data"` (sin rutas absolutas, `..`, enlaces ni dispositivos) y ZIP con
+    el saneado de la biblioteca estándar (desmonta rutas absolutas y `..`): en
+    ambos casos nada puede escapar del ensayo.
+    """
+    abrir = tarfile.open if archivo.endswith(".tar.gz") else zipfile.ZipFile
+    with tempfile.TemporaryDirectory(dir=destino.parent, prefix="ensayo-") as ensayo:
+        with abrir(paquete) as contenido:
+            es_tar = isinstance(contenido, tarfile.TarFile)
+            nombres = contenido.getmembers() if es_tar else contenido.infolist()
+            nombre_de = (lambda m: m.name) if es_tar else (lambda m: m.filename)
+            miembro = next(m for m in nombres if Path(nombre_de(m)).name == destino.name)
+            if es_tar:
+                contenido.extract(miembro, ensayo, filter="data")
+                extraido = Path(ensayo) / miembro.name
+            else:
+                extraido = Path(contenido.extract(miembro, ensayo))
+        shutil.move(extraido, destino)
+    destino.chmod(0o755)
+
+
 def descargar(sistema: str, maquina: str, destino: Path) -> None:
     par = (sistema, maquina)
     if par not in SUMAS:
@@ -131,12 +163,15 @@ def descargar(sistema: str, maquina: str, destino: Path) -> None:
             f"(esperado {suma_esperada}, obtenido {suma}). "
             f"Borra .cache/gitleaks/ y reintenta; {instrucciones()}"
         )
-    abrir = tarfile.open if archivo.endswith(".tar.gz") else zipfile.ZipFile
-    with abrir(temporal) as paquete:
-        miembro = next(m for m in paquete.getmembers() if Path(m.name).name == destino.name)
-        paquete.extract(miembro, destino.parent)
-    temporal.unlink()
-    destino.chmod(0o755)
+    try:
+        instalar_ejecutable(temporal, archivo, destino)
+        temporal.unlink()
+    except (tarfile.TarError, zipfile.BadZipFile, StopIteration, OSError) as error:
+        limpiar_intento(temporal, destino)
+        sys.exit(
+            f"ERROR: falló la extracción de {archivo} ({error}). "
+            f"Borra .cache/gitleaks/ y reintenta; {instrucciones()}"
+        )
 
 
 def resolver(descargar_si_falta: bool = True) -> str | None:
