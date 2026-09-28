@@ -52,12 +52,90 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```text
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa (seguridad)
+Commit/rama revisada: f2390c4 (fix/B35-gitleaks-extraccion, base main bfd1f82)
+Verificación: make verificar test secretos → verde (seguimiento OK, atlas OK, gitleaks
+  8.21.2 0 hallazgos en 199 commits, 547 pruebas incl. las 13 nuevas de
+  tests/unit/test_extraccion_gitleaks.py, cobertura 96%); `secretos` como target extra
+  fue no-op porque `test` ya lo ejecuta como dependencia.
+Criterios de la tarjeta: 1 y 2 NO se cumplen del todo — ver hallazgo 1 (BLOQUEANTE);
+  3, 4, 5, 6, 8 cumplidos (verificados de forma independiente); 7 cumplido (`git show
+  2e92535` confirma formateo mecánico puro de dos cadenas, sin cambio de texto ni
+  comportamiento; `git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py`
+  vacío, confirmado también por mí).
+Checklist de lineamientos: ✓ 3-8 | hallazgo en 1 y 2 (cobertura de tests insuficiente
+  frente al propio diseño de "fallar cerrado ante cualquier entrada del paquete")
+Hallazgos:
+  1. (BLOQUEANTE) `instalar_ejecutable`/`descargar` (tools/gitleaks.py:130-174) no
+     capturan `KeyError`. Un miembro TAR de tipo hardlink (`tarfile.LNKTYPE`) cuyo
+     `linkname` no resuelve a otro miembro del propio archivo (típico de un paquete
+     corrupto o manipulado, no necesariamente "malicioso" en sentido estricto) hace que
+     `TarFile.extract(..., filter="data")` llame internamente a `_find_link_target`,
+     que lanza `KeyError("linkname %r not found" % linkname)` ANTES de que el filtro
+     `data` pueda rechazar el miembro. Esa `KeyError` no es `tarfile.TarError` (es
+     `LookupError`), así que se propaga fuera de `descargar()` sin `sys.exit` ni
+     `limpiar_intento()`: viola el criterio 1 (traza Python cruda expuesta — reproducido:
+     `KeyError: "linkname 'no_existe_en_el_archivo' not found"` con traceback completo
+     hasta `tarfile.py`), el criterio 2 (no hay mensaje que identifique la extracción
+     fallida ni instrucciones accionables: el proceso muere con la traza, no con
+     `sys.exit`) y el criterio 3 (queda huérfano el `*.descarga`: reproducido con
+     `.cache/gitleaks/.../malo.tar.gz.descarga` sobreviviendo al intento).
+     Reproducción exacta (sin red, con doble de `urlretrieve` y checksum aceptado por la
+     sonda, igual que hace la batería del Desarrollador): construir un TAR con un único
+     miembro `TarInfo("gitleaks")`, `type=tarfile.LNKTYPE`, `linkname="no_existe"` (no
+     hay ningún otro miembro en el archivo); registrar su SHA-256 en `SUMAS` bajo una
+     plataforma ficticia; llamar a `gitleaks.descargar(sistema, maquina, destino)`. Con
+     el código actual: `KeyError` sin capturar, código de salida no controlado (el de
+     Python por excepción no manejada, no el "código distinto de cero con instrucciones"
+     que pide el criterio 2), y `destino.parent` queda con el `.tar.gz.descarga`
+     huérfano tras el intento. Un hardlink con destino existente en el mismo archivo SÍ
+     se extrae bien con `filter="data"` (verificado aparte, sin bug); el problema es
+     específico del hardlink con `linkname` no resoluble. Corrección propuesta: añadir
+     `KeyError` (o más ampliamente, envolver en `except (tarfile.TarError, KeyError,
+     zipfile.BadZipFile, StopIteration, OSError)`) al `except` de `descargar()`
+     (tools/gitleaks.py:169), y añadir una prueba de regresión con hardlink de destino
+     inexistente al mismo `tests/unit/test_extraccion_gitleaks.py`.
+  2. (menor) Ligado al hallazgo 1: la batería de 13 pruebas no incluye ningún miembro
+     TAR con `type` distinto de fichero regular salvo indirectamente (el "dispositivo de
+     caracteres" no está cubierto tampoco, aunque ese caso sí funciona hoy porque cae
+     limpio en `FilterError`, que es `TarError`). El criterio 5 pide "como mínimo" los
+     cuatro casos listados y los cumple, pero el diseño declarado ("nada puede escapar
+     del ensayo", docstring de `instalar_ejecutable`) apunta a cubrir también symlink,
+     hardlink y dispositivo — que sí se probaron de forma independiente en esta ronda
+     (symlink a ruta absoluta y dispositivo de caracteres: ambos fallan cerrado
+     correctamente vía `FilterError`; solo el hardlink roto no). Sugerencia: cuando se
+     corrija el hallazgo 1, añadir esos tres casos (symlink, hardlink roto, dispositivo)
+     como pruebas explícitas para que la cobertura documente la garantía real.
+Sondas independientes (fuera de las pruebas del Desarrollador, sin red real, en
+  directorios temporales propios): TAR con miembro de ruta absoluta `/gitleaks`
+  (saneado por `filter="data"`, instala correctamente el contenido dentro del ensayo,
+  sin escapar — no es un fallo, es el comportamiento correcto); TAR con `../../gitleaks`
+  (rechazado, `FilterError` vía `TarError`, sin restos); TAR symlink a `/etc/passwd`
+  (rechazado, `FilterError`, sin restos); TAR hardlink con destino inexistente en el
+  archivo (hallazgo 1: `KeyError` cruda, `.descarga` huérfano); TAR dispositivo de
+  caracteres (rechazado, `FilterError`, sin restos); ZIP con ruta absoluta `/gitleaks`
+  (saneado por la biblioteca estándar, extrae dentro del ensayo sin escapar); ZIP con
+  `../../gitleaks` (saneado, contenido queda dentro del árbol temporal, verificado con
+  recorrido de directorio y comprobando que `/etc/gitleaks` no se creó); ZIP con
+  separador estilo Windows `..\..\gitleaks` (no coincide con el nombre buscado tras
+  sanear, falla cerrado sin restos); ZIP con nombres parecidos pero no exactos
+  (`gitleaks-fake`, `gitleaks.exe.bak`): `StopIteration` capturada, falla cerrado con
+  instrucciones; ZIP con dos miembros candidatos ambiguos (`carpetaA/gitleaks`,
+  `carpetaB/gitleaks`): elige el primero en el orden de `infolist()` de forma
+  determinista (no hay criterio de la tarjeta que exija otra cosa, se deja como nota
+  informativa, no hallazgo); control de regresión TAR y ZIP válidos: ambos instalan
+  correctamente con permisos ejecutables; simulación de plataforma Windows
+  (`platform.system() == "Windows"`) con ZIP e `infolist()`: instala sin `AttributeError`
+  (confirma la corrección de la regresión latente que señala la tarjeta); TAR con
+  `filter="data"` bajo `-W error::DeprecationWarning` (vía `warnings.catch_warnings`):
+  cero avisos; precondición de `descargar()` confirmada por lectura y por sonda:
+  `resolver()` comprueba la caché válida ANTES de tocar disco y solo llama a
+  `descargar()` si no hay caché válida ni `GITLEAKS_BIN` ni binario en PATH — un intento
+  de descarga fallido posterior nunca se dispara si ya existe una instalación válida, así
+  que no puede destruirla; confirmado además que ninguna prueba nueva usa red real ni
+  `sleep` (`rg` sin coincidencias) y que `git diff main...HEAD --
+  src/ingesta/fuentes/_tabla_sencilla.py` está vacío.
+Veredicto: CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
 ## Cambios
