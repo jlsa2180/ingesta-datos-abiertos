@@ -6,7 +6,7 @@
 
 ## Tarea autorizada actual (En curso)
 
-- —
+- **B36** — Robustecer composición y cierre del programador · GLM 5.3 Flash · desde 2026-09-28 · [tarjeta](tarjetas/B36-robustecer-composicion-y-cierre-del-programador.md)
 
 ## En revisión
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B36** — Robustecer composición y cierre del programador · prioridad 12
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -48,7 +48,6 @@
 ## Avisos
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
-- ⚠️ 13 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
