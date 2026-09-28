@@ -12,7 +12,7 @@
 | fuentes | 13 | 0 |
 | nucleo | 5 | 0 |
 | paquete | 2 | 0 |
-| pruebas | 0 | 53 |
+| pruebas | 0 | 54 |
 | web | 6 | 0 |
 
 Símbolos públicos: 129 · Dependencias internas: 2 · Relaciones prueba→código: 4

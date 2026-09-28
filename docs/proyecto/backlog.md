@@ -11,11 +11,10 @@
 
 —
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B35](tarjetas/B35-bug-robustecer-extraccion-de-gitleaks-y-trazar-for.md) | bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 | defecto | F01 | NFR5 | — | — | 2026-09-27 | — | — |  |
 | [B36](tarjetas/B36-robustecer-composicion-y-cierre-del-programador.md) | Robustecer composición y cierre del programador | tecnica | F01 | — | — | — | 2026-09-27 | — | — |  |
 
 ## Backlog (13)
@@ -36,7 +35,7 @@
 | [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (13)
+## Hecho (14)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -53,6 +52,7 @@
 | [B12](tarjetas/B12-conector-scraping-de-tablas-html-sencillas.md) | Conector: scraping de tablas HTML sencillas | funcionalidad | F01 | O1, R1, R2 | P11 | GLM 5.3 Flash | 2026-09-16 | 2026-09-27 | 2026-09-27 | ✓ |
 | [B28](tarjetas/B28-realojar-el-escaneo-de-secretos-gitleaks-tras-reti.md) | Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19 | tecnica | F01 | NFR5 | — | GLM 5.3 Flash | 2026-09-23 | 2026-09-27 | 2026-09-27 | ✓ |
 | [B23](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md) | Web local mínima: registrar y listar orígenes | funcionalidad | F01 | O2, NFR2 | P05 | GLM 5.3 Flash | 2026-09-21 | 2026-09-27 | 2026-09-27 | ✓ |
+| [B35](tarjetas/B35-bug-robustecer-extraccion-de-gitleaks-y-trazar-for.md) | bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 | defecto | F01 | NFR5 | — | GLM 5.3 Flash | 2026-09-27 | 2026-09-27 | 2026-09-28 | ✓ |
 
 ## Histórico
 
