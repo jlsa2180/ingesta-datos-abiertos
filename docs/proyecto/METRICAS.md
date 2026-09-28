@@ -1,4 +1,4 @@
-# Indicadores del proyecto (GENERADO 2026-09-27 — no editar)
+# Indicadores del proyecto (GENERADO 2026-09-28 — no editar)
 
 > `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
 
@@ -6,13 +6,13 @@
 
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
-| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-27 | +4 d | ⚪ |
-| F01 MVP núcleo de ingesta | en curso | 13/21 | 62 % | 10 % | 6.50 | 2026-11-04 | 2026-10-29 | -6 d | 🟢 |
-| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
-| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
-| F04 Interfaz para no técnicos | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
+| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-28 | +5 d | ⚪ |
+| F01 MVP núcleo de ingesta | en curso | 13/21 | 62 % | 12 % | 5.20 | 2026-11-04 | 2026-10-08 | -27 d | 🟢 |
+| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-09-29 | — | ⚪ sin datos |
+| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-03 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/1 | 0 % | — | — | — | 2026-09-29 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
-| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-01 | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-09-29 | — | ⚪ sin datos |
 
 ## Flujo
 
@@ -25,10 +25,10 @@ WIP medio (según diarios): 0.6 · Tarjetas cerradas en total: 21
 
 | Semana (lunes) | Cerradas |
 |---|---|
-| 2026-08-24 |  0 |
 | 2026-08-31 |  0 |
 | 2026-09-07 |  0 |
 | 2026-09-14 | ███████ 7 |
+| 2026-09-21 | ██████████████ 14 |
 
 ## Bloqueos
 
@@ -38,7 +38,7 @@ WIP medio (según diarios): 0.6 · Tarjetas cerradas en total: 21
 
 ## Plan diario
 
-Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 4
+Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 5
 
 ## Calidad
 

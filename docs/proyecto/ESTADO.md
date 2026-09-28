@@ -1,8 +1,8 @@
-# Estado del proyecto (GENERADO 2026-09-27 — no editar)
+# Estado del proyecto (GENERADO 2026-09-28 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.1.0 · **Último diario:** [2026-09-27](diario/2026-09-27.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.1.0 · **Último diario:** [2026-09-28](diario/2026-09-28.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · ronda 2
+- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · ronda 3
 
 ## Bloqueadas
 
@@ -29,10 +29,10 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 62 % / 10 % |
-| Semáforo (SPI) | 🟢 6.50 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-29 (-6 d) |
-| Throughput (media 4 sem.) | 1.8 tarjetas/sem |
+| Avance F01 (trabajo / tiempo) | 62 % / 12 % |
+| Semáforo (SPI) | 🟢 5.20 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-08 (-27 d) |
+| Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
@@ -46,7 +46,7 @@
 
 ## Avisos
 
-- ninguno
+- ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
 
 ## Siguientes IDs libres
 
