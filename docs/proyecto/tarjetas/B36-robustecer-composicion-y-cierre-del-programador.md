@@ -1,6 +1,6 @@
 # B36 — Robustecer composición y cierre del programador
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 12
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-27
 INICIO: 2026-09-28
-CIERRE: —
+CIERRE: 2026-09-28
 RAMA: fix/B36-cierre-composicion
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-28
 VERSION: —
 
 <!--
