@@ -20,6 +20,7 @@ from ingesta.almacenamiento import (
     AlmacenTrabajosSQLite,
     OrigenRegistro,
     Repositorio,
+    RepositorioEjecuciones,
     RepositorioOrigenes,
 )
 from ingesta.config import (
@@ -166,6 +167,7 @@ def construir_app(ruta_bd: Path) -> FastAPI:
 
     return crear_app(
         origenes=RepositorioOrigenes(lambda: Repositorio(ruta_bd)),
+        ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
         despachador=despachador,
         al_iniciar=_iniciar,
         al_apagar=_apagar,

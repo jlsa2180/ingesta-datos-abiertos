@@ -1,0 +1,48 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("ejecuciones_titulo") }}</h2>
+<p>{{ t("ejecuciones_de_origen").format(nombre=origen_nombre) }}</p>
+<p>
+  {{ t("ejecuciones_filtro_etiqueta") }}
+  {% if filtro_activo %}
+  <a href="/origenes/{{ origen_id }}/ejecuciones?idioma={{ idioma }}">{{ t("ejecuciones_filtro_todas") }}</a>
+  {% else %}
+  <strong>{{ t("ejecuciones_filtro_todas") }}</strong>
+  {% endif %}
+  {% for opcion in filtros %}
+  {% if opcion == filtro_activo %}
+  <strong>{{ t("estado_" + opcion) }}</strong>
+  {% else %}
+  <a href="/origenes/{{ origen_id }}/ejecuciones?idioma={{ idioma }}&amp;filtro={{ opcion }}">{{ t("estado_" + opcion) }}</a>
+  {% endif %}
+  {% endfor %}
+</p>
+{% if ejecuciones %}
+<table>
+  <thead>
+    <tr>
+      <th>{{ t("ejecuciones_columna_tipo") }}</th>
+      <th>{{ t("ejecuciones_columna_inicio") }}</th>
+      <th>{{ t("ejecuciones_columna_fin") }}</th>
+      <th>{{ t("ejecuciones_columna_duracion") }}</th>
+      <th>{{ t("ejecuciones_columna_resultado") }}</th>
+      <th>{{ t("ejecuciones_columna_detalle") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for ejecucion in ejecuciones %}
+    <tr>
+      <td>{{ t("tipo_" + ejecucion.tipo) }}</td>
+      <td>{{ ejecucion.iniciada }}</td>
+      <td>{% if ejecucion.terminada %}{{ ejecucion.terminada }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{% if ejecucion.duracion_ms is not none %}{{ ejecucion.duracion_ms }} {{ t("unidad_milisegundos") }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{% if ejecucion.resultado %}{{ t("estado_" + ejecucion.resultado) }}{% else %}{{ t("estado_en_curso") }}{% endif %}</td>
+      <td><a href="/origenes/{{ origen_id }}/ejecuciones/{{ ejecucion.id }}?idioma={{ idioma }}">{{ t("ejecuciones_enlace_detalle") }}</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ t("ejecuciones_vacio") }}</p>
+{% endif %}
+{% endblock %}
