@@ -93,6 +93,7 @@ tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los t
 tests/unit/test_configuracion.py	pruebas	prueba	151	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
+tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	190	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza
 tests/unit/test_fachada_repositorio.py	pruebas	prueba	62	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
 tests/unit/test_hash.py	pruebas	prueba	126	P12: invariantes del hash con Hypothesis — determinismo, orden irrelevante y cambio de celda.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.
