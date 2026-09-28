@@ -1,17 +1,17 @@
 # B35 — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: defecto
 FASE: F01
 PRIORIDAD: 11
 CUBRE: NFR5
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-27
-INICIO: —
+INICIO: 2026-09-27
 CIERRE: —
-RAMA: —
+RAMA: fix/B35-gitleaks-extraccion
 BLOQUEO: —
 APROBADO: —
 VERSION: —

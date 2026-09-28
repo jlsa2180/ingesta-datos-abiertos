@@ -6,7 +6,7 @@
 
 ## Tarea autorizada actual (En curso)
 
-- —
+- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · GLM 5.3 Flash · desde 2026-09-27 · [tarjeta](tarjetas/B35-bug-robustecer-extraccion-de-gitleaks-y-trazar-for.md)
 
 ## En revisión
 
@@ -18,7 +18,6 @@
 
 ## Siguientes en Listo
 
-- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · prioridad 11
 - **B36** — Robustecer composición y cierre del programador · prioridad 12
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
@@ -47,7 +46,7 @@
 
 ## Avisos
 
-- ⚠️ 2 commit(s) de main sin respaldar en 'origin': `make respaldo`
+- ninguno
 
 ## Siguientes IDs libres
 
