@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · ronda 3
+- —
 
 ## Bloqueadas
 
@@ -24,20 +24,21 @@
 
 - **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19
 - **B23** — Web local mínima: registrar y listar orígenes
+- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 62 % / 12 % |
-| Semáforo (SPI) | 🟢 5.20 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-08 (-27 d) |
+| Avance F01 (trabajo / tiempo) | 67 % / 12 % |
+| Semáforo (SPI) | 🟢 5.60 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-07 (-28 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 38 % |
-| Defectos abiertos | 1 |
+| Retrabajo (tarjetas con >1 ronda) | 41 % |
+| Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
 ## Errores (bloquean `make verificar`)
@@ -47,6 +48,7 @@
 ## Avisos
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
+- ⚠️ 13 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
