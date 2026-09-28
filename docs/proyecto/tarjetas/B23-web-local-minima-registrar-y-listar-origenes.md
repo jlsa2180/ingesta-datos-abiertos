@@ -1,6 +1,6 @@
 # B23 — Web local mínima: registrar y listar orígenes
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 10
@@ -184,6 +184,11 @@ Veredicto: CAMBIOS
   inglés (`?idioma=es|en`, `es` por defecto).
 - Añadido: `ingesta.composicion` (raíz de composición) para `make run`, y `Despachador`
   (`ingesta.nucleo`) para el despacho no bloqueante de ingestas.
+- Corregido (ronda 1): los mensajes de validación del alta se muestran siempre en el
+  idioma de la sesión: `ErrorAltaOrigen` transporta un código estable y parámetros
+  (ningún texto por idioma en `catalogo` ni `almacenamiento`) y la web resuelve el texto
+  con los catálogos `es`/`en`; se cubren también nombre duplicado y nombre sin
+  identificador derivable. El escape HTML de los parámetros se conserva.
 - Impacto en comportamiento: nueva dependencia `python-multipart` (formularios HTML);
   `make run` ahora arranca `ingesta.composicion:app` en vez de `ingesta.web.app:app`.
 - Atlas actualizado: generado · subsistemas/web.md (nueva) · subsistemas/catalogo.md ·
@@ -192,6 +197,8 @@ Veredicto: CAMBIOS
   API-web-rutas-origenes · FLUJOS FLOW-web-alta-origen · DEPENDENCIAS DEP-python-multipart y
   regla `web` · LIMITACIONES LIMIT-web-alta-csv-destino-huerfano,
   LIMIT-nucleo-programador-hilo-unico, LIMIT-config-i18n-sin-negociacion-http
+  (en la corrección de la ronda 1: contrato de errores en INTF-catalogo-origenes y
+  API-web-rutas-origenes, y fila 3 de FLOW-web-alta-origen)
 
 ## Notas
 
@@ -235,3 +242,29 @@ Veredicto: CAMBIOS
   resuelve dependencias por nombre de fichero sin extensión, así que una plantilla llamada
   `base.html` colisionaba con imports de terceros como `apscheduler.jobstores.base` (se
   renombró a `layout.html`).
+- 2026-09-27 · Corregida la ronda 1 (hallazgo 1, BLOQUEANTE): `ErrorAltaOrigen` ya no
+  transporta texto en español; lleva `codigo` (clave estable de los catálogos i18n) y
+  `parametros`, y `app.py` resuelve el mensaje final con el catálogo del idioma de la
+  petición antes de renderizar (el escape HTML de los parámetros lo mantiene el
+  autoescape de Jinja2, sin cambios). Además de los caminos enumerados por el Validador,
+  se cerraron otros dos que también filtraban español a la página de error desde
+  `almacenamiento` vía el `except ValueError`: nombre duplicado (colisión de formas
+  normalizadas — nueva `ErrorNombreColisiona` en `almacenamiento.modelos`, con los
+  nombres como atributos, reconvertida por el puerto al código
+  `alta_error_nombre_colisiona`) y nombre del que no deriva identificador
+  (`alta_error_nombre_no_normalizable`, que el puerto comprueba antes de resolver el
+  destino, con lo que además estrecha la ventana de LIMIT-web-alta-csv-destino-huerfano).
+  Pruebas nuevas: los 8 caminos de validación × ambos idiomas en `test_web.py` (cada uno
+  comprueba también que no queda origen, destino ni despacho a medias), colisión y
+  nombre no normalizable en ambos idiomas, conservación de valores e idioma en la página
+  de error, y en `test_i18n.py` un antivaho que exige que todo código lanzado por
+  `ErrorAltaOrigen` exista en `es` y `en` (mismo conjunto de claves ya estaba cubierto).
+  Fuera de alcance y sin tocar: cobertura de `ingesta.composicion`, `Programador` y su
+  carrera de APScheduler, advertencia Starlette/httpx, B35. `make verificar test
+  secretos` en verde (534 pruebas, cobertura 96 %).
+  ⏱ proceso: 95 min · 📖 leídos: tarjeta B23 (brief y ronda 1), ESTADO, ficha
+  desarrollador, catalogo/origenes.py, almacenamiento (puerto_origenes, _catalogo,
+  modelos, identificadores), web (app, formularios, plantillas), config/i18n,
+  test_i18n/test_catalogo_origenes/test_web, INTERFACES y FLUJOS · ⚠️ fricción: el aviso
+  del atlas por fichero de >400 líneas obligó a ubicar `ErrorNombreColisiona` en
+  `modelos.py` en lugar de `_catalogo.py`

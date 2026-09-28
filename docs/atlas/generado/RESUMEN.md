@@ -15,7 +15,7 @@
 | pruebas | 0 | 53 |
 | web | 6 | 0 |
 
-Símbolos públicos: 128 · Dependencias internas: 2 · Relaciones prueba→código: 4
+Símbolos públicos: 129 · Dependencias internas: 2 · Relaciones prueba→código: 4
 
 ## Dependencias entre subsistemas
 
