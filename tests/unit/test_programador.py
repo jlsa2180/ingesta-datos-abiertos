@@ -78,10 +78,10 @@ class TrabajosFalsos:
             logging.getLogger(__name__).warning("trabajo %s falló: %s", id_trabajo, error)
 
 
-def programador(repo, trabajos, factoria=None) -> Programador:
+def programador(repo, fabrica_repo, trabajos, factoria=None) -> Programador:
     return Programador(
-        repositorio=repo,
-        factoria_fuentes=factoria or (lambda origen: FuenteDeFilas([{"a": 1}])),
+        repositorio_fabrica=fabrica_repo,
+        factoria_fuentes=factoria or (lambda origen, repositorio: FuenteDeFilas([{"a": 1}])),
         trabajos=trabajos,
         clave_dependencias=CLAVE,
     )
@@ -95,6 +95,16 @@ def repo(tmp_path, reloj):
     repositorio.poner_configuracion("frecuencia_maxima", "3600")
     with repositorio:
         yield repositorio
+
+
+@pytest.fixture
+def fabrica_repo(tmp_path, reloj):
+    """Conexiones dedicadas sobre la misma BD del fixture ``repo`` (patrón de B36).
+
+    El programador abre y cierra una conexión por operación y por ejecución; ninguna de
+    ellas es la del fixture, que queda abierta para preparar y comprobar el estado.
+    """
+    return lambda: Repositorio(tmp_path / "control.sqlite", reloj=reloj.ahora)
 
 
 @pytest.fixture
@@ -115,12 +125,14 @@ def crear_activo(repo, nombre="a", frecuencia="600"):
 # -- sincronización: un trabajo por origen activo, id estable, idempotencia
 
 
-def test_sincronizar_crea_un_trabajo_por_activo_y_deja_al_inactivo_fuera(repo, trabajos):
+def test_sincronizar_crea_un_trabajo_por_activo_y_deja_al_inactivo_fuera(
+    repo, fabrica_repo, trabajos
+):
     a = crear_activo(repo, "a")
     b = crear_activo(repo, "b", "1200")
     repo.crear_origen("inactivo", "json_api")  # sin programacion_activa: sin trabajo
 
-    resumen = programador(repo, trabajos).sincronizar()
+    resumen = programador(repo, fabrica_repo, trabajos).sincronizar()
 
     assert trabajos.ids() == {id_trabajo(a.id), id_trabajo(b.id)}
     assert trabajos.intervalo(id_trabajo(a.id)) == 600
@@ -130,12 +142,12 @@ def test_sincronizar_crea_un_trabajo_por_activo_y_deja_al_inactivo_fuera(repo, t
     assert resumen.descartadas == ()
 
 
-def test_segunda_pasada_no_toca_los_trabajos_sin_cambio(repo, trabajos):
+def test_segunda_pasada_no_toca_los_trabajos_sin_cambio(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
-    programador(repo, trabajos).sincronizar()
+    programador(repo, fabrica_repo, trabajos).sincronizar()
     proxima_antes = trabajos.proximas[id_trabajo(origen.id)]
 
-    resumen = programador(repo, trabajos).sincronizar()
+    resumen = programador(repo, fabrica_repo, trabajos).sincronizar()
 
     assert resumen.altas == resumen.reprogramadas == resumen.retiradas == ()
     # conserva la próxima ejecución: la definición no cambió, no se reprograma
@@ -143,9 +155,9 @@ def test_segunda_pasada_no_toca_los_trabajos_sin_cambio(repo, trabajos):
     assert len(trabajos.ids()) == 1  # sin duplicados
 
 
-def test_pausar_y_reactivar_mueven_el_trabajo_de_forma_idempotente(repo, trabajos):
+def test_pausar_y_reactivar_mueven_el_trabajo_de_forma_idempotente(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
-    gestor = programador(repo, trabajos)
+    gestor = programador(repo, fabrica_repo, trabajos)
     gestor.sincronizar()
 
     pausado = gestor.pausar(origen.id)
@@ -159,13 +171,13 @@ def test_pausar_y_reactivar_mueven_el_trabajo_de_forma_idempotente(repo, trabajo
     assert trabajos.intervalo(id_trabajo(origen.id)) == 600
 
 
-def test_huerfanos_y_frecuencias_distintas_se_reconcilian(repo, trabajos):
+def test_huerfanos_y_frecuencias_distintas_se_reconcilian(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a", "600")
-    programador(repo, trabajos).sincronizar()
+    programador(repo, fabrica_repo, trabajos).sincronizar()
     trabajos.añadir("ingesta:fantasma", 60)  # trabajo sin origen (p. ej. origen eliminado)
     repo.cambiar_programacion(origen.id, programacion_activa=True, frecuencia="1200")
 
-    resumen = programador(repo, trabajos).sincronizar()
+    resumen = programador(repo, fabrica_repo, trabajos).sincronizar()
 
     assert resumen.retiradas == ("ingesta:fantasma",)
     assert resumen.reprogramadas == (id_trabajo(origen.id),)
@@ -173,10 +185,12 @@ def test_huerfanos_y_frecuencias_distintas_se_reconcilian(repo, trabajos):
     assert "ingesta:fantasma" not in trabajos.ids()
 
 
-def test_activo_con_frecuencia_no_reconciliable_no_bloquea_a_los_demas(repo, trabajos):
+def test_activo_con_frecuencia_no_reconciliable_no_bloquea_a_los_demas(
+    repo, fabrica_repo, trabajos
+):
     bueno = crear_activo(repo, "bueno", "600")
     roto = crear_activo(repo, "roto", "diaria")  # forma no canónica (texto no decimal)
-    gestor = programador(repo, trabajos)
+    gestor = programador(repo, fabrica_repo, trabajos)
 
     resumen = gestor.sincronizar()
 
@@ -193,12 +207,14 @@ def test_activo_con_frecuencia_no_reconciliable_no_bloquea_a_los_demas(repo, tra
 # -- programar/pausar: validación previa y compensación (criterio 2)
 
 
-def test_programar_valida_los_limites_antes_de_escribir_el_catalogo(repo, trabajos):
+def test_programar_valida_los_limites_antes_de_escribir_el_catalogo(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
     repo.cambiar_programacion(origen.id, programacion_activa=False, frecuencia=None)
 
     with pytest.raises(ValueError, match="límites vigentes"):
-        programador(repo, trabajos).programar(origen.id, "10")  # por debajo del mínimo
+        programador(repo, fabrica_repo, trabajos).programar(
+            origen.id, "10"
+        )  # por debajo del mínimo
 
     vigente = repo.origen(origen.id)
     assert vigente.programacion_activa is False
@@ -206,23 +222,23 @@ def test_programar_valida_los_limites_antes_de_escribir_el_catalogo(repo, trabaj
     assert trabajos.ids() == set()
 
 
-def test_programar_persiste_canonica_y_crea_el_trabajo(repo, trabajos):
+def test_programar_persiste_canonica_y_crea_el_trabajo(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
     repo.cambiar_programacion(origen.id, programacion_activa=False, frecuencia=None)
 
-    nuevo = programador(repo, trabajos).programar(origen.id, 120)
+    nuevo = programador(repo, fabrica_repo, trabajos).programar(origen.id, 120)
 
     assert nuevo.programacion_activa is True
     assert nuevo.frecuencia == "120"  # forma canónica, texto decimal
     assert trabajos.intervalo(id_trabajo(origen.id)) == 120
 
 
-def test_si_el_job_store_falla_se_compensa_el_catalogo(repo, trabajos):
+def test_si_el_job_store_falla_se_compensa_el_catalogo(repo, fabrica_repo, trabajos):
     origen = repo.crear_origen("a", "json_api", programacion_activa=False, frecuencia=None)
     trabajos.fallar_al_añadir.add(id_trabajo(origen.id))
 
     with pytest.raises(RuntimeError, match="job store caído"):
-        programador(repo, trabajos).programar(origen.id, "600")
+        programador(repo, fabrica_repo, trabajos).programar(origen.id, "600")
 
     vigente = repo.origen(origen.id)
     assert vigente.programacion_activa is False  # compensación: nada anunciado sin trabajo
@@ -230,9 +246,9 @@ def test_si_el_job_store_falla_se_compensa_el_catalogo(repo, trabajos):
     assert trabajos.ids() == set()
 
 
-def test_pausar_tambien_compensa_si_el_job_store_falla(repo, trabajos):
+def test_pausar_tambien_compensa_si_el_job_store_falla(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
-    programador(repo, trabajos).sincronizar()
+    programador(repo, fabrica_repo, trabajos).sincronizar()
 
     def quitar_roto(id_trabajo):
         raise RuntimeError("job store caído")
@@ -241,7 +257,7 @@ def test_pausar_tambien_compensa_si_el_job_store_falla(repo, trabajos):
     trabajos.quitar = quitar_roto
     try:
         with pytest.raises(RuntimeError):
-            programador(repo, trabajos).pausar(origen.id)
+            programador(repo, fabrica_repo, trabajos).pausar(origen.id)
     finally:
         trabajos.quitar = quitar_original
 
@@ -249,9 +265,11 @@ def test_pausar_tambien_compensa_si_el_job_store_falla(repo, trabajos):
     assert vigente.programacion_activa is True  # restaurado el estado previo
 
 
-def test_reactivar_valida_la_frecuencia_guardada_contra_los_limites_hoy(repo, trabajos):
+def test_reactivar_valida_la_frecuencia_guardada_contra_los_limites_hoy(
+    repo, fabrica_repo, trabajos
+):
     origen = crear_activo(repo, "a", "600")
-    gestor = programador(repo, trabajos)
+    gestor = programador(repo, fabrica_repo, trabajos)
     gestor.sincronizar()
     gestor.pausar(origen.id)
     repo.poner_configuracion("frecuencia_minima", "700")
@@ -266,15 +284,15 @@ def test_reactivar_valida_la_frecuencia_guardada_contra_los_limites_hoy(repo, tr
 # -- disparo: dependencias registradas, ejecución única, aislamiento (criterios 5-7)
 
 
-def test_iniciar_registra_dependencias_arranca_reconcilia_y_reanuda(repo, trabajos):
+def test_iniciar_registra_dependencias_arranca_reconcilia_y_reanuda(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
-    gestor = programador(repo, trabajos)
+    gestor = programador(repo, fabrica_repo, trabajos)
 
     gestor.iniciar()
 
     assert trabajos.iniciado and trabajos.reanudado
     dependencias = dependencias_registradas(CLAVE)
-    assert dependencias.repositorio is repo
+    assert dependencias.repositorio_fabrica is fabrica_repo  # la fábrica del programador
     assert dependencias.factoria_fuentes is not None
     assert trabajos.ids() == {id_trabajo(origen.id)}
 
@@ -284,9 +302,9 @@ def test_sin_dependencias_registradas_el_error_lo_dice():
         dependencias_registradas("clave-que-no-existe")
 
 
-def test_disparar_ejecuta_exactamente_una_ingesta_programada(repo, trabajos):
+def test_disparar_ejecuta_exactamente_una_ingesta_programada(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
-    programador(repo, trabajos).iniciar()
+    programador(repo, fabrica_repo, trabajos).iniciar()
 
     trabajos.disparar(id_trabajo(origen.id))
 
@@ -298,16 +316,16 @@ def test_disparar_ejecuta_exactamente_una_ingesta_programada(repo, trabajos):
     ]  # una llamada al vencimiento, una ejecución (la coalescencia real: test de integración)
 
 
-def test_fallo_de_la_factoria_queda_en_ejecucion_y_no_afecta_a_otros(repo, trabajos):
+def test_fallo_de_la_factoria_queda_en_ejecucion_y_no_afecta_a_otros(repo, fabrica_repo, trabajos):
     bueno = crear_activo(repo, "bueno", "600")
     otro = repo.crear_origen("otro", "json_api", programacion_activa=True, frecuencia="600")
 
-    def factoria(origen):
+    def factoria(origen, repositorio):
         if origen.id == bueno.id:
             raise RuntimeError("conector roto")
         return FuenteDeFilas([{"a": 1}])
 
-    gestor = programador(repo, trabajos, factoria=factoria)
+    gestor = programador(repo, fabrica_repo, trabajos, factoria=factoria)
     gestor.iniciar()
 
     trabajos.disparar(id_trabajo(bueno.id))  # falla: registrado, el trabajo sigue
@@ -323,9 +341,11 @@ def test_fallo_de_la_factoria_queda_en_ejecucion_y_no_afecta_a_otros(repo, traba
     assert trabajos.ids() == {id_trabajo(bueno.id), id_trabajo(otro.id)}  # nadie perdió su trabajo
 
 
-def test_origen_eliminado_lanza_y_la_reconciliacion_retira_el_huerfano(repo, trabajos):
+def test_origen_eliminado_lanza_y_la_reconciliacion_retira_el_huerfano(
+    repo, fabrica_repo, trabajos
+):
     origen = crear_activo(repo, "a")
-    gestor = programador(repo, trabajos)
+    gestor = programador(repo, fabrica_repo, trabajos)
     gestor.iniciar()
     repo.conexion.execute("DELETE FROM origen WHERE id = ?", (origen.id,))
 
@@ -339,37 +359,44 @@ def test_origen_eliminado_lanza_y_la_reconciliacion_retira_el_huerfano(repo, tra
 
 
 def test_registrar_dependencias_reemplaza_por_clave(repo):
-    dependencias = DependenciasEjecucion(repositorio=repo, factoria_fuentes=lambda o: None)
+    dependencias = DependenciasEjecucion(
+        repositorio_fabrica=lambda: repo, factoria_fuentes=lambda o, r: None
+    )
     registrar_dependencias(CLAVE, dependencias)
     assert dependencias_registradas(CLAVE) is dependencias
 
 
-def test_si_la_reconciliacion_inicial_falla_el_puerto_no_queda_arrancado(repo, trabajos):
+def test_si_la_reconciliacion_inicial_falla_el_puerto_no_queda_arrancado(
+    repo, fabrica_repo, trabajos
+):
     crear_activo(repo, "a")
     repo.conexion.execute("DELETE FROM configuracion WHERE clave = 'frecuencia_minima'")
 
     with pytest.raises(ValueError, match="frecuencia_minima"):
-        programador(repo, trabajos).iniciar()
+        programador(repo, fabrica_repo, trabajos).iniciar()
 
     assert trabajos.iniciado is False  # cerrado en el except: sin scheduler huérfano
     assert trabajos.reanudado is False
 
 
-def test_si_la_compensacion_tambien_falla_sube_el_error_original(repo, trabajos, caplog):
+def test_si_la_compensacion_tambien_falla_sube_el_error_original(
+    repo, fabrica_repo, trabajos, monkeypatch, caplog
+):
     origen = repo.crear_origen("a", "json_api", programacion_activa=False, frecuencia=None)
     trabajos.fallar_al_añadir.add(id_trabajo(origen.id))
 
-    gestor = programador(repo, trabajos)
-    cambiar = repo.cambiar_programacion
+    gestor = programador(repo, fabrica_repo, trabajos)
+    cambiar = Repositorio.cambiar_programacion
     llamadas = []
 
-    def cambiar_y_romper(*args, **kwargs):
+    def cambiar_y_romper(instancia, *args, **kwargs):
         llamadas.append(1)
-        if len(llamadas) == 2:  # la segunda es la compensación
+        if len(llamadas) == 2:  # la segunda es la compensación (conexión dedicada)
             raise OSError("catálogo caído")
-        return cambiar(*args, **kwargs)
+        return cambiar(instancia, *args, **kwargs)
 
-    repo.cambiar_programacion = cambiar_y_romper
+    # B36: el programador usa conexiones dedicadas, así que el parche es de clase
+    monkeypatch.setattr(Repositorio, "cambiar_programacion", cambiar_y_romper)
     with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError, match="job store caído"):
         gestor.programar(origen.id, "600")
 
