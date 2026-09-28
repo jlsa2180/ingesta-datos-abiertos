@@ -7,6 +7,8 @@ from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ingesta.catalogo import FILTRO_EN_CURSO
+
 from ._catalogo import MixinCatalogo, _nuevo_id
 from ._versiones import MixinVersiones
 from .migraciones import aplicar_migraciones, transaccion
@@ -126,6 +128,30 @@ class Repositorio(MixinCatalogo, MixinVersiones):
             (origen_id,),
         ).fetchone()
         return self.ejecucion(fila["id"]) if fila else None
+
+    def ejecuciones_de(self, origen_id: str, filtro: str | None = None) -> list[EjecucionRegistro]:
+        """Las ejecuciones del origen, de más reciente a más antigua (criterio 1 de B24).
+
+        Incluye las que siguen en curso (``resultado`` aún nulo). A igual ``iniciada``, el
+        desempate es el orden de inserción (``rowid DESC``), el mismo criterio estable de
+        ``ultima_ejecucion_completada``. El ``filtro`` debe venir validado con
+        ``catalogo.validar_filtro_ejecucion``: aquí se re-comprueba contra los conjuntos
+        cerrados y se traduce a una condición parametrizada, nunca a SQL libre.
+        """
+        if filtro is None:
+            condicion, parametros = "", ()
+        elif filtro == FILTRO_EN_CURSO:
+            condicion, parametros = " AND resultado IS NULL", ()
+        elif filtro in RESULTADOS_EJECUCION:
+            condicion, parametros = " AND resultado = ?", (filtro,)
+        else:
+            raise ValueError(f"Filtro de ejecuciones no válido: {filtro!r}")
+        filas = self._conexion.execute(
+            f"SELECT id FROM ejecucion WHERE origen_id = ?{condicion} "
+            "ORDER BY iniciada DESC, rowid DESC",
+            (origen_id, *parametros),
+        ).fetchall()
+        return [self.ejecucion(fila["id"]) for fila in filas]
 
     # -- configuración
 
