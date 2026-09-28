@@ -3,19 +3,19 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B24](tarjetas/B24-historial-de-ejecuciones-consultable.md) | Historial de ejecuciones consultable | funcionalidad | F01 | O3, NFR7 | P10 | GLM 5.3 Flash | 2026-09-21 | 2026-09-28 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (1/5)
+## Listo (0/5)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B24](tarjetas/B24-historial-de-ejecuciones-consultable.md) | Historial de ejecuciones consultable | funcionalidad | F01 | O3, NFR7 | P10 | — | 2026-09-21 | — | — |  |
+—
 
 ## Backlog (12)
 
