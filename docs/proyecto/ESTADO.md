@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · GLM 5.3 Flash · desde 2026-09-27 · [tarjeta](tarjetas/B35-bug-robustecer-extraccion-de-gitleaks-y-trazar-for.md)
+- —
 
 ## En revisión
 
-- —
+- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · ronda 1
 
 ## Bloqueadas
 

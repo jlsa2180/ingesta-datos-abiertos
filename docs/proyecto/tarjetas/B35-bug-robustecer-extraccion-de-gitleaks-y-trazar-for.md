@@ -1,6 +1,6 @@
 # B35 — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: defecto
 FASE: F01
 PRIORIDAD: 11
@@ -65,9 +65,32 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Corregido: la instalación de gitleaks 8.21.2 (`tools/gitleaks.py::descargar`) falla cerrada también
+  en la fase de extracción: TAR o ZIP corrupto/ilegible, paquete válido sin el ejecutable esperado y
+  errores de E/S al abrir, extraer, mover o aplicar permisos terminan con código distinto de cero, un
+  mensaje breve que identifica el paquete y las instrucciones accionables de instalación/reintento de
+  B28, sin traza Python sin tratar.
+- Seguridad: tras cada fallo de extracción no queda el `*.descarga`, el ejecutable destino ni
+  artefactos parciales (la extracción ocurre en un directorio de ensayo dentro de la caché que se
+  borra solo). TAR se extrae con `filter="data"` explícito —sin el aviso de cambio de comportamiento
+  de Python 3.14 y rechazando rutas absolutas, `..`, enlaces y dispositivos— y ZIP conserva protección
+  equivalente con el saneado de la biblioteca estándar, dentro del ensayo. Corrige además un fallo
+  latente de la ruta Windows: `zipfile.ZipFile` no tiene `getmembers()` y la instalación de un paquete
+  ZIP válido habría roto con `AttributeError`.
+- Sin cambios: versión fijada 8.21.2, checksums SHA-256, plataformas soportadas, `GITLEAKS_BIN`,
+  `--redact`, escaneo del historial completo, reglas y allowlist, `make secretos` y `make test`, y
+  ningún cambio en `src/` (confirmado con `git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py`: vacío).
+- Añadido: pruebas sin red (`tests/unit/test_extraccion_gitleaks.py`, 13 casos) con dobles de
+  `urlretrieve` y sonda que acepta el SHA-256 de los bytes servidos: TAR corrupto con checksum
+  aceptado, ZIP corrupto, TAR/ZIP válido sin el miembro esperado, E/S en apertura/movimiento/permisos,
+  limpieza explícita del temporal y del destino (incluido uno preexistente), control de regresión de
+  instalación válida TAR y ZIP, ausencia de `DeprecationWarning` y rutas de fuga `../gitleaks`
+  rechazadas (TAR) o confinadas (ZIP). Sin `sleep`, sin secretos versionados.
+- Impacto en comportamiento: solo la ruta de fallo de instalación; la instalación correcta sigue
+  descargando, verificando SHA-256, cacheando y ejecutando exactamente igual que en B28.
+- Atlas actualizado: generado (la prueba nueva entra en el inventario `pruebas`: 53→54) ·
+  subsistemas: ninguno (`tools/` y sus pruebas están fuera de los globs del atlas) · INTERFACES:
+  ninguno · CONTRATOS: ninguno.
 
 ## Notas
 
@@ -76,3 +99,31 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-09-27 · DoR completado a partir de los dos hallazgos menores de la ronda 1 de B28 y de la orden del PO de conservar la trazabilidad de `2e92535`. Queda Listo: no tiene dependencias, el WIP lo permite y no bloquea B23; prioridad 11 propuesta, inmediatamente después de B23, porque el checksum ya reduce la probabilidad pero el fallo cerrado de seguridad debe quedar cubierto en F01. Sigue: ratificación de prioridad y autorización del PO al Desarrollador.
   ⏱ proceso: 12 min · 📖 leídos: ESTADO, B28 ronda 1 y notas, B31 como referencia de defecto, roadmap F01, plan de pruebas §2, atlas INDEX/LIMITACIONES, `tools/gitleaks.py`, canaria B28, Makefile y tablero · ⚠️ fricción: el hallazgo combina una corrección ejecutable con una trazabilidad documental ya presente en B28; B35 la hace explícita sin fingir un cambio funcional ni volver a tocar `_tabla_sencilla.py`
 - 2026-09-27 · El PO autoriza B35 al Desarrollador como siguiente tarjeta. Prioridad 11 ratificada; B36 queda a continuación con prioridad 12. B35 permanece Listo hasta que el Desarrollador inicie su rama.
+- 2026-09-27 · Implementación completa en `fix/B35-gitleaks-extraccion` (8/8 criterios): la extracción
+  del paquete verificado queda envuelta en un try que captura `tarfile.TarError`, `zipfile.BadZipFile`,
+  `StopIteration` (miembro ausente) y `OSError`, limpia temporal/destino y sale con el mensaje de
+  instrucciones de B28; extracción en directorio de ensayo, TAR con `filter="data"` y ZIP saneado.
+  De paso, las pruebas destaparon que la ruta ZIP original habría roto siempre con `AttributeError`
+  (`ZipFile` no tiene `getmembers()`): corregido usando `infolist()`/`.filename`. `make verificar
+  test secretos` en verde (547 pruebas, gitleaks 8.21.2, 0 hallazgos); el único aviso de pytest es el
+  de FastAPI/testclient, preexistente y ajeno. Sigue: revisión del Validador.
+  ⏱ proceso: 45 min · 📖 leídos: ESTADO, ficha desarrollador, AGENTS/AGENTS.proyecto, B35, B28
+  (brief, ronda 1, Cambios y Notas), `tools/gitleaks.py`, `tests/unit/test_escaneo_secretos.py`,
+  Makefile, kit.mk, seguimiento/seg_verificar (flujo de estados y portero), pyproject, conftest,
+  atlas INDEX · ⚠️ fricción: ninguna digna de mención
+
+**Trazabilidad del formateo mecánico `2e92535` (criterio 7):** verificado con `git show 2e92535`:
+ese commit —`style(B28): formatear _tabla_sencilla (lint rojo preexistente en main)`— fue
+exclusivamente un formateo mecánico (`ruff format`) de dos cadenas de error de
+`src/ingesta/fuentes/_tabla_sencilla.py` (refundido a una línea cada una), incorporado en B28 para
+resolver un lint preexistente en `main`. No cambió el texto de los errores (las cadenas concatenadas
+son idénticas carácter a carácter) ni comportamiento alguno. En B35 no se revierte ni se vuelve a
+tocar ese fichero: `git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py` está vacío en
+esta rama. La evidencia de la ronda 1 de B28 queda referenciada aquí para que el histórico de B28 no
+necesite reescritura.
+
+**Relevo para el Validador:** revisar `fix/B35-gitleaks-extraccion` (base `bfd1f82`), commits
+`fix/test/docs(B35)`. En verde: `make verificar test secretos`. Las 13 pruebas nuevas están en
+`tests/unit/test_extraccion_gitleaks.py` (sin red: doble de `urlretrieve` + sonda de SHA-256).
+Puntos de atención sugeridos: que `descargar` no exponga traza en ningún fallo de extracción, que la
+carpeta de caché quede vacía tras cada fallo (lo comprueba cada prueba) y que el diff no toque `src/`.
