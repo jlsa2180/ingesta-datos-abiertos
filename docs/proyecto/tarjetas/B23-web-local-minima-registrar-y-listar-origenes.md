@@ -1,6 +1,6 @@
 # B23 — Web local mínima: registrar y listar orígenes
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 10
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
 INICIO: 2026-09-27
-CIERRE: —
+CIERRE: 2026-09-27
 RAMA: feat/B23-web-local
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-27
 VERSION: —
 
 <!--
