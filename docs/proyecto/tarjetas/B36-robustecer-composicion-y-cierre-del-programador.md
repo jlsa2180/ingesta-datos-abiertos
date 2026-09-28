@@ -14,7 +14,7 @@ CIERRE: 2026-09-28
 RAMA: fix/B36-cierre-composicion
 BLOQUEO: —
 APROBADO: PO · 2026-09-28
-VERSION: —
+VERSION: v0.2.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

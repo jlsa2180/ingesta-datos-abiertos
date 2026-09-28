@@ -8,6 +8,39 @@ Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado 
 
 <!-- RELEASES -->
 
+## [0.2.0] — 2026-09-28
+
+### Añadido
+
+- prueba canaria (`tests/unit/test_escaneo_secretos.py`) en un repositorio Git temporal: (B28)
+- primera web local (`GET/POST /origenes`, `GET /origenes/nuevo`) para registrar un (B23)
+- `ingesta.composicion` (raíz de composición) para `make run`, y `Despachador` (B23)
+- pruebas sin red (`tests/unit/test_extraccion_gitleaks.py`, 17 casos) con dobles de (B35)
+- prueba de composición real (`tests/integracion/test_composicion.py`): montaje completo bajo `TestClient` (los componentes son todos reales; no hay doble en el ciclo de vida), alta válida contra un servidor HTTP local real en `127.0.0.1` (sin Internet), listado persistido, reinicio que reconcilia un solo trabajo y cierre completo; `composicion.py` pasa de 0 % a 100 % de cobertura. `import ingesta.composicion` es ahora inerte y `app` se construye al pedirse el atributo (uvicorn `modulo:app` sin cambio; verificado con humo de uvicorn: 200 en las dos rutas y cierre por SIGINT sin el error de carrera). (B36)
+- sonda determinista de la carrera de B22 (sin `sleep`, con un `AlmacenEspiado` que anota todo acceso al almacén tras su cierre): el apagado hace dos ciclos completos y falla si aparece el error de BD cerrada o cualquier consulta posterior; validada reintroduciendo el comportamiento antiguo (la prueba falla con el aviso exacto). (B36)
+
+### Cambiado
+
+- `make test` ejecuta `secretos` antes de pytest, por lo que el pre-push del kit (B28)
+- `Programador` abre una conexión dedicada por operación y por ejecución de trabajo (`repositorio_fabrica` + factoría que recibe esa conexión, patrón del `Despachador`); `DependenciasEjecucion` lleva la fábrica, no una conexión. Cierra LIMIT-nucleo-programador-hilo-unico y un defecto latente que la limitación ocultaba: una ejecución programada real habría usado la conexión del hilo que compuso la app. (B36)
+- orden único de apagado documentado en `construir_app._apagar` (impedir nuevas ingestas → resolver lo aceptado → detener y esperar al scheduler → cerrar el job store → cerrar el repositorio del plano de control), seguro por construcción ante repetición; la conexión del plano de control de la composición nace en el hilo del lifespan para no cruzar de hilo al cerrarse. (B36)
+- `pyproject.toml` §`filterwarnings`: toda advertencia es error salvo la `StarletteDeprecationWarning` exacta de la cadena de pruebas (matriz fijada: fastapi 0.141.1 · starlette 1.7.0 · httpx 0.28.1, sin `httpx2`; origen: `starlette/testclient.py`, fallback a `httpx` cuando falta `httpx2`, importada vía `fastapi.testclient`). Decisión de la tarjeta: no se actualizan dependencias para silenciarla; ni `pyproject` (deps) ni `uv.lock` cambian. (B36)
+- `nucleo/programador.py` superó el límite de 400 líneas y se partió: `PuertoTrabajos` y `TrabajosApscheduler` viven ahora en `nucleo/trabajos.py` (dependencia en un solo sentido; la función persistida `ingesta.nucleo.programador:ejecutar_ingesta_programada` no cambia de ruta, los trabajos ya guardados siguen resolviéndose). (B36)
+
+### Corregido
+
+- la instalación de gitleaks 8.21.2 (`tools/gitleaks.py::descargar`) falla cerrada también (B35)
+- el apagado ya no consulta el job store cerrado. `TrabajosApscheduler.close` detiene y ESPERA al scheduler (idempotente: repetido es no-op) y la conexión del job store la cierra después el propietario (`AlmacenTrabajosSQLite.close`, idempotente; `shutdown`, llamado por el propio APScheduler, ya no cierra mientras su bucle pueda consultar). Desaparece el «Error getting due jobs from job store 'default': Cannot operate on a closed database» al cerrar `make run`, heredado de B22. (B36)
+
+### Eliminado
+
+- `.pre-commit-config.yaml`, inerte desde B19; sin reinstalar `pre-commit` y con (B28)
+
+### Seguridad
+
+- `make secretos` (documentado en `make help`) escanea el historial Git completo con (B28)
+- tras cada fallo de extracción no queda el `*.descarga`, el ejecutable destino ni (B35)
+
 ## [0.1.0] — 2026-09-27
 
 ### Añadido
