@@ -90,12 +90,29 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit/rama revisada: ddb70ed · feat/B24-historial-ejecuciones
+Verificación: make verificar test secretos → verde (617 aprobadas, cobertura 98 %, sin secretos;
+  único aviso no bloqueante: diario 2026-09-27 abierto). pytest tests/e2e/test_historial.py y
+  tests/integracion/test_web.py → verdes de forma independiente.
+Criterios de la tarjeta: cumplidos 1-8. Verificado en código y con pruebas dirigidas:
+  navegación desde GET /origenes al historial; listado con en-curso incluidas, orden reciente→
+  antigua con desempate estable por rowid; historial vacío representado; nunca mezcla orígenes
+  (test_puerto_ejecuciones + test_historial); filtro cerrado con 400 legible y sin SQL libre
+  (probado con cadenas hostiles, incluida inyección SQL, en
+  test_un_filtro_fuera_del_conjunto_cerrado_no_llega_a_sql); 404 uniforme para origen,
+  ejecución o combinación inexistente sin revelar datos ajenos; detalle conserva exactamente lo
+  escrito por B20 (conteos, resultado, detalle_error) sin recalcular ni inventar fin/duración en
+  ejecución abierta; web solo importa catalogo/nucleo/config (test_ningun_modulo_de_web_...);
+  consulta SQLite parametrizada (repositorio.py `ejecuciones_de`); DTO `EjecucionConsulta`
+  congelado (FrozenInstanceError probado); textos es/en completos (test_i18n con paridad de
+  claves); crear_app actualizado en composicion.py y en todos los tests consumidores, sin
+  regresiones.
+Checklist de lineamientos: ✓ 1-8.
+Hallazgos: Ninguno bloqueante. Nota para BXX (no bloquea B24): docs/atlas/INTERFACES.md alcanza
+  336 líneas, por encima del umbral de ~250 que marca su propio encabezado; el Desarrollador ya
+  lo señaló y propone partirlo por subsistema en una tarjeta de atlas propia — deuda de
+  mantenimiento independiente de esta entrega.
+Veredicto: VISTO BUENO
 ```
 
 ## Cambios
