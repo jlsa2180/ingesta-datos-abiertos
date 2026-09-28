@@ -123,9 +123,13 @@ def instalar_ejecutable(paquete: Path, archivo: str, destino: Path) -> None:
 
     Se extrae a un directorio de ensayo dentro de la caché: si algo falla a mitad,
     los restos quedan confinados ahí y se borran con él. TAR se extrae con
-    `filter="data"` (sin rutas absolutas, `..`, enlaces ni dispositivos) y ZIP con
-    el saneado de la biblioteca estándar (desmonta rutas absolutas y `..`): en
-    ambos casos nada puede escapar del ensayo.
+    `filter="data"` (rechaza rutas absolutas, `..`, dispositivos y enlaces que
+    escapen del destino; un hardlink interno a un miembro regular del propio
+    paquete sí se permite) y ZIP con el saneado de la biblioteca estándar
+    (desmonta rutas absolutas y `..`): en ambos casos nada puede escapar del
+    ensayo. Un hardlink cuyo destino no existe en el paquete hace que la propia
+    biblioteca lance `KeyError` antes de aplicar el filtro: `descargar` la
+    captura y falla cerrado igual que el resto de la extracción.
     """
     abrir = tarfile.open if archivo.endswith(".tar.gz") else zipfile.ZipFile
     with tempfile.TemporaryDirectory(dir=destino.parent, prefix="ensayo-") as ensayo:
@@ -166,7 +170,13 @@ def descargar(sistema: str, maquina: str, destino: Path) -> None:
     try:
         instalar_ejecutable(temporal, archivo, destino)
         temporal.unlink()
-    except (tarfile.TarError, zipfile.BadZipFile, StopIteration, OSError) as error:
+    except (
+        tarfile.TarError,
+        KeyError,
+        zipfile.BadZipFile,
+        StopIteration,
+        OSError,
+    ) as error:
         limpiar_intento(temporal, destino)
         sys.exit(
             f"ERROR: falló la extracción de {archivo} ({error}). "
