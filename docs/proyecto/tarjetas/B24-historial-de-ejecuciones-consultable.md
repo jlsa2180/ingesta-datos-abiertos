@@ -1,6 +1,6 @@
 # B24 — Historial de ejecuciones consultable
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 11
@@ -30,14 +30,59 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Ver cada ejecución de un origen (inicio, fin, resultado, cambios, error) sin leer logs
-- **Contexto:** SUB-web, SUB-catalogo · entidad Ejecucion · NFR7
-- **Ficheros:** src/ingesta/web/, src/ingesta/catalogo/, tests/e2e/test_historial.py
+- **Objetivo:** Permitir consultar desde la web cada ejecución de un origen, con su duración,
+  resultado, conteos de cambios y error legible, sin acudir a los logs.
+- **Contexto:** F01 · SUB-web, SUB-catalogo y SUB-almacenamiento · entidad `Ejecucion` de
+  `definicion-tecnica.md` §Modelo de datos · CHANGE-MAP de web «Nueva ruta» y de almacenamiento
+  «Alta/listado de orígenes» como patrón de puerto · nueva interfaz de catálogo para consultar
+  ejecuciones sin exponer SQL ni tipos de `almacenamiento` a `web` ·
+  API-almacenamiento-repositorio · API-web-crear-app y API-web-rutas-origenes ·
+  CONTRACT-cambios-por-hash · FLOW-web-alta-origen · NFR2 y NFR7 · P10. B20 ya persiste los
+  estados finales y los conteos, B23 aporta la web y B36 garantiza el ciclo de vida de la
+  composición; por tanto no hay dependencia pendiente. La limitación
+  `LIMIT-nucleo-avisos-sin-persistir` queda fuera: `Ejecucion` no conserva esos avisos.
+- **Ficheros:** `src/ingesta/catalogo/` (puerto y DTO públicos de consulta); una adaptación en
+  `src/ingesta/almacenamiento/` y la fachada `repositorio.py` solo si necesita ampliar su consulta;
+  `src/ingesta/web/app.py`; nuevas plantillas bajo `src/ingesta/web/plantillas/` y enlaces mínimos
+  desde `origenes_lista.html`; catálogos `src/ingesta/config/i18n/es.py` y `en.py`;
+  `src/ingesta/composicion.py` si el nuevo puerto debe conectarse; pruebas de integración de
+  catálogo/web y `tests/e2e/test_historial.py`; fichas afectadas de `docs/atlas/` y atlas generado.
 - **Criterios de aceptación:**
-  1. listado de ejecuciones por origen con filtros por resultado
-  2. detalle con filas nuevas/cambiadas/eliminadas y error legible
-- **No-objetivos:** no alertas (F02)
-- **Cómo probar:** make test (P10)
+  1. desde `GET /origenes` se puede navegar al historial de un origen existente; el listado muestra
+     todas sus ejecuciones, incluidas las que estén en curso, en orden determinista de más reciente
+     a más antigua, con tipo (`manual`/`programada`), inicio, fin o estado en curso, duración y
+     resultado; un historial vacío se representa como tal y nunca mezcla ejecuciones de otro origen
+  2. el listado acepta un filtro explícito por resultado final (`ok`, `ok_sin_cambios`,
+     `ok_con_cambios`, `error`) y una opción para ejecuciones en curso; sin filtro muestra todas;
+     un filtro desconocido recibe respuesta 400 legible y no se convierte en SQL libre
+  3. cada fila enlaza a un detalle que pertenece al origen de la URL; el detalle presenta inicio,
+     fin, duración, tipo, resultado, filas nuevas/cambiadas/eliminadas y `detalle_error`; los valores
+     que no aplican se muestran de forma comprensible, y pedir un origen, una ejecución o una
+     combinación origen/ejecución inexistente devuelve 404 sin revelar datos de otro origen
+  4. `web` consume un puerto definido en `catalogo`; no importa `almacenamiento`, `sqlite3` ni tipos
+     privados, y el adaptador real consulta la SQLite parametrizadamente. Los DTO públicos son
+     inmutables y no permiten modificar el historial a través de esta interfaz
+  5. la consulta conserva exactamente los datos auditables escritos por B20: no recalcula conteos
+     ni resultados, no transforma `ok_con_cambios` en `ok`, no inventa fin o duración para una
+     ejecución abierta y ordena empates de fecha con un segundo criterio estable
+  6. todos los textos visibles, etiquetas, filtros, estados vacíos, errores y enlaces tienen claves
+     equivalentes en español e inglés; no se muestran nombres internos sin traducir como texto de UI
+  7. P10 se implementa en `tests/e2e/test_historial.py` recorriendo el flujo web con repositorio real:
+     un origen con una ejecución con cambios, otra sin cambios y una en error; comprueba filtro,
+     aislamiento entre dos orígenes, detalle y sus conteos/error. Las pruebas no usan red real,
+     `sleep` ni escriben fuera de temporales
+  8. se cubren además por integración los historiales vacío y en curso, los 400/404, el orden
+     determinista y la regla de dependencias; `make verificar test secretos` queda verde y el atlas
+     documenta la nueva interfaz y las rutas web
+- **No-objetivos:** no alertas ni monitor de salud (F02); no paginación, búsqueda, exportación o
+  borrado del historial; no edición/borrado de orígenes; no persistir los avisos devueltos por
+  `publicar_version`; no barrer ni cerrar automáticamente ejecuciones huérfanas (hallazgo menor de
+  B20, requiere una política separada); no cambiar el ejecutor, el scheduler ni el esquema salvo que
+  una necesidad demostrada del puerto lo exija; no JavaScript ni SPA.
+- **Cómo probar:** ejecutar primero las pruebas dirigidas del nuevo puerto y rutas web; después
+  `pytest tests/e2e/test_historial.py`, `pytest tests/integracion/test_web.py` y finalmente
+  `make verificar test secretos` (P10). Confirmar en ambos idiomas el listado vacío, filtros,
+  detalle, error y 404, y que `web` mantiene sus imports permitidos.
 
 ## Revisión
 
@@ -67,3 +112,6 @@ Veredicto: pendiente
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-09-21 · Nueva en la migración.
+- 2026-09-28 · Coordinador · brief completado tras B23/B36; dependencias satisfechas y tarjeta en
+  Listo como siguiente prioridad de F01. Se mantiene fuera la recuperación de ejecuciones huérfanas
+  anotada en B20, porque exige decidir una política distinta de la consulta P10.

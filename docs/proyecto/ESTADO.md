@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.1.0 · **Último diario:** [2026-09-28](diario/2026-09-28.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.2.0 · **Último diario:** [2026-09-28](diario/2026-09-28.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -18,14 +18,11 @@
 
 ## Siguientes en Listo
 
-- —
+- **B24** — Historial de ejecuciones consultable · prioridad 11
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19
-- **B23** — Web local mínima: registrar y listar orígenes
-- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28
-- **B36** — Robustecer composición y cierre del programador
+- —
 
 ## Indicadores clave
 
@@ -49,7 +46,6 @@
 ## Avisos
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
-- ⚠️ 7 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
