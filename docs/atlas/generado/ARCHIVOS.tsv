@@ -1,6 +1,6 @@
 ruta	subsistema	tipo	lineas	responsabilidad
 src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
-src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	54	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	56	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
 src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	393	Catálogo del plano de control: altas y consultas de destinos, carpetas, orígenes y campos.
 src/ingesta/almacenamiento/_versiones.py	almacenamiento	codigo	142	Versiones y estado de filas del plano de control: alta, consulta y compensación de publicaciones.
 src/ingesta/almacenamiento/destino.py	almacenamiento	codigo	201	Interfaz Destino (plano de datos por origen), escritura atómica de versión y ayuda de columnas.
@@ -10,17 +10,19 @@ src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	40	Única pu
 src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	193	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
 src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	206	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	109	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
+src/ingesta/almacenamiento/puerto_ejecuciones.py	almacenamiento	codigo	62	Implementación de PuertoEjecuciones (B24, INTF-catalogo-ejecuciones) sobre Repositorio:
 src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	107	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
-src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	154	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
+src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	180	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	182	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
-src/ingesta/catalogo/__init__.py	catalogo	codigo	42	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/catalogo/__init__.py	catalogo	codigo	59	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del historial de ejecuciones (B24, INTF-catalogo-ejecuciones): DTOs
 src/ingesta/catalogo/origenes.py	catalogo	codigo	136	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
-src/ingesta/composicion.py	paquete	codigo	185	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
+src/ingesta/composicion.py	paquete	codigo	187	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
 src/ingesta/config/__init__.py	config	codigo	49	Configuración parametrizable (NFR6) e i18n (NFR2).
 src/ingesta/config/i18n/__init__.py	config	codigo	56	Catálogos i18n (NFR2): español e inglés con exactamente las mismas claves. Este paquete
-src/ingesta/config/i18n/en.py	config	codigo	65	English catalog of visible texts (NFR2). Any new key must also be added to `es.py`:
-src/ingesta/config/i18n/es.py	config	codigo	65	Catálogo de textos visibles en español (NFR2). Toda clave nueva debe añadirse también
+src/ingesta/config/i18n/en.py	config	codigo	96	English catalog of visible texts (NFR2). Any new key must also be added to `es.py`:
+src/ingesta/config/i18n/es.py	config	codigo	96	Catálogo de textos visibles en español (NFR2). Toda clave nueva debe añadirse también
 src/ingesta/config/limites.py	config	codigo	106	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
 src/ingesta/fuentes/__init__.py	fuentes	codigo	70	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	55	Helpers de celdas y del temporal del conector archivo: lo que CSV y XLSX
@@ -42,19 +44,23 @@ src/ingesta/nucleo/ejecutor.py	nucleo	codigo	124	Ejecución de una ingesta: extr
 src/ingesta/nucleo/programador.py	nucleo	codigo	335	Scheduler por origen (B22): exactamente un trabajo persistido por origen activo, con id
 src/ingesta/nucleo/trabajos.py	nucleo	codigo	121	Puerto de trabajos sobre un scheduler APScheduler 3.x real (B22; cierre B36): lo que el
 src/ingesta/web/__init__.py	web	codigo	11	Interfaz web local (FastAPI + Jinja2): registrar y seguir orígenes.
-src/ingesta/web/app.py	web	codigo	141	Factoría de la app FastAPI (B23, criterio 9): recibe los puertos ya construidos por la
+src/ingesta/web/app.py	web	codigo	229	Factoría de la app FastAPI (B23 criterio 9, B24): recibe los puertos ya construidos por
 src/ingesta/web/formularios.py	web	codigo	50	Traducción del formulario de alta a la solicitud del puerto de catálogo (criterio 2 de
+src/ingesta/web/plantillas/ejecucion_detalle.html	web	codigo	26	sin-descripcion
+src/ingesta/web/plantillas/ejecuciones_lista.html	web	codigo	48	sin-descripcion
+src/ingesta/web/plantillas/error.html	web	codigo	6	sin-descripcion
 src/ingesta/web/plantillas/layout.html	web	codigo	18	sin-descripcion
-src/ingesta/web/plantillas/origenes_lista.html	web	codigo	29	sin-descripcion
+src/ingesta/web/plantillas/origenes_lista.html	web	codigo	31	sin-descripcion
 src/ingesta/web/plantillas/origenes_nuevo.html	web	codigo	61	sin-descripcion
 tests/conftest.py	pruebas	prueba	28	Utilidades compartidas de las pruebas: reloj inyectable; respx se usa vía su fixture respx_mock.
 tests/e2e/conftest.py	pruebas	prueba	14	Fixtures de las pruebas e2e del núcleo.
 tests/e2e/test_cambio_detectado.py	pruebas	prueba	260	P01 y P13 (conteos): ingesta de punta a punta con una Fuente falsa — cambio detectado,
+tests/e2e/test_historial.py	pruebas	prueba	137	P10 (B24): cada ejecución queda consultable desde la web, con repositorio real.
 tests/e2e/test_ingesta_archivo.py	pruebas	prueba	160	P11 (solo la parte local): ingesta de punta a punta del origen OWID (CSV publicado)
 tests/e2e/test_ingesta_ckan.py	pruebas	prueba	152	B10 / P11 (solo la parte local): ingesta de punta a punta de un portal CKAN (HDX)
 tests/e2e/test_ingesta_json_api.py	pruebas	prueba	185	P11 (solo la parte local): ingesta de punta a punta del origen World Bank con el
 tests/e2e/test_ingesta_tabla_html.py	pruebas	prueba	139	P11 (parte del conector tabla_html): ingesta de punta a punta de la página sintética
-tests/e2e/test_web_origenes.py	pruebas	prueba	80	E2E de B23 (criterios 5 y 7): alta manual real por HTTP con el `Despachador` real de
+tests/e2e/test_web_origenes.py	pruebas	prueba	84	E2E de B23 (criterios 5 y 7): alta manual real por HTTP con el `Despachador` real de
 tests/fixtures/README.md	pruebas	prueba	21	sin-descripcion
 tests/fixtures/hdx/README.md	pruebas	prueba	28	sin-descripcion
 tests/fixtures/hdx/busqueda.json	pruebas	prueba	55	sin-descripcion
@@ -86,19 +92,20 @@ tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	764	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
 tests/integracion/test_programador_persistente.py	pruebas	prueba	342	Integración B22 con el job store SQLite real (AlmacenTrabajosSQLite) y un scheduler
+tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
 tests/integracion/test_tabla_html.py	pruebas	prueba	668	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
-tests/integracion/test_web.py	pruebas	prueba	302	Web (B23): TestClient sobre RepositorioOrigenes real (SQLite) con un despachador falso;
+tests/integracion/test_web.py	pruebas	prueba	474	Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
 tests/unit/test_catalogo_origenes.py	pruebas	prueba	84	Reglas puras del puerto de orígenes (B23): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
 tests/unit/test_configuracion.py	pruebas	prueba	151	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza
-tests/unit/test_fachada_repositorio.py	pruebas	prueba	62	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
+tests/unit/test_fachada_repositorio.py	pruebas	prueba	63	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
 tests/unit/test_hash.py	pruebas	prueba	126	P12: invariantes del hash con Hypothesis — determinismo, orden irrelevante y cambio de celda.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.
-tests/unit/test_i18n.py	pruebas	prueba	139	P05: es/en tienen exactamente las mismas claves, la resolución de idioma es determinista
+tests/unit/test_i18n.py	pruebas	prueba	140	P05: es/en tienen exactamente las mismas claves, la resolución de idioma es determinista
 tests/unit/test_importacion_web.py	pruebas	prueba	53	Sonda de importación (criterio 9 de B23): cargar `ingesta.web` es inerte. Se comprueba
 tests/unit/test_programador.py	pruebas	prueba	403	Programador B22 con scheduler y reloj falsos: disparo determinista, sin sleep.

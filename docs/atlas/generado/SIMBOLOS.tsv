@@ -16,11 +16,11 @@ ConfiguracionCkan	clase	src/ingesta/fuentes/_config_ckan.py	54	fuentes
 ConfiguracionDescubrimiento	clase	src/ingesta/fuentes/_config_ckan.py	44	fuentes
 ConfiguracionJsonApi	clase	src/ingesta/fuentes/_config.py	76	fuentes
 ConfiguracionTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	30	fuentes
-construir_app	funcion	src/ingesta/composicion.py	85	paquete
-construir_fuente	funcion	src/ingesta/composicion.py	60	paquete
+construir_app	funcion	src/ingesta/composicion.py	86	paquete
+construir_fuente	funcion	src/ingesta/composicion.py	61	paquete
 construir_solicitud	funcion	src/ingesta/web/formularios.py	26	web
 contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	128	fuentes
-crear_app	funcion	src/ingesta/web/app.py	44	web
+crear_app	funcion	src/ingesta/web/app.py	62	web
 DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	66	nucleo
@@ -32,6 +32,7 @@ DestinoRegistro	clase	src/ingesta/almacenamiento/modelos.py	40	almacenamiento
 DestinoSqliteInterna	clase	src/ingesta/almacenamiento/destino_sqlite.py	96	almacenamiento
 Deteccion	clase	src/ingesta/nucleo/cambios.py	54	nucleo
 detectar_cambios	funcion	src/ingesta/nucleo/cambios.py	69	nucleo
+EjecucionConsulta	clase	src/ingesta/catalogo/ejecuciones.py	38	catalogo
 EjecucionRegistro	clase	src/ingesta/almacenamiento/modelos.py	152	almacenamiento
 ejecutar_ingesta	funcion	src/ingesta/nucleo/ejecutor.py	45	nucleo
 ejecutar_ingesta_programada	funcion	src/ingesta/nucleo/programador.py	91	nucleo
@@ -40,6 +41,7 @@ ErrorAltaOrigen	clase	src/ingesta/catalogo/origenes.py	27	catalogo
 ErrorConfiguracion	clase	src/ingesta/config/limites.py	19	config
 ErrorConfiguracion	clase	src/ingesta/fuentes/_config.py	31	fuentes
 ErrorDato	clase	src/ingesta/fuentes/_config.py	51	fuentes
+ErrorFiltroEjecucion	clase	src/ingesta/catalogo/ejecuciones.py	23	catalogo
 ErrorHttp	clase	src/ingesta/fuentes/_config.py	43	fuentes
 ErrorLectura	clase	src/ingesta/fuentes/_config.py	35	fuentes
 ErrorNombreColisiona	clase	src/ingesta/almacenamiento/modelos.py	16	almacenamiento
@@ -84,6 +86,7 @@ permite	funcion	src/ingesta/fuentes/_robots.py	62	fuentes
 Programador	clase	src/ingesta/nucleo/programador.py	134	nucleo
 publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamiento
 PuertoDespacho	clase	src/ingesta/nucleo/despachador.py	21	nucleo
+PuertoEjecuciones	clase	src/ingesta/catalogo/ejecuciones.py	59	catalogo
 PuertoOrigenes	clase	src/ingesta/catalogo/origenes.py	84	catalogo
 PuertoRutasExtraccion	clase	src/ingesta/catalogo/rutas.py	75	catalogo
 PuertoTrabajos	clase	src/ingesta/nucleo/trabajos.py	21	nucleo
@@ -93,13 +96,14 @@ RecursoResuelto	clase	src/ingesta/fuentes/ckan.py	38	fuentes
 registrar_dependencias	funcion	src/ingesta/nucleo/programador.py	61	nucleo
 reglas_de	funcion	src/ingesta/fuentes/_robots.py	31	fuentes
 ReglasRobots	clase	src/ingesta/fuentes/_robots.py	14	fuentes
-Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	16	almacenamiento
+Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	18	almacenamiento
+RepositorioEjecuciones	clase	src/ingesta/almacenamiento/puerto_ejecuciones.py	17	almacenamiento
 RepositorioOrigenes	clase	src/ingesta/almacenamiento/puerto_origenes.py	27	almacenamiento
 resolver_idioma	funcion	src/ingesta/config/i18n/__init__.py	37	config
 ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 ResumenOrigen	clase	src/ingesta/catalogo/origenes.py	73	catalogo
 ResumenSincronizacion	clase	src/ingesta/nucleo/programador.py	120	nucleo
-ruta_bd_por_defecto	funcion	src/ingesta/composicion.py	50	paquete
+ruta_bd_por_defecto	funcion	src/ingesta/composicion.py	51	paquete
 seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	107	fuentes
 sin_relleno	funcion	src/ingesta/fuentes/_celdas_archivo.py	50	fuentes
 sobre_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	92	fuentes
@@ -122,6 +126,7 @@ validar_configuracion	funcion	src/ingesta/fuentes/_config_tabla_html.py	50	fuent
 validar_configuracion_extraccion	funcion	src/ingesta/catalogo/origenes.py	98	catalogo
 validar_contexto_cambio	funcion	src/ingesta/catalogo/rutas.py	49	catalogo
 validar_descubrimiento	funcion	src/ingesta/fuentes/_config_ckan.py	79	fuentes
+validar_filtro_ejecucion	funcion	src/ingesta/catalogo/ejecuciones.py	73	catalogo
 validar_intervalo_frecuencia	funcion	src/ingesta/config/limites.py	82	config
 valor_csv	funcion	src/ingesta/fuentes/_celdas_archivo.py	14	fuentes
 valor_xlsx	funcion	src/ingesta/fuentes/_celdas_archivo.py	19	fuentes

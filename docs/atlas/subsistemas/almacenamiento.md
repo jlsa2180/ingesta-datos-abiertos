@@ -6,7 +6,7 @@ ESTADO: produccion
 RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, y job store persistente del scheduler (B22)
 DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion` y `PuertoOrigenes` sobre el plano de control)
 USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes` y lo inyecta en `web` a través de `PuertoOrigenes`; `web` en sí nunca importa este subsistema)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/e2e/test_historial.py (B24, P10)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D11, NFR4, NFR6
 RIESGO: alto
 VERIFICADO: 2026-09-28
@@ -38,6 +38,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
 | Job store del scheduler (B22) | `trabajos.py` (`AlmacenTrabajosSQLite`: trabajos persistidos de APScheduler en la tabla `job_programado`) |
 | Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`) |
+| Puerto de consulta de ejecuciones (B24) | `puerto_ejecuciones.py` (`RepositorioEjecuciones`: implementa `catalogo.PuertoEjecuciones` sobre `Repositorio`) |
 | Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
@@ -66,6 +67,7 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 | Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
 | Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (SUB-config) | test_repositorio::versiones_max, test_configuracion (P09) | NFR6 | nada en duro |
 | Alta/listado de orígenes (B23) | `puerto_origenes.py` + `_catalogo.py` (`destinos`) + `repositorio.py` (`ultima_ejecucion_completada`) + puerto en `catalogo/origenes.py` | test_web (integración) + test_web_origenes (e2e) | FLOW-web-alta-origen | exponer `almacenamiento` a `web`, registro parcial de origen, destino csv duplicado |
+| Consulta del historial de ejecuciones (B24) | `puerto_ejecuciones.py` + `repositorio.py` (`ejecuciones_de`) + puerto en `catalogo/ejecuciones.py` | test_puerto_ejecuciones + test_web + test_historial (e2e, P10) | — (sin contrato nuevo: solo lectura) | filtro que se convierta en SQL libre, revelar ejecuciones de otro origen, recalcular o inventar datos de una ejecución |
 
 ## Reglas locales
 
@@ -149,6 +151,18 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
   curso): el estado que ve `web` no se rompe mientras el despachador tiene una ejecución
   a medias. CONFIRMADO EN CÓDIGO (`repositorio.py`), CONFIRMADO POR PRUEBA
   (`test_web_origenes.py`).
+- `RepositorioEjecuciones` + `ejecuciones_de` (B24) son **solo lectura** y devuelven los
+  DTO congelados de `catalogo.ejecuciones`, nunca `EjecucionRegistro`: `web` consulta el
+  historial sin importar este subsistema. La consulta ordena `iniciada DESC, rowid DESC`
+  (más reciente primero; a igual `iniciada`, el orden de inserción — mismo desempate
+  estable que `ultima_ejecucion_completada`), incluye las ejecuciones abiertas y traduce
+  el filtro cerrado (`FILTROS_EJECUCION`, re-validado aquí aunque `catalogo` ya lo haga)
+  a una condición **parametrizada**, nunca a SQL libre. Origen inexistente, ejecución
+  inexistente o de otro origen salen como el mismo `KeyError`, así nada delata
+  ejecuciones ajenas. `RepositorioEjecuciones` abre una conexión nueva por llamada
+  (`repositorio_fabrica`), igual que `RepositorioOrigenes`. CONFIRMADO EN CÓDIGO
+  (`repositorio.py` `ejecuciones_de`, `puerto_ejecuciones.py`), CONFIRMADO POR PRUEBA
+  (`test_puerto_ejecuciones.py`, `test_web.py`, `tests/e2e/test_historial.py` P10).
 
 ## Limitaciones conocidas
 
