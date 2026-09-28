@@ -15,6 +15,7 @@ from .modelos import (
     CampoRegistro,
     CarpetaRegistro,
     DestinoRegistro,
+    ErrorNombreColisiona,
     OrigenRegistro,
 )
 
@@ -57,6 +58,17 @@ class MixinCatalogo:
 
     def destino(self, destino_id: str) -> DestinoRegistro:
         return DestinoRegistro.desde_fila(self._fila("destino", destino_id))
+
+    def destinos(self) -> list[DestinoRegistro]:
+        """Todos los destinos registrados, en orden determinista por nombre.
+
+        La usa el puerto de alta de orígenes (B23) para reutilizar un destino csv ya
+        registrado con la misma carpeta en lugar de duplicarlo.
+        """
+        return [
+            self.destino(fila["id"])
+            for fila in self._conexion.execute("SELECT id FROM destino ORDER BY nombre")
+        ]
 
     def destino_por_defecto(self) -> DestinoRegistro:
         """El destino ``sqlite_interna`` sembrado por las migraciones (exactamente uno)."""
@@ -113,23 +125,29 @@ class MixinCatalogo:
             for fila in self._conexion.execute("SELECT nombre FROM origen"):
                 forma_existente = normalizar_identificador(fila["nombre"])
                 if forma_existente == forma:
-                    raise ValueError(
+                    raise ErrorNombreColisiona(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: "
-                        f"ambos normalizan a {forma!r} y compartirían tabla y carpeta"
+                        f"ambos normalizan a {forma!r} y compartirían tabla y carpeta",
+                        nombre=nombre,
+                        existente=fila["nombre"],
                     )
                 # el sufijo del histórico está reservado: en cualquiera de los dos órdenes
                 # de creación, la tabla de datos de uno sería la histórica del otro
                 if forma == forma_existente + SUFIJO_HISTORICO:
-                    raise ValueError(
+                    raise ErrorNombreColisiona(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: su "
                         f"tabla de datos sería la tabla histórica reservada de aquel "
-                        f"({tabla_historico(fila['nombre'])!r})"
+                        f"({tabla_historico(fila['nombre'])!r})",
+                        nombre=nombre,
+                        existente=fila["nombre"],
                     )
                 if forma_existente == forma + SUFIJO_HISTORICO:
-                    raise ValueError(
+                    raise ErrorNombreColisiona(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: su "
                         f"tabla histórica ({tabla_historico(nombre)!r}) es la tabla de datos "
-                        "de aquel; el sufijo __historico está reservado"
+                        "de aquel; el sufijo __historico está reservado",
+                        nombre=nombre,
+                        existente=fila["nombre"],
                     )
             self._conexion.execute(
                 """INSERT INTO origen (id, nombre, descripcion, carpeta_id, tipo, url,

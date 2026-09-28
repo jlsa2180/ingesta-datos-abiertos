@@ -3,13 +3,13 @@
 ID: SUB-nucleo
 RUTA: src/ingesta/nucleo/
 ESTADO: produccion
-RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), y programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar
+RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar, y despachar en segundo plano la primera ingesta de un alta manual (B23)
 DEPENDE-DE: almacenamiento (API-almacenamiento-repositorio, API-almacenamiento-publicar-version, INTF-almacenamiento-destino, AlmacenTrabajosSQLite en la composición), config (API-config-limites), DEP-apscheduler
-USADO-POR: web (B23 disparará ingestas, programará orígenes y consultará ejecuciones), fuentes (B09 implementa INTF-nucleo-fuente)
-PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/integracion/test_programador_persistente.py
-DOCS: definicion-tecnica.md §Modelo de datos, D5, D11, ADR-0005, plan-pruebas.md (P01, P09, P12, P13)
+USADO-POR: web (B23, a través de la composición: `PuertoDespacho` dispara la primera ingesta de un alta; el programador y las ejecuciones siguen sin exponerse en la UI), fuentes (B09 implementa INTF-nucleo-fuente)
+PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/unit/test_despachador.py, tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/e2e/test_web_origenes.py, tests/integracion/test_programador_persistente.py
+DOCS: definicion-tecnica.md §Modelo de datos, D4, D5, D11, ADR-0005, plan-pruebas.md (P01, P05, P09, P12, P13)
 RIESGO: alto
-VERIFICADO: 2026-09-24
+VERIFICADO: 2026-09-27
 
 ## Objetivo y límites
 
@@ -23,12 +23,14 @@ origen activo (`ingesta:<origen_id>`) en el job store de la SQLite interna, reco
 el catálogo (la fuente de verdad) en cada arranque, con `max_instances=1` por origen,
 coalescencia de vencimientos acumulados y `misfire_gracia_segundos` de `Configuracion`.
 
-**No hace:** conectores ni HTTP (`fuentes`, B09 — el programador recibe una factoría de
-fuentes inyectada); ninguna persistencia ni SQL directo (usa la fachada `Repositorio` y
-`abrir_destino`; el job store de APScheduler vive en `almacenamiento`); salud derivada del
-origen (tarjeta propia de F01); retención de versiones (delega en B21); cola concurrente,
-reparto entre procesos ni garantía exactamente-una-vez tras una caída (F03); cron arbitrario
-ni zonas horarias por origen (solo intervalos).
+**No hace:** conectores ni HTTP (`fuentes`, B09 — el programador y el despachador reciben
+una factoría de fuentes inyectada); ninguna persistencia ni SQL directo (usa la fachada
+`Repositorio` y `abrir_destino`; el job store de APScheduler vive en `almacenamiento`);
+salud derivada del origen la calcula `catalogo` (`calcular_estado_origen`, B23), aquí solo
+vive el resultado crudo de la `Ejecucion`; retención de versiones (delega en B21); cola
+distribuida ni reparto entre procesos (el despachador es un `ThreadPoolExecutor` local, una
+única instancia de proceso); garantía exactamente-una-vez tras una caída (F03); cron
+arbitrario ni zonas horarias por origen (solo intervalos).
 
 ## Ficheros por papel
 
@@ -40,6 +42,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Ejecutor | `ejecutor.py` (`ejecutar_ingesta`, protocolo `Fuente`, `ResumenIngesta`) |
 | Detección de cambios | `cambios.py` (`hash_fila`, `clave_canonica`, `hash_archivo`, `Deteccion`, `detectar_cambios`) |
 | Programador (B22) | `programador.py` (`Programador`, `PuertoTrabajos`, `TrabajosApscheduler`, `ejecutar_ingesta_programada`, `DependenciasEjecucion`, `ResumenSincronizacion`, `id_trabajo`) |
+| Despacho no bloqueante (B23) | `despachador.py` (`Despachador`, `PuertoDespacho`) |
 
 ## Interfaces que expone
 
@@ -49,6 +52,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | API-nucleo-programador | `Programador` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-nucleo-fuente | `Fuente` (protocolo estructural) | [INTERFACES.md](../INTERFACES.md) |
 | INTF-nucleo-trabajos | `PuertoTrabajos` (protocolo) | [INTERFACES.md](../INTERFACES.md) |
+| INTF-nucleo-despacho | `PuertoDespacho` (protocolo) | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
@@ -59,6 +63,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Nueva política de entrada (vacío, duplicados, clave ausente) | `cambios.py` + `ejecutor.py` | test_cambio_detectado | CONTRACT-cambios-por-hash | colapso silencioso (hallazgo 5 de B02) |
 | Añadir parámetros de ejecución (salud, tipo) | `ejecutor.py` | test_cambio_detectado | — | valores de producto en duro (NFR6) |
 | Cambiar la sincronización o el disparo de trabajos | `programador.py` (+ `almacenamiento/trabajos.py`) | test_programador + test_programador_persistente | CONTRACT-programacion-persistente | trabajos duplicados o perdidos, ejecuciones solapadas, objetos con conexiones serializados en el job store |
+| Cambiar el despacho no bloqueante | `despachador.py` | test_despachador + test_web_origenes (e2e) | FLOW-web-alta-origen | bloquear la petición HTTP, más de una ejecución simultánea por origen, conexión SQLite compartida entre hilos |
 
 ## Reglas locales
 
@@ -96,6 +101,18 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 - nucleo no importa `sqlite3` ni `httpx`: `atlas.config.json` §dependencias_prohibidas y
   `make atlas-check` lo vigilan. CONFIRMADO EN CÓDIGO (imports de `ejecutor.py` y
   `programador.py`).
+- Despacho (B23): `Despachador.despachar` recibe solo un `origen_id` (nunca un
+  `OrigenRegistro`), para que ninguna capa por encima de `nucleo` —en particular
+  `web`— necesite conocer ese tipo de `almacenamiento`. Cada tarea abre su propia
+  conexión al plano de control con `repositorio_fabrica()` (sqlite3 exige que cada
+  conexión se use desde el hilo que la creó) y su propia `Fuente` con
+  `factoria_fuentes(origen, repositorio)`, recibiendo esa misma conexión para que un
+  conector que hable con `catalogo` no cruce de hilo. Como máximo una ejecución en
+  curso por origen: una segunda petición de despacho mientras la primera sigue viva se
+  descarta (`despachar` devuelve `False`), no se encola. `cerrar()` espera a que el
+  pool termine lo que tenía en marcha (cierre ordenado). CONFIRMADO EN CÓDIGO
+  (`despachador.py`), CONFIRMADO POR PRUEBA (`test_despachador.py`,
+  `test_web_origenes.py`).
 
 ## Limitaciones conocidas
 
@@ -106,3 +123,13 @@ LIMIT-nucleo-una-vez-aproximada: tras una caída del proceso, un vencimiento ya 
 sin ejecutar se pierde y uno ejecutado sin registrar puede repetirse;
 `misfire_gracia_segundos` acota la ventana y el reinicio no duplica por sí mismo; la garantía
 exactamente-una-vez queda para F03 (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).
+LIMIT-nucleo-programador-hilo-unico: `Programador` mantiene una única conexión
+`Repositorio` para toda su vida (patrón ya existente de B22); eso exige que quien la
+construya y quien dispare sus trabajos compartan hilo. `ingesta.composicion` cumple esto
+en producción (uvicorn con un solo proceso/hilo para el bucle de eventos), pero
+`TestClient` ejecuta el ciclo de vida ASGI en un hilo propio: probar la composición real
+completa (con `Programador`) bajo `TestClient` reproduce el error de sqlite3 "objects
+created in a thread can only be used in that same thread". B23 no lo corrige (es anterior,
+de B22, y no lo ejercía ninguna prueba existente): sus propias pruebas de web montan
+`crear_app` con un `Despachador` real (que sí abre una conexión por tarea) y sin
+`Programador`, evitando el problema (detalle en [LIMITACIONES.md](../LIMITACIONES.md)).

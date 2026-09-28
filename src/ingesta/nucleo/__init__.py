@@ -4,6 +4,7 @@ Sin SQL ni HTTP directo: delega en fuentes y almacenamiento.
 """
 
 from .cambios import Deteccion, clave_canonica, detectar_cambios, hash_archivo, hash_fila
+from .despachador import Despachador, PuertoDespacho
 from .ejecutor import Fuente, ResumenIngesta, ejecutar_ingesta
 from .programador import (
     PREFIJO_TRABAJO,
@@ -20,10 +21,12 @@ from .programador import (
 
 __all__ = [
     "DependenciasEjecucion",
+    "Despachador",
     "Deteccion",
     "Fuente",
     "PREFIJO_TRABAJO",
     "Programador",
+    "PuertoDespacho",
     "PuertoTrabajos",
     "ResumenIngesta",
     "ResumenSincronizacion",

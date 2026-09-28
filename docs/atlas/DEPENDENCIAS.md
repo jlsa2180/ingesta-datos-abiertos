@@ -11,7 +11,7 @@
 |---|---|
 | `fuentes` puede importar solo los puertos públicos de `catalogo`, nunca `almacenamiento` ni `sqlite3` | B30 permite entregar cambios de mapeo sin que los conectores persistan ni conozcan SQL |
 | `almacenamiento` es el único subsistema que importa `sqlite3` | Mantiene el plano de control y las transacciones detrás de interfaces; incluye el job store de B22 (`trabajos.py`), también SQLite |
-| `web` solo importa `nucleo` y `catalogo` | La UI no conoce conectores ni persistencia |
+| `web` solo importa `nucleo` y `catalogo` (nunca `almacenamiento`, `fuentes`, `sqlite3` ni `httpx`) | La UI no conoce conectores ni persistencia (D4, B23); la composición real (`ingesta.composicion`, fuera de `web`) es quien conecta esos puertos con `almacenamiento` y `fuentes` |
 | El job store solo serializa función importable + primitivos; las dependencias las aporta el proceso vivo (`registrar_dependencias`) | Reabrir la BD no debe despertar conexiones muertas ni conectores con estado (CONTRACT-programacion-persistente) |
 
 ## Externas (paquetes y servicios)
@@ -24,5 +24,6 @@ Versión exacta: en el lockfile, **no aquí**. Aquí van el porqué y el impacto
 | DEP-selectolax | selectolax | librería | Parser HTML del conector tabla_html (motor Modest, rápido y sin build): resuelve el selector CSS de la tabla y extrae el texto de las celdas con entidades decodificadas | fuentes (tabla_html.py) | MIT | D2 (stack) | BeautifulSoup4 + html.parser (más lenta; misma función) |
 | DEP-openpyxl | openpyxl | librería | Lector XLSX del conector archivo, en modo `read_only` (no carga la hoja en memoria) y `data_only` (valor calculado, no la fórmula) | fuentes (archivo.py), generación de su fixture en pruebas | MIT | D2 (stack), B13 | hoja de cálculo exportada a CSV por la fuente |
 | DEP-apscheduler | APScheduler 3.x (`>=3.10,<4`; la 4 sigue en beta) | librería | Scheduler por origen con trabajos persistidos: trigger de intervalo, `max_instances`, coalescencia y su interfaz de job store | nucleo (programador.py: scheduler, adaptador), almacenamiento (trabajos.py: `BaseJobStore`), composición de B23 | MIT | D2 (stack), B22 | job store propio sin APScheduler o, en F03, orquestadora externa (plan B de D2) |
+| DEP-python-multipart | python-multipart | librería | FastAPI la exige para leer formularios (`Form(...)`, `application/x-www-form-urlencoded` y `multipart/form-data`) en `POST /origenes` | web (app.py, vía FastAPI), pruebas de integración/e2e con `TestClient` | Apache-2.0 | B23 (alta manual de orígenes por formulario HTML, D4) | ninguna razonable: es la dependencia que Starlette/FastAPI documentan para formularios |
 
 Añadir una dependencia exige una fila aquí en la misma rama (checklist del Validador, punto 5).

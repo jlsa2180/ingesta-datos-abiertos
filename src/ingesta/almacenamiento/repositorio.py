@@ -113,6 +113,20 @@ class Repositorio(MixinCatalogo, MixinVersiones):
     def ejecucion(self, ejecucion_id: str) -> EjecucionRegistro:
         return EjecucionRegistro.desde_fila(self._fila("ejecucion", ejecucion_id))
 
+    def ultima_ejecucion_completada(self, origen_id: str) -> EjecucionRegistro | None:
+        """La ejecución completada más reciente del origen, o ``None`` si nunca terminó una.
+
+        Una ejecución en curso (``resultado`` aún nulo) no cuenta: el estado derivado del
+        origen (B23) se apoya en la última que sí cerró, para no mostrar un estado roto
+        mientras el despachador la tiene en marcha.
+        """
+        fila = self._conexion.execute(
+            "SELECT id FROM ejecucion WHERE origen_id = ? AND resultado IS NOT NULL "
+            "ORDER BY iniciada DESC, rowid DESC LIMIT 1",
+            (origen_id,),
+        ).fetchone()
+        return self.ejecucion(fila["id"]) if fila else None
+
     # -- configuración
 
     def poner_configuracion(self, clave: str, valor: str) -> None:

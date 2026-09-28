@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("alta_titulo") }}</h2>
+{% if error %}
+<p role="alert">{{ t("alta_error_generico") }}: {{ error }}</p>
+{% endif %}
+<form method="post" action="/origenes">
+  <input type="hidden" name="idioma" value="{{ idioma }}" />
+
+  <label for="nombre">{{ t("alta_campo_nombre") }}</label>
+  <input id="nombre" name="nombre" type="text" value="{{ valores.nombre }}" required />
+
+  <label for="descripcion">{{ t("alta_campo_descripcion") }}</label>
+  <input id="descripcion" name="descripcion" type="text" value="{{ valores.descripcion }}" />
+
+  <label for="tipo">{{ t("alta_campo_tipo") }}</label>
+  <select id="tipo" name="tipo" required>
+    <option value="">—</option>
+    {% for opcion in tipos %}
+    <option value="{{ opcion }}" {% if opcion == valores.tipo %}selected{% endif %}>
+      {{ t("tipo_" + opcion) }}
+    </option>
+    {% endfor %}
+  </select>
+
+  <label for="url">{{ t("alta_campo_url") }}</label>
+  <input id="url" name="url" type="text" value="{{ valores.url }}" required />
+
+  <label for="configuracion_extraccion">{{ t("alta_campo_configuracion") }}</label>
+  <textarea id="configuracion_extraccion" name="configuracion_extraccion">{{ valores.configuracion_extraccion }}</textarea>
+  <p>{{ t("alta_ayuda_configuracion") }}</p>
+
+  <label for="clave">{{ t("alta_campo_clave") }}</label>
+  <input id="clave" name="clave" type="text" value="{{ valores.clave }}" />
+  <p>{{ t("alta_ayuda_clave") }}</p>
+
+  <label for="politica_versiones">{{ t("alta_campo_politica_versiones") }}</label>
+  <select id="politica_versiones" name="politica_versiones">
+    <option value="solo_ultima" {% if valores.politica_versiones == "solo_ultima" %}selected{% endif %}>
+      {{ t("alta_politica_solo_ultima") }}
+    </option>
+    <option value="historico" {% if valores.politica_versiones == "historico" %}selected{% endif %}>
+      {{ t("alta_politica_historico") }}
+    </option>
+  </select>
+
+  <label for="destino_tipo">{{ t("alta_campo_destino") }}</label>
+  <select id="destino_tipo" name="destino_tipo">
+    {% for opcion in destinos %}
+    <option value="{{ opcion }}" {% if opcion == valores.destino_tipo %}selected{% endif %}>
+      {{ t("destino_" + opcion) }}
+    </option>
+    {% endfor %}
+  </select>
+
+  <label for="destino_carpeta">{{ t("alta_campo_destino_carpeta") }}</label>
+  <input id="destino_carpeta" name="destino_carpeta" type="text" value="{{ valores.destino_carpeta }}" />
+
+  <button type="submit">{{ t("alta_boton_guardar") }}</button>
+</form>
+{% endblock %}

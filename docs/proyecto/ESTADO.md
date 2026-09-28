@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B23** — Web local mínima: registrar y listar orígenes · ronda 2
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B23** — Web local mínima: registrar y listar orígenes · prioridad 10
+- **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · prioridad 11
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -28,15 +28,15 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 63 % / 10 % |
-| Semáforo (SPI) | 🟢 6.63 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-25 (-10 d) |
+| Avance F01 (trabajo / tiempo) | 60 % / 10 % |
+| Semáforo (SPI) | 🟢 6.30 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-29 (-6 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
 | Retrabajo (tarjetas con >1 ronda) | 35 % |
-| Defectos abiertos | 0 |
+| Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 6 (3) |
 
 ## Errores (bloquean `make verificar`)
@@ -45,13 +45,13 @@
 
 ## Avisos
 
-- ⚠️ 8 commit(s) de main sin respaldar en 'origin': `make respaldo`
+- ninguno
 
 ## Siguientes IDs libres
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B35 |
+| Tarjeta | B36 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |

@@ -4,12 +4,12 @@ ID: SUB-almacenamiento
 RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
 RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, y job store persistente del scheduler (B22)
-DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion` sobre el plano de control)
-USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), web (B23 consultará catálogo/estado)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_programador_persistente.py (job store, B22), tests/unit/test_fachada_repositorio.py (API de la fachada)
-DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D11, NFR4, NFR6
+DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion` y `PuertoOrigenes` sobre el plano de control)
+USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes` y lo inyecta en `web` a través de `PuertoOrigenes`; `web` en sí nunca importa este subsistema)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_programador_persistente.py (job store, B22), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`)
+DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D11, NFR4, NFR6
 RIESGO: alto
-VERIFICADO: 2026-09-24
+VERIFICADO: 2026-09-27
 
 ## Objetivo y límites
 
@@ -37,6 +37,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Catálogo del plano de control (privado) | `_catalogo.py` (altas y consultas de destinos, carpetas, orígenes y campos; programación de orígenes `origenes`/`cambiar_programacion` de B22; alta y cambio de `ruta_extraccion` con su evento, e historial) |
 | Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
 | Job store del scheduler (B22) | `trabajos.py` (`AlmacenTrabajosSQLite`: trabajos persistidos de APScheduler en la tabla `job_programado`) |
+| Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`) |
 | Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
@@ -64,6 +65,7 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 | Cambio en la escritura de datos | `destino_sqlite.py`, `destino_csv.py` | test_transaccion (P07) + test_destinos | CONTRACT-publicacion-atomica, P13 | romper atomicidad o paridad entre destinos |
 | Cambio de retención | `publicar.py` (`_retener`) | test_destinos::versiones_max | NFR6 | borrar lo vigente |
 | Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (SUB-config) | test_repositorio::versiones_max, test_configuracion (P09) | NFR6 | nada en duro |
+| Alta/listado de orígenes (B23) | `puerto_origenes.py` + `_catalogo.py` (`destinos`) + `repositorio.py` (`ultima_ejecucion_completada`) + puerto en `catalogo/origenes.py` | test_web (integración) + test_web_origenes (e2e) | FLOW-web-alta-origen | exponer `almacenamiento` a `web`, registro parcial de origen, destino csv duplicado |
 
 ## Reglas locales
 
@@ -129,6 +131,18 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 - `cambiar_programacion` solo persiste lo que el programador ya validó: la forma canónica
   de la frecuencia (texto decimal en segundos) se produce en `config`/`nucleo`, no aquí.
   CONFIRMADO EN CÓDIGO (`_catalogo.py` `cambiar_programacion`).
+- `RepositorioOrigenes` (B23) abre una **conexión nueva por llamada** (`repositorio_fabrica()`
+  inyectada), nunca una compartida: sqlite3 exige que cada conexión se use desde el hilo
+  que la creó, y el hilo que atiende una petición ASGI (uvicorn o `TestClient`) no tiene
+  por qué ser el que montó la composición — mismo patrón que ya usa
+  `nucleo.Despachador`. `dar_de_alta` resuelve el destino (reutiliza un `csv` existente
+  por carpeta, o usa el `sqlite_interna` por defecto) y crea el origen dentro de la misma
+  conexión abierta para esa llamada. CONFIRMADO EN CÓDIGO (`puerto_origenes.py`),
+  CONFIRMADO POR PRUEBA (`test_web.py`, `test_web_origenes.py`).
+- `ultima_ejecucion_completada` (B23) ignora una ejecución con `resultado` aún nulo (en
+  curso): el estado que ve `web` no se rompe mientras el despachador tiene una ejecución
+  a medias. CONFIRMADO EN CÓDIGO (`repositorio.py`), CONFIRMADO POR PRUEBA
+  (`test_web_origenes.py`).
 
 ## Limitaciones conocidas
 

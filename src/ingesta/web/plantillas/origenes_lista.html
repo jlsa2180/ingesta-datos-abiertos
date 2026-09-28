@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("origenes_titulo") }}</h2>
+<p><a href="/origenes/nuevo?idioma={{ idioma }}">{{ t("origenes_boton_nuevo") }}</a></p>
+{% if origenes %}
+<table>
+  <thead>
+    <tr>
+      <th>{{ t("origenes_columna_nombre") }}</th>
+      <th>{{ t("origenes_columna_tipo") }}</th>
+      <th>{{ t("origenes_columna_destino") }}</th>
+      <th>{{ t("origenes_columna_estado") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for origen in origenes %}
+    <tr>
+      <td>{{ origen.nombre }}</td>
+      <td>{{ t("tipo_" + origen.tipo) }}</td>
+      <td>{{ t("destino_" + origen.destino_tipo) }}</td>
+      <td>{{ t("estado_" + origen.estado) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ t("origenes_vacio") }}</p>
+{% endif %}
+{% endblock %}

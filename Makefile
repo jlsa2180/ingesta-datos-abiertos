@@ -27,7 +27,7 @@ secretos: ## Escanea el historial Git completo en busca de secretos (gitleaks v8
 	uv run python tools/gitleaks.py detectar
 
 run: ## Arranca la aplicación en local
-	uv run uvicorn ingesta.web.app:app --reload
+	uv run uvicorn ingesta.composicion:app --reload
 
 grabar-fixture: ## Graba una respuesta real: make grabar-fixture FUENTE=worldbank
 	uv run python -m ingesta.herramientas.grabar_fixture $(FUENTE)
