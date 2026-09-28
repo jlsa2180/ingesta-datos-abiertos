@@ -1,6 +1,6 @@
 # B35 — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: defecto
 FASE: F01
 PRIORIDAD: 11
@@ -148,22 +148,34 @@ Veredicto: CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
   errores de E/S al abrir, extraer, mover o aplicar permisos terminan con código distinto de cero, un
   mensaje breve que identifica el paquete y las instrucciones accionables de instalación/reintento de
   B28, sin traza Python sin tratar.
+- Corregido (ronda 2, hallazgo 1 de revisión): un hardlink TAR cuyo `linkname` no resuelve a otro
+  miembro del propio paquete hacía que la extracción con `filter="data"` lanzara `KeyError`
+  (LookupError, no `TarError`) antes de aplicar el filtro: escapaba sin tratar, con traza Python cruda
+  y `*.descarga` huérfano. `descargar` captura ahora `KeyError` en esa frontera, junto a
+  `tarfile.TarError`, `zipfile.BadZipFile`, `StopIteration` y `OSError` (sin ampliar a
+  `Exception`/`BaseException`): el fallo termina con código controlado, mensaje de extracción fallida
+  con instrucciones de B28 y limpieza de temporal, ensayo y destino.
 - Seguridad: tras cada fallo de extracción no queda el `*.descarga`, el ejecutable destino ni
   artefactos parciales (la extracción ocurre en un directorio de ensayo dentro de la caché que se
   borra solo). TAR se extrae con `filter="data"` explícito —sin el aviso de cambio de comportamiento
-  de Python 3.14 y rechazando rutas absolutas, `..`, enlaces y dispositivos— y ZIP conserva protección
-  equivalente con el saneado de la biblioteca estándar, dentro del ensayo. Corrige además un fallo
+  de Python 3.14, rechazando rutas absolutas, `..`, dispositivos y enlaces que escapen del destino; un
+  hardlink interno a un miembro regular del propio paquete sí se permite (precisión de ronda 2, ver
+  Notas)— y ZIP conserva protección equivalente con el saneado de la biblioteca estándar, dentro del
+  ensayo. Corrige además un fallo
   latente de la ruta Windows: `zipfile.ZipFile` no tiene `getmembers()` y la instalación de un paquete
   ZIP válido habría roto con `AttributeError`.
 - Sin cambios: versión fijada 8.21.2, checksums SHA-256, plataformas soportadas, `GITLEAKS_BIN`,
   `--redact`, escaneo del historial completo, reglas y allowlist, `make secretos` y `make test`, y
   ningún cambio en `src/` (confirmado con `git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py`: vacío).
-- Añadido: pruebas sin red (`tests/unit/test_extraccion_gitleaks.py`, 13 casos) con dobles de
+- Añadido: pruebas sin red (`tests/unit/test_extraccion_gitleaks.py`, 17 casos) con dobles de
   `urlretrieve` y sonda que acepta el SHA-256 de los bytes servidos: TAR corrupto con checksum
   aceptado, ZIP corrupto, TAR/ZIP válido sin el miembro esperado, E/S en apertura/movimiento/permisos,
   limpieza explícita del temporal y del destino (incluido uno preexistente), control de regresión de
   instalación válida TAR y ZIP, ausencia de `DeprecationWarning` y rutas de fuga `../gitleaks`
-  rechazadas (TAR) o confinadas (ZIP). Sin `sleep`, sin secretos versionados.
+  rechazadas (TAR) o confinadas (ZIP). Ronda 2: regresión exacta del hardlink TAR con `linkname`
+  inexistente (código controlado, instrucciones, sin traza ni restos), symlink TAR a ruta absoluta y
+  dispositivo de caracteres TAR (ambos fallan cerrados y sin restos) y hardlink interno válido que se
+  instala (fija la garantía exacta de `filter="data"`). Sin `sleep`, sin secretos versionados.
 - Impacto en comportamiento: solo la ruta de fallo de instalación; la instalación correcta sigue
   descargando, verificando SHA-256, cacheando y ejecutando exactamente igual que en B28.
 - Atlas actualizado: generado (la prueba nueva entra en el inventario `pruebas`: 53→54) ·
@@ -189,6 +201,26 @@ Veredicto: CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
   (brief, ronda 1, Cambios y Notas), `tools/gitleaks.py`, `tests/unit/test_escaneo_secretos.py`,
   Makefile, kit.mk, seguimiento/seg_verificar (flujo de estados y portero), pyproject, conftest,
   atlas INDEX · ⚠️ fricción: ninguna digna de mención
+- 2026-09-27 · Ronda 2 (corrección del BLOQUEANTE y del menor propio de la ronda 1): `descargar`
+  captura `KeyError` en la frontera de extracción, junto a `tarfile.TarError`, `zipfile.BadZipFile`,
+  `StopIteration` y `OSError` (sin ampliar a `Exception`/`BaseException`); el hardlink roto sale por
+  `sys.exit` controlado, con mensaje de extracción fallida + instrucciones de B28 y limpieza de
+  `*.descarga`, ensayo y destino, sin traza. Ajustadas las afirmaciones demasiado amplias: sondeado
+  en la propia biblioteca que `filter="data"` SÍ extrae un hardlink interno a miembro regular
+  (coincide con la sonda del Validador), así que el docstring de `instalar_ejecutable` y §Cambios
+  dicen ahora "enlaces que escapen del destino", no "todos los enlaces". +4 pruebas (17 en total en
+  `test_extraccion_gitleaks.py`): regresión exacta del hardlink roto (comprobado que falla sin el
+  fix, vía stash), symlink TAR a ruta absoluta y dispositivo de caracteres (ambos fallan cerrados y
+  sin restos) y hardlink válido que se instala (fija la garantía real). Sin cambios de versión,
+  checksums, plataformas, `GITLEAKS_BIN`, `--redact`, reglas, allowlist ni alcance del escaneo;
+  trazabilidad de `2e92535` intacta. `make verificar test secretos` en verde (551 pruebas, cobertura
+  96%, gitleaks 8.21.2 con 0 hallazgos); `git diff main...HEAD --
+  src/ingesta/fuentes/_tabla_sencilla.py` vacío. Sigue: ronda 2 del Validador.
+  ⏱ proceso: 30 min · 📖 leídos: ficha desarrollador, B35 (brief y ronda 1), `tools/gitleaks.py`,
+  `tests/unit/test_extraccion_gitleaks.py`, kit.mk/Makefile (recetas tablero/estado), `tarfile` de
+  CPython 3.12 (sondeo de filter="data") · ⚠️ fricción: la trampa de la ronda era documental — el
+  `KeyError` llega ANTES del filtro y un hardlink válido sí se extrae, así que "rechaza enlaces"
+  era falso; resuelto con sondeo directo + prueba positiva que fija el límite exacto
 
 **Trazabilidad del formateo mecánico `2e92535` (criterio 7):** verificado con `git show 2e92535`:
 ese commit —`style(B28): formatear _tabla_sencilla (lint rojo preexistente en main)`— fue
@@ -205,3 +237,15 @@ necesite reescritura.
 `tests/unit/test_extraccion_gitleaks.py` (sin red: doble de `urlretrieve` + sonda de SHA-256).
 Puntos de atención sugeridos: que `descargar` no exponga traza en ningún fallo de extracción, que la
 carpeta de caché quede vacía tras cada fallo (lo comprueba cada prueba) y que el diff no toque `src/`.
+
+**Relevo para el Validador (ronda 2):** misma rama `fix/B35-gitleaks-extraccion`, corrección del
+hallazgo 1 (BLOQUEANTE) y del menor 2 sobre lo ya revisado en `68532c1`; ronda 1 intacta. Commits de
+hoy: `fix/test/docs(B35)`. La `KeyError` del hardlink roto se captura en `descargar`
+(tools/gitleaks.py) junto a las excepciones ya tratadas, sin ampliar a `Exception`; su regresión
+exacta es
+`tests/unit/test_extraccion_gitleaks.py::test_tar_hardlink_con_destino_inexistente_falla_cerrado`
+(comprueba código controlado, instrucciones de B28, ausencia de traza y limpieza completa). El menor
+2 queda cubierto con las pruebas nuevas de symlink absoluto y dispositivo (fallan cerrados sin
+restos) y de hardlink válido (instala: fija la garantía exacta de `filter="data"`, que ya no se
+documenta como "rechaza enlaces" a secas). En verde: `make verificar test secretos` (551 pruebas);
+`git diff main...HEAD -- src/ingesta/fuentes/_tabla_sencilla.py` sigue vacío.
