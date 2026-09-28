@@ -29,11 +29,11 @@ def construir_solicitud(valores: ValoresFormularioOrigen) -> SolicitudAltaOrigen
     tipo = valores.tipo.strip()
     url = valores.url.strip()
     if not nombre:
-        raise ErrorAltaOrigen("nombre: obligatorio")
+        raise ErrorAltaOrigen("alta_error_nombre_obligatorio")
     if not tipo:
-        raise ErrorAltaOrigen("tipo: obligatorio")
+        raise ErrorAltaOrigen("alta_error_tipo_obligatorio")
     if not url:
-        raise ErrorAltaOrigen("url: obligatoria")
+        raise ErrorAltaOrigen("alta_error_url_obligatoria")
     clave = tuple(parte.strip() for parte in valores.clave.split(",") if parte.strip())
     return SolicitudAltaOrigen(
         nombre=nombre,

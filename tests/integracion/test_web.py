@@ -133,6 +133,121 @@ def test_alta_con_destino_csv_sin_carpeta_falla(cliente):
     assert origenes.listar() == []
 
 
+# Un caso por cada camino de validación del alta (criterios 2, 3 y 6 de B23), con el
+# texto localizado que debe verse en cada idioma: ningún mensaje llega ya compuesto
+# desde catálogo/almacenamiento (hallazgo 1, ronda 1).
+CAMINOS_DE_ERROR = [
+    pytest.param(
+        {"nombre": ""},
+        "The name is required.",
+        "El nombre es obligatorio.",
+        id="nombre-vacio",
+    ),
+    pytest.param(
+        {"tipo": ""},
+        "The connector type is required.",
+        "El tipo de conector es obligatorio.",
+        id="tipo-vacio",
+    ),
+    pytest.param({"url": ""}, "The URL is required.", "La URL es obligatoria.", id="url-vacia"),
+    pytest.param(
+        {"tipo": "tipo_inexistente"},
+        "Unknown connector type: “tipo_inexistente”.",
+        "Tipo de conector desconocido: «tipo_inexistente».",
+        id="tipo-desconocido",
+    ),
+    pytest.param(
+        {"configuracion_extraccion": "{no-es-json"},
+        "is not valid JSON",
+        "no es JSON válido",
+        id="json-invalido",
+    ),
+    pytest.param(
+        {"configuracion_extraccion": "[1, 2]"},
+        "must be a JSON object",
+        "debe ser un objeto JSON",
+        id="json-no-objeto",
+    ),
+    pytest.param(
+        {"destino_tipo": "bd_externa"},
+        "Unsupported destination type: “bd_externa”.",
+        "Tipo de destino no soportado: «bd_externa».",
+        id="destino-no-soportado",
+    ),
+    pytest.param(
+        {"destino_tipo": "csv", "destino_carpeta": ""},
+        "needs a local folder",
+        "necesita una carpeta local",
+        id="csv-sin-carpeta",
+    ),
+]
+
+
+@pytest.mark.parametrize(("datos_rotos", "texto_en", "texto_es"), CAMINOS_DE_ERROR)
+def test_cada_error_de_validacion_se_muestra_en_el_idioma_elegido_y_no_crea_nada(
+    cliente, ruta_bd, reloj, datos_rotos, texto_en, texto_es
+):
+    """Criterio 8 de B23: el mensaje del alta sale en el idioma de la sesión —sin
+    mezclas del otro idioma— y la validación fallida no deja origen, destino ni
+    ejecución a medias."""
+    client, origenes, despachador = cliente
+    r_en = client.post("/origenes", data=DATOS_VALIDOS | datos_rotos | {"idioma": "en"})
+    assert r_en.status_code == 400
+    assert texto_en in r_en.text
+    assert texto_es not in r_en.text
+    r_es = client.post("/origenes", data=DATOS_VALIDOS | datos_rotos | {"idioma": "es"})
+    assert r_es.status_code == 400
+    assert texto_es in r_es.text
+    assert texto_en not in r_es.text
+    assert origenes.listar() == []
+    assert despachador.despachos == []
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        assert [d.tipo for d in repo.destinos()] == ["sqlite_interna"]
+
+
+def test_la_pagina_de_error_conserva_los_valores_tecleados_y_el_idioma(cliente):
+    client, _, _ = cliente
+    datos = DATOS_VALIDOS | {
+        "nombre": "Rota",
+        "descripcion": "con descripción",
+        "configuracion_extraccion": "{no-es-json",
+        "idioma": "en",
+    }
+    r = client.post("/origenes", data=datos)
+    assert r.status_code == 400
+    assert 'value="Rota"' in r.text
+    assert 'value="con descripción"' in r.text
+    assert 'name="idioma" value="en"' in r.text
+    assert "Sources" in r.text  # la página de error sigue en el idioma elegido
+
+
+def test_nombre_duplicado_se_rechaza_en_el_idioma_elegido_sin_crear_nada_mas(cliente):
+    client, origenes, despachador = cliente
+    alta = client.post("/origenes", data=DATOS_VALIDOS, follow_redirects=False)
+    assert alta.status_code == 303
+    r_en = client.post("/origenes", data=DATOS_VALIDOS | {"idioma": "en"})
+    assert r_en.status_code == 400
+    assert "collides with the already registered source" in r_en.text
+    r_es = client.post("/origenes", data=DATOS_VALIDOS | {"idioma": "es"})
+    assert r_es.status_code == 400
+    assert "colisiona con el origen ya registrado" in r_es.text
+    assert len(despachador.despachos) == 1  # solo el alta válida despachó
+    assert [o.nombre for o in origenes.listar()] == ["Indicadores"]
+
+
+@pytest.mark.parametrize("idioma", ["es", "en"], ids=str)
+def test_nombre_sin_identificador_derivable_se_rechaza_en_el_idioma_elegido(cliente, idioma):
+    client, origenes, despachador = cliente
+    r = client.post("/origenes", data=DATOS_VALIDOS | {"nombre": "***", "idioma": idioma})
+    assert r.status_code == 400
+    if idioma == "es":
+        assert "no sirve para derivar su tabla de datos" in r.text
+    else:
+        assert "cannot be used to derive its data table" in r.text
+    assert origenes.listar() == []
+    assert despachador.despachos == []
+
+
 def test_bd_externa_no_es_una_opcion_del_formulario(cliente):
     client, _, _ = cliente
     r = client.get("/origenes/nuevo")

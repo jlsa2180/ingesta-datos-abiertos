@@ -16,6 +16,7 @@ from fastapi.templating import Jinja2Templates
 from ingesta.catalogo import (
     TIPOS_DESTINO_DISPONIBLES,
     TIPOS_ORIGEN_DISPONIBLES,
+    ErrorAltaOrigen,
     PuertoOrigenes,
 )
 from ingesta.config import IDIOMAS_DISPONIBLES, resolver_idioma, texto
@@ -24,6 +25,20 @@ from ingesta.nucleo import PuertoDespacho
 from .formularios import ValoresFormularioOrigen, construir_solicitud
 
 _PLANTILLAS = Path(__file__).parent / "plantillas"
+
+
+def _mensaje_de_error(error: ValueError, idioma: str) -> str:
+    """El texto final del error, en el idioma de la sesión (criterio 8 de B23).
+
+    `ErrorAltaOrigen` llega con código estable y parámetros: la plantilla del catálogo
+    del idioma aporta el texto visible y los parámetros se interpolan tal cual (la
+    plantilla Jinja2 los escapará junto al resto del HTML). Cualquier otro `ValueError`
+    del repositorio —no previsto por el formulario— se presenta como mensaje genérico
+    traducido, sin filtrar detalles técnicos ni textos ajenos al idioma elegido.
+    """
+    if isinstance(error, ErrorAltaOrigen):
+        return texto(idioma, error.codigo).format(**error.parametros)
+    return texto(idioma, "alta_error_interno")
 
 
 def crear_app(
@@ -111,7 +126,7 @@ def crear_app(
             contexto = _base(request, idioma)
             contexto.update(
                 valores=valores,
-                error=str(error),
+                error=_mensaje_de_error(error, contexto["idioma"]),
                 tipos=TIPOS_ORIGEN_DISPONIBLES,
                 destinos=TIPOS_DESTINO_DISPONIBLES,
             )

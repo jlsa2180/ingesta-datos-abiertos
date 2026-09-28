@@ -36,6 +36,27 @@ TEXTOS: dict[str, str] = {
     "alta_campo_destino_carpeta": "Local folder of the CSV destination",
     "alta_boton_guardar": "Save and launch the first ingestion",
     "alta_error_generico": "The source could not be registered",
+    # -- sign-up validation: these message templates receive the {tipo}, {destino},
+    #    {detalle}, {nombre} and {existente} parameters from ErrorAltaOrigen
+    "alta_error_nombre_obligatorio": "The name is required.",
+    "alta_error_tipo_obligatorio": "The connector type is required.",
+    "alta_error_url_obligatoria": "The URL is required.",
+    "alta_error_tipo_desconocido": "Unknown connector type: “{tipo}”.",
+    "alta_error_configuracion_json_invalido": (
+        "The extraction configuration is not valid JSON ({detalle})."
+    ),
+    "alta_error_configuracion_no_objeto": (
+        "The extraction configuration must be a JSON object (key/value)."
+    ),
+    "alta_error_destino_no_soportado": "Unsupported destination type: “{destino}”.",
+    "alta_error_destino_csv_sin_carpeta": "The CSV destination needs a local folder.",
+    "alta_error_nombre_colisiona": (
+        "The name “{nombre}” collides with the already registered source “{existente}”."
+    ),
+    "alta_error_nombre_no_normalizable": (
+        "The name “{nombre}” cannot be used to derive its data table; try letters or digits."
+    ),
+    "alta_error_interno": "An unexpected error occurred while registering the source.",
     "tipo_json_api": "JSON API",
     "tipo_ckan": "CKAN portal",
     "tipo_archivo_csv": "CSV file",

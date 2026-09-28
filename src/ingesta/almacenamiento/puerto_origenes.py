@@ -19,7 +19,8 @@ from ingesta.catalogo import (
     validar_configuracion_extraccion,
 )
 
-from .modelos import OrigenRegistro
+from .identificadores import normalizar_identificador
+from .modelos import ErrorNombreColisiona, OrigenRegistro
 from .repositorio import Repositorio
 
 
@@ -30,6 +31,9 @@ class RepositorioOrigenes:
     existe uno ya registrado con esa carpeta, se registra antes del origen; si el alta
     del origen falla después (p. ej. nombre duplicado), ese destino csv queda disponible
     para un intento posterior con la misma carpeta en vez de perderse.
+
+    Los rechazos del formulario salen como `ErrorAltaOrigen` con código estable de i18n
+    (criterio 8 de B23): aquí no se compone ningún texto visible.
     """
 
     def __init__(self, repositorio_fabrica: Callable[[], Repositorio]) -> None:
@@ -41,30 +45,45 @@ class RepositorioOrigenes:
 
     def dar_de_alta(self, solicitud: SolicitudAltaOrigen) -> ResumenOrigen:
         if solicitud.tipo not in TIPOS_ORIGEN_DISPONIBLES:
-            raise ErrorAltaOrigen(f"tipo: conector desconocido {solicitud.tipo!r}")
+            raise ErrorAltaOrigen("alta_error_tipo_desconocido", tipo=solicitud.tipo)
         configuracion = validar_configuracion_extraccion(solicitud.configuracion_extraccion_json)
+        # antes de crear destino alguno: un nombre del que no se puede derivar tabla o
+        # carpeta nunca llegará a registrarse
+        try:
+            normalizar_identificador(solicitud.nombre)
+        except ValueError:
+            raise ErrorAltaOrigen(
+                "alta_error_nombre_no_normalizable", nombre=solicitud.nombre
+            ) from None
         with self._fabrica() as repo:
             destino_id = self._resolver_destino(repo, solicitud.destino)
-            origen = repo.crear_origen(
-                solicitud.nombre,
-                solicitud.tipo,
-                url=solicitud.url,
-                descripcion=solicitud.descripcion,
-                configuracion_extraccion=configuracion,
-                politica_versiones=solicitud.politica_versiones,
-                destino_id=destino_id,
-                clave=solicitud.clave,
-            )
+            try:
+                origen = repo.crear_origen(
+                    solicitud.nombre,
+                    solicitud.tipo,
+                    url=solicitud.url,
+                    descripcion=solicitud.descripcion,
+                    configuracion_extraccion=configuracion,
+                    politica_versiones=solicitud.politica_versiones,
+                    destino_id=destino_id,
+                    clave=solicitud.clave,
+                )
+            except ErrorNombreColisiona as error:
+                raise ErrorAltaOrigen(
+                    "alta_error_nombre_colisiona",
+                    nombre=error.nombre,
+                    existente=error.existente,
+                ) from error
             return self._resumen(repo, origen)
 
     def _resolver_destino(self, repo: Repositorio, destino: SolicitudDestino) -> str:
         if destino.tipo not in TIPOS_DESTINO_DISPONIBLES:
-            raise ErrorAltaOrigen(f"destino: tipo no soportado {destino.tipo!r}")
+            raise ErrorAltaOrigen("alta_error_destino_no_soportado", destino=destino.tipo)
         if destino.tipo == "sqlite_interna":
             return repo.destino_por_defecto().id
         carpeta = (destino.carpeta or "").strip()
         if not carpeta:
-            raise ErrorAltaOrigen("destino: el destino csv necesita una carpeta")
+            raise ErrorAltaOrigen("alta_error_destino_csv_sin_carpeta")
         for existente in repo.destinos():
             if existente.tipo == "csv" and existente.configuracion.get("carpeta") == carpeta:
                 return existente.id

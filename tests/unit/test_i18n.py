@@ -66,6 +66,28 @@ def test_resolver_idioma_desconocido_o_ausente_cae_al_por_defecto():
     assert resolver_idioma("fr") == IDIOMA_POR_DEFECTO
 
 
+# Módulos que lanzan `ErrorAltaOrigen` con un código estable (criterio 8 de B23): el
+# código es una clave de catálogo, así que si alguno falta aquí la web fallaría con 500.
+_FUENTES_DE_CODIGOS_DE_ERROR = [
+    Path(__file__).parents[2] / "src" / "ingesta" / "catalogo" / "origenes.py",
+    Path(__file__).parents[2] / "src" / "ingesta" / "almacenamiento" / "puerto_origenes.py",
+    Path(__file__).parents[2] / "src" / "ingesta" / "web" / "formularios.py",
+]
+_CODIGO_ERROR_ALTA = re.compile(r'ErrorAltaOrigen\(\s*"([a-z0-9_]+)"')
+
+
+def test_todos_los_codigos_de_error_del_alta_existen_en_ambos_catalogos():
+    codigos = {
+        coincidencia
+        for ruta in _FUENTES_DE_CODIGOS_DE_ERROR
+        for coincidencia in _CODIGO_ERROR_ALTA.findall(ruta.read_text(encoding="utf-8"))
+    }
+    assert codigos, "no se encontró ningún código de ErrorAltaOrigen: ¿cambió la sintaxis?"
+    for codigo in sorted(codigos):
+        assert codigo in es.TEXTOS, f"el código de alta {codigo} no está en el catálogo es"
+        assert codigo in en.TEXTOS, f"el código de alta {codigo} no está en el catálogo en"
+
+
 def _plantillas_html() -> list[Path]:
     return sorted(_PLANTILLAS.glob("*.html"))
 

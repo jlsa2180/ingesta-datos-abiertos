@@ -20,14 +20,32 @@ def test_configuracion_json_valido_se_conserva_intacta():
 
 
 def test_configuracion_json_invalido_falla_antes_de_nada():
-    with pytest.raises(ErrorAltaOrigen, match="JSON inválido"):
+    with pytest.raises(ErrorAltaOrigen) as capturada:
         validar_configuracion_extraccion("{no-es-json")
+    assert capturada.value.codigo == "alta_error_configuracion_json_invalido"
+    assert "detalle" in capturada.value.parametros  # diagnóstico técnico de la librería json
 
 
 @pytest.mark.parametrize("valor", ["[1, 2, 3]", "42", '"texto"', "null"])
 def test_configuracion_que_no_es_un_objeto_falla(valor):
-    with pytest.raises(ErrorAltaOrigen, match="objeto JSON"):
+    with pytest.raises(ErrorAltaOrigen) as capturada:
         validar_configuracion_extraccion(valor)
+    assert capturada.value.codigo == "alta_error_configuracion_no_objeto"
+    assert capturada.value.parametros == {}
+
+
+def test_los_errores_son_estructurados_sin_texto_visible_ni_de_idioma():
+    """Criterio 8 de B23: el error lleva un código estable, no una frase ya compuesta.
+
+    Ni `catalogo` ni `almacenamiento` conocen idiomas: los códigos son claves de los
+    catálogos i18n (su existencia allí se comprueba en `tests/unit/test_i18n.py`) y la
+    web es quien resuelve el texto en el idioma de la sesión.
+    """
+    with pytest.raises(ErrorAltaOrigen) as capturada:
+        validar_configuracion_extraccion("[1]")
+    codigo = capturada.value.codigo
+    assert codigo == codigo.lower() and " " not in codigo
+    assert all(" " not in clave for clave in capturada.value.parametros)
 
 
 def test_estado_sin_ejecuciones_es_nunca_ejecutado():

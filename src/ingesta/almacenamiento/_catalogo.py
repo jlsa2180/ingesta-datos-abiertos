@@ -15,6 +15,7 @@ from .modelos import (
     CampoRegistro,
     CarpetaRegistro,
     DestinoRegistro,
+    ErrorNombreColisiona,
     OrigenRegistro,
 )
 
@@ -124,23 +125,29 @@ class MixinCatalogo:
             for fila in self._conexion.execute("SELECT nombre FROM origen"):
                 forma_existente = normalizar_identificador(fila["nombre"])
                 if forma_existente == forma:
-                    raise ValueError(
+                    raise ErrorNombreColisiona(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: "
-                        f"ambos normalizan a {forma!r} y compartirían tabla y carpeta"
+                        f"ambos normalizan a {forma!r} y compartirían tabla y carpeta",
+                        nombre=nombre,
+                        existente=fila["nombre"],
                     )
                 # el sufijo del histórico está reservado: en cualquiera de los dos órdenes
                 # de creación, la tabla de datos de uno sería la histórica del otro
                 if forma == forma_existente + SUFIJO_HISTORICO:
-                    raise ValueError(
+                    raise ErrorNombreColisiona(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: su "
                         f"tabla de datos sería la tabla histórica reservada de aquel "
-                        f"({tabla_historico(fila['nombre'])!r})"
+                        f"({tabla_historico(fila['nombre'])!r})",
+                        nombre=nombre,
+                        existente=fila["nombre"],
                     )
                 if forma_existente == forma + SUFIJO_HISTORICO:
-                    raise ValueError(
+                    raise ErrorNombreColisiona(
                         f"El origen {nombre!r} colisiona con el origen {fila['nombre']!r}: su "
                         f"tabla histórica ({tabla_historico(nombre)!r}) es la tabla de datos "
-                        "de aquel; el sufijo __historico está reservado"
+                        "de aquel; el sufijo __historico está reservado",
+                        nombre=nombre,
+                        existente=fila["nombre"],
                     )
             self._conexion.execute(
                 """INSERT INTO origen (id, nombre, descripcion, carpeta_id, tipo, url,

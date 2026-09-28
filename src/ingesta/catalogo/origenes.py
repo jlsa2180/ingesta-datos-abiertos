@@ -25,12 +25,22 @@ _ESTADOS_POR_RESULTADO = {
 
 
 class ErrorAltaOrigen(ValueError):
-    """El alta de un origen no puede completarse; el mensaje explica qué falló.
+    """El alta de un origen no puede completarse; ``codigo`` explica cuál fue el motivo.
+
+    No transporta texto de usuario: ``codigo`` es una clave estable de los catálogos i18n
+    y ``parametros`` aporta los valores para interpolar en la plantilla de cada idioma,
+    que resuelve `web` al presentar el error (criterio 8 de B23). Así ni `catalogo` ni
+    `almacenamiento` conocen idioma alguno.
 
     Se lanza siempre antes de escribir nada en el catálogo y antes de cualquier HTTP
     (criterio 6 de B23): tipo de conector desconocido, JSON de configuración inválido o
     destino no soportado.
     """
+
+    def __init__(self, codigo: str, /, **parametros: str) -> None:
+        super().__init__(codigo)
+        self.codigo = codigo
+        self.parametros: dict[str, str] = {clave: str(valor) for clave, valor in parametros.items()}
 
 
 @dataclass(frozen=True)
@@ -97,9 +107,13 @@ def validar_configuracion_extraccion(texto: str) -> dict:
     try:
         valor = json.loads(texto)
     except json.JSONDecodeError as error:
-        raise ErrorAltaOrigen(f"configuracion_extraccion: JSON inválido ({error})") from None
+        # ``detalle`` es el diagnóstico técnico de la librería json (en inglés, igual que
+        # cualquier mensaje de excepción de Python), no un texto de interfaz nuestro.
+        raise ErrorAltaOrigen(
+            "alta_error_configuracion_json_invalido", detalle=str(error)
+        ) from None
     if not isinstance(valor, dict):
-        raise ErrorAltaOrigen("configuracion_extraccion: debe ser un objeto JSON (clave/valor)")
+        raise ErrorAltaOrigen("alta_error_configuracion_no_objeto")
     return valor
 
 

@@ -13,6 +13,20 @@ TIPOS_EJECUCION = ("programada", "manual")
 RESULTADOS_EJECUCION = ("ok", "ok_sin_cambios", "ok_con_cambios", "error")
 
 
+class ErrorNombreColisiona(ValueError):
+    """Dos orígenes compartirían tabla o carpeta al normalizar sus nombres.
+
+    El texto de la excepción es interno de `almacenamiento`; quien la presente a una
+    persona (p. ej. `RepositorioOrigenes` ante la web) usa los atributos ``nombre`` y
+    ``existente``, no el mensaje (criterio 8 de B23: nada de texto por idioma aquí).
+    """
+
+    def __init__(self, mensaje: str, *, nombre: str, existente: str) -> None:
+        super().__init__(mensaje)
+        self.nombre = nombre
+        self.existente = existente
+
+
 @dataclass(frozen=True)
 class FilaDatos:
     """Una fila ingerida: clave canónica, hash de fila y valores por columna técnica."""
