@@ -1,6 +1,6 @@
 # B35 — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28
 
-ESTADO: En revisión
+ESTADO: En curso
 TIPO: defecto
 FASE: F01
 PRIORIDAD: 11
