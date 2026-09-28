@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B23** — Web local mínima: registrar y listar orígenes · ronda 2
+- —
 
 ## Bloqueadas
 
@@ -23,19 +23,20 @@
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
 - **B28** — Realojar el escaneo de secretos (gitleaks) tras retirar pre-commit en B19
+- **B23** — Web local mínima: registrar y listar orígenes
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 60 % / 10 % |
-| Semáforo (SPI) | 🟢 6.30 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-29 (-6 d) |
+| Avance F01 (trabajo / tiempo) | 65 % / 10 % |
+| Semáforo (SPI) | 🟢 6.83 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-25 (-10 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 35 % |
+| Retrabajo (tarjetas con >1 ronda) | 38 % |
 | Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 6 (3) |
 
@@ -45,7 +46,7 @@
 
 ## Avisos
 
-- ninguno
+- ⚠️ 10 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
