@@ -1,13 +1,13 @@
 # B23 — Web local mínima: registrar y listar orígenes
 
-ESTADO: En revisión
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 10
 CUBRE: O2, NFR2
 PRUEBAS: P05
 RESPONSABLE: Desarrollador
-MODELO: Claude Sonnet 5
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
 INICIO: 2026-09-27
 CIERRE: —

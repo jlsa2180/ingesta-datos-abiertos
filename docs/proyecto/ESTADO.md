@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- —
+- **B23** — Web local mínima: registrar y listar orígenes · GLM 5.3 Flash · desde 2026-09-27 · [tarjeta](tarjetas/B23-web-local-minima-registrar-y-listar-origenes.md)
 
 ## En revisión
 
-- **B23** — Web local mínima: registrar y listar orígenes · ronda 1
+- —
 
 ## Bloqueadas
 
