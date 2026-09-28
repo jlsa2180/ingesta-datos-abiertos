@@ -1,19 +1,16 @@
 # Scheduler por origen (B22): exactamente un trabajo persistido por origen activo, con id
 # estable `ingesta:<origen_id>`, reconciliado contra el catálogo al arrancar. El trabajo
 # persiste solo una función por ruta de importación y argumentos primitivos: las
-# dependencias de ejecución (repositorio y factoría de fuentes) las registra el proceso
-# antes de arrancar y se resuelven al disparar. Sin SQL ni HTTP directo (lo hace cumplir
-# el atlas): el SQL lo ve a través de `Repositorio` y el job store por `PuertoTrabajos`.
+# dependencias de ejecución (fábrica de conexiones y factoría de fuentes) las registra el
+# proceso antes de arrancar y se resuelven al disparar, con conexión dedicada por
+# operación y por ejecución (B36). Sin SQL ni HTTP directo (lo hace cumplir el atlas): el
+# SQL lo ve a través de `Repositorio` y el job store por `PuertoTrabajos` (nucleo/trabajos.py).
 
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
-from typing import Protocol
-
-from apscheduler.jobstores.base import JobLookupError
-from apscheduler.schedulers.base import BaseScheduler
-from apscheduler.triggers.interval import IntervalTrigger
+from typing import TYPE_CHECKING
 
 from ingesta.almacenamiento import OrigenRegistro, Repositorio
 from ingesta.config import (
@@ -24,6 +21,9 @@ from ingesta.config import (
 )
 
 from .ejecutor import Fuente, ejecutar_ingesta
+
+if TYPE_CHECKING:
+    from .trabajos import PuertoTrabajos  # solo tipado: la dependencia real va hacia aquí
 
 REGISTRO = logging.getLogger(__name__)
 
@@ -38,15 +38,21 @@ def id_trabajo(origen_id: str) -> str:
 # -- dependencias de ejecución por proceso ----------------------------------------------
 # El job store solo serializa ruta de función y primitivos; si un trabajo guardara el
 # Repositorio o un conector, se pickle-aría una conexión abierta. La composición de cada
-# proceso registra sus dependencias antes de iniciar el scheduler (criterio 5).
+# proceso registra sus dependencias antes de arrancar el scheduler (criterio 5).
 
 
 @dataclass(frozen=True)
 class DependenciasEjecucion:
-    """Lo que un proceso vivo aporta a los trabajos programados de su cometido."""
+    """Lo que un proceso vivo aporta a los trabajos programados de su cometido.
 
-    repositorio: Repositorio
-    factoria_fuentes: Callable[[OrigenRegistro], Fuente]
+    ``repositorio_fabrica`` devuelve una conexión nueva y dedicada para cada ejecución:
+    el hilo del executor del scheduler no es el que compuso la aplicación y sqlite3 solo
+    deja usar una conexión desde el hilo que la creó. ``factoria_fuentes`` recibe esa
+    misma conexión para que un conector que hable con el catálogo no cruce de hilo.
+    """
+
+    repositorio_fabrica: Callable[[], Repositorio]
+    factoria_fuentes: Callable[[OrigenRegistro, Repositorio], Fuente]
 
 
 _REGISTRO_DEPENDENCIAS: dict[str, DependenciasEjecucion] = {}
@@ -85,108 +91,26 @@ class FuentePerezosa:
 def ejecutar_ingesta_programada(clave_dependencias: str, origen_id: str) -> None:
     """Punto de entrada del trabajo persistido: función importable, argumentos primitivos.
 
-    Resuelve las dependencias registradas en este proceso, el origen vigente y su
+    Resuelve las dependencias registradas en este proceso, abre la conexión dedicada de
+    esta ejecución (nunca una compartida entre hilos), resuelve el origen vigente y su
     conector, e invoca exactamente una vez ``ejecutar_ingesta(..., tipo="programada")``
-    (criterio 6). Si el origen ya no existe, la excepción sube al scheduler, que la
-    comunica por su log/eventos sin secretos (criterio 7): el trabajo no se elimina ni
-    afecta a los demás; la reconciliación retirará ese huérfano en el próximo arranque.
+    (criterio 6); la conexión se cierra siempre, también ante fallo. Si el origen ya no
+    existe, la excepción sube al scheduler, que la comunica por su log/eventos sin
+    secretos (criterio 7): el trabajo no se elimina ni afecta a los demás; la
+    reconciliación retirará ese huérfano en el próximo arranque.
     """
     dependencias = dependencias_registradas(clave_dependencias)
-    origen = dependencias.repositorio.origen(origen_id)  # KeyError: sube al scheduler
-    ejecutar_ingesta(
-        dependencias.repositorio,
-        origen,
-        FuentePerezosa(dependencias.factoria_fuentes),
-        tipo="programada",
-    )
-
-
-# -- puerto de trabajos -------------------------------------------------------------------
-
-
-class PuertoTrabajos(Protocol):
-    """Lo que el programador le pide al job store/scheduler, sin conocer APScheduler.
-
-    ``start`` arranca sin aceptar disparos y ``reanudar`` los acepta: la reconciliación
-    (criterio 4) ocurre entre ambos. ``añadir`` crea o reemplaza; ``intervalo`` devuelve
-    los segundos del disparo periódico vigente o ``None`` si el trabajo no existe;
-    ``quitar`` es idempotente. La composición aporta ``TrabajosApscheduler``; las pruebas
-    un doble con reloj falso que dispara bajo demanda, sin esperas.
-    """
-
-    def start(self) -> None: ...
-    def reanudar(self) -> None: ...
-    def close(self) -> None: ...
-    def añadir(self, id_trabajo: str, intervalo_segundos: int) -> None: ...
-    def quitar(self, id_trabajo: str) -> None: ...
-    def intervalo(self, id_trabajo: str) -> int | None: ...
-    def ids(self) -> set[str]: ...
-
-
-class TrabajosApscheduler:
-    """Adaptación de un scheduler APScheduler 3.x real al ``PuertoTrabajos``.
-
-    ``scheduler`` llega montado con el job store persistente que componga el proceso
-    (``AlmacenTrabajosSQLite``); este adaptador solo traduce altas, bajas y consulta de
-    intervalos. Política de ejecución (criterio 6): ``max_instances=1`` por origen (sin
-    solapamientos), ``coalesce=True`` (vencimientos acumulados, una ejecución) y
-    ``misfire_gracia`` en segundos leído de ``Configuracion`` por la composición — nada
-    de umbrales en duro (NFR6).
-    """
-
-    def __init__(
-        self,
-        scheduler: BaseScheduler,
-        clave_dependencias: str,
-        *,
-        misfire_gracia: int,
-    ) -> None:
-        self._scheduler = scheduler
-        self._clave = clave_dependencias
-        self._misfire_gracia = misfire_gracia
-
-    def start(self) -> None:
-        self._scheduler.start(paused=True)
-
-    def reanudar(self) -> None:
-        self._scheduler.resume()
-
-    def close(self) -> None:
-        self._scheduler.shutdown(wait=False)
-
-    def añadir(self, id_trabajo: str, intervalo_segundos: int) -> None:
-        self._scheduler.add_job(
-            ejecutar_ingesta_programada,
-            "interval",
-            seconds=intervalo_segundos,
-            kwargs={
-                "clave_dependencias": self._clave,
-                "origen_id": id_trabajo.removeprefix(PREFIJO_TRABAJO),
-            },
-            id=id_trabajo,
-            replace_existing=True,  # mismo id → reemplazo idempotente, sin duplicados
-            max_instances=1,
-            coalesce=True,
-            misfire_grace_time=self._misfire_gracia,
+    repositorio = dependencias.repositorio_fabrica()
+    try:
+        origen = repositorio.origen(origen_id)  # KeyError: sube al scheduler
+        ejecutar_ingesta(
+            repositorio,
+            origen,
+            FuentePerezosa(lambda o: dependencias.factoria_fuentes(o, repositorio)),
+            tipo="programada",
         )
-
-    def quitar(self, id_trabajo: str) -> None:
-        # ya no existe también vale: quitar es idempotente
-        with suppress(JobLookupError):
-            self._scheduler.remove_job(id_trabajo)
-
-    def intervalo(self, id_trabajo: str) -> int | None:
-        job = self._scheduler.get_job(id_trabajo)
-        if job is None:
-            return None
-        if not isinstance(job.trigger, IntervalTrigger):
-            raise TypeError(
-                f"El trabajo {id_trabajo!r} no es de intervalo: {type(job.trigger).__name__}"
-            )
-        return int(job.trigger.interval_length)
-
-    def ids(self) -> set[str]:
-        return {job.id for job in self._scheduler.get_jobs()}
+    finally:
+        repositorio.close()
 
 
 # -- programador --------------------------------------------------------------------------
@@ -222,21 +146,27 @@ class Programador:
       vigentes (inclusivos) antes de tocar el catálogo; si el job store falla después,
       compensan restaurando el estado previo del origen: el catálogo nunca anuncia una
       programación que no pueda reconciliarse (criterio 2, orden documentado en cada uno).
+    - Propiedad de conexiones (B36): como el ``Despachador``, abre una conexión nueva y
+      dedicada por operación y por ejecución de trabajo (``repositorio_fabrica``) y la
+      cierra al terminar. Ninguna conexión cruza de hilo: ni la del hilo que compuso la
+      aplicación (ciclo de vida ASGI, sea uvicorn o ``TestClient``) ni la de otros hilos
+      del executor del scheduler. ``cerrar`` es idempotente y debe preceder al cierre del
+      job store y del repositorio (orden único de apagado de la composición).
     """
 
     def __init__(
         self,
         *,
-        repositorio: Repositorio,
-        factoria_fuentes: Callable[[OrigenRegistro], Fuente],
-        trabajos: PuertoTrabajos,
+        repositorio_fabrica: Callable[[], Repositorio],
+        factoria_fuentes: Callable[[OrigenRegistro, Repositorio], Fuente],
+        trabajos: "PuertoTrabajos",
         clave_dependencias: str,
     ) -> None:
-        self._repositorio = repositorio
+        self._repositorio_fabrica = repositorio_fabrica
         self._trabajos = trabajos
         self._clave = clave_dependencias
         self._dependencias = DependenciasEjecucion(
-            repositorio=repositorio, factoria_fuentes=factoria_fuentes
+            repositorio_fabrica=repositorio_fabrica, factoria_fuentes=factoria_fuentes
         )
 
     def iniciar(self) -> ResumenSincronizacion:
@@ -257,7 +187,10 @@ class Programador:
         return resumen
 
     def cerrar(self) -> None:
-        """Apaga el puerto de trabajos; la BD conserva los trabajos para el próximo arranque."""
+        """Apaga el puerto de trabajos (idempotente); la BD conserva los trabajos para el
+        próximo arranque. Es el paso «detener y esperar al scheduler» del orden único de
+        apagado: el job store y el repositorio se cierran después.
+        """
         self._trabajos.close()
 
     def sincronizar(self) -> ResumenSincronizacion:
@@ -269,12 +202,19 @@ class Programador:
         conflicto —frecuencia ausente, no canónica o fuera de los límites vigentes— no
         bloquea a los demás: queda en ``descartadas`` y en el log.
         """
-        limites = leer_limites_frecuencia(self._repositorio.configuracion)
+        repositorio = self._repositorio_fabrica()
+        try:
+            return self._sincronizar_con(repositorio)
+        finally:
+            repositorio.close()
+
+    def _sincronizar_con(self, repositorio: Repositorio) -> ResumenSincronizacion:
+        limites = leer_limites_frecuencia(repositorio.configuracion)
         altas: list[str] = []
         reprogramadas: list[str] = []
         descartadas: list[tuple[str, str]] = []
         ids_esperados: set[str] = set()
-        for origen in self._repositorio.origenes():
+        for origen in repositorio.origenes():
             if not origen.programacion_activa:
                 continue
             trabajo = id_trabajo(origen.id)
@@ -313,43 +253,52 @@ class Programador:
         límites vigentes (inclusivos) —sin escribir nada—, luego se confirma el catálogo
         y por último se ajusta el trabajo; si el job store falla, se compensa restaurando
         ``programacion_activa``/``frecuencia`` previas, de modo que el catálogo no quede
-        anunciando una programación que no pueda reconciliarse.
+        anunciando una programación que no pueda reconciliarse. La conexión es dedicada
+        a esta llamada y se cierra siempre.
         """
         intervalo = entero_positivo("frecuencia", frecuencia)
-        limites = leer_limites_frecuencia(self._repositorio.configuracion)
-        validar_intervalo_frecuencia(intervalo, limites)
-        origen = self._repositorio.origen(origen_id)
-        previa = (origen.programacion_activa, origen.frecuencia)
-        nuevo = self._repositorio.cambiar_programacion(
-            origen_id,
-            programacion_activa=True,
-            frecuencia=frecuencia_canonica("frecuencia", frecuencia),
-        )
+        repositorio = self._repositorio_fabrica()
         try:
-            self._ajustar_trabajo(nuevo)
-        except BaseException:
-            self._compensar(origen_id, previa)
-            raise
-        return nuevo
+            limites = leer_limites_frecuencia(repositorio.configuracion)
+            validar_intervalo_frecuencia(intervalo, limites)
+            origen = repositorio.origen(origen_id)
+            previa = (origen.programacion_activa, origen.frecuencia)
+            nuevo = repositorio.cambiar_programacion(
+                origen_id,
+                programacion_activa=True,
+                frecuencia=frecuencia_canonica("frecuencia", frecuencia),
+            )
+            try:
+                self._ajustar_trabajo(nuevo)
+            except BaseException:
+                self._compensar(origen_id, previa)
+                raise
+            return nuevo
+        finally:
+            repositorio.close()
 
     def pausar(self, origen_id: str) -> OrigenRegistro:
         """Deja el origen inactivo y retira su trabajo; idempotente (criterio 3).
 
         Mismo orden que ``programar`` con su compensación: catálogo primero, trabajo
         después; si el job store falla, el origen vuelve a estar activo para que ambos
-        lados sigan contando la misma historia.
+        lados sigan contando la misma historia. La conexión es dedicada a esta llamada.
         """
-        origen = self._repositorio.origen(origen_id)
-        previa = (origen.programacion_activa, origen.frecuencia)
-        nuevo = self._repositorio.cambiar_programacion(
-            origen_id, programacion_activa=False, frecuencia=origen.frecuencia
-        )
+        repositorio = self._repositorio_fabrica()
         try:
-            self._trabajos.quitar(id_trabajo(origen_id))
-        except BaseException:
-            self._compensar(origen_id, previa)
-            raise
-        return nuevo
+            origen = repositorio.origen(origen_id)
+            previa = (origen.programacion_activa, origen.frecuencia)
+            nuevo = repositorio.cambiar_programacion(
+                origen_id, programacion_activa=False, frecuencia=origen.frecuencia
+            )
+            try:
+                self._trabajos.quitar(id_trabajo(origen_id))
+            except BaseException:
+                self._compensar(origen_id, previa)
+                raise
+            return nuevo
+        finally:
+            repositorio.close()
 
     def reactivar(self, origen_id: str) -> OrigenRegistro:
         """Reprograma un origen pausado con su frecuencia guardada, validada hoy (criterio 2).
@@ -357,7 +306,8 @@ class Programador:
         Si los límites cambiaron mientras estaba pausado y su frecuencia ya no cabe, se
         rechaza sin tocar nada: el origen sigue pausado hasta una ``programar`` explícita.
         """
-        origen = self._repositorio.origen(origen_id)
+        with self._repositorio_fabrica() as repositorio:
+            origen = repositorio.origen(origen_id)
         if origen.frecuencia is None:
             raise ValueError(
                 f"El origen {origen.nombre!r} no tiene frecuencia guardada: usa programar()"
@@ -376,9 +326,10 @@ class Programador:
     def _compensar(self, origen_id: str, previa: tuple[bool, str | None]) -> None:
         """Restaura la programación previa del origen si el job store falló a posteriori."""
         try:
-            self._repositorio.cambiar_programacion(
-                origen_id, programacion_activa=previa[0], frecuencia=previa[1]
-            )
+            with self._repositorio_fabrica() as repositorio:
+                repositorio.cambiar_programacion(
+                    origen_id, programacion_activa=previa[0], frecuencia=previa[1]
+                )
         except Exception:
             # el error original del job store sigue siendo la causa: no lo enmascares
             REGISTRO.exception("La compensación del origen %s también falló", origen_id)
