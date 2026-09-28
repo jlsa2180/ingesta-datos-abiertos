@@ -19,6 +19,7 @@
 ## Siguientes en Listo
 
 - **B35** — bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 · prioridad 11
+- **B36** — Robustecer composición y cierre del programador · prioridad 12
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -29,9 +30,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 65 % / 10 % |
-| Semáforo (SPI) | 🟢 6.83 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-25 (-10 d) |
+| Avance F01 (trabajo / tiempo) | 62 % / 10 % |
+| Semáforo (SPI) | 🟢 6.50 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-29 (-6 d) |
 | Throughput (media 4 sem.) | 1.8 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
@@ -46,13 +47,13 @@
 
 ## Avisos
 
-- ⚠️ 10 commit(s) de main sin respaldar en 'origin': `make respaldo`
+- ninguno
 
 ## Siguientes IDs libres
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B36 |
+| Tarjeta | B37 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |

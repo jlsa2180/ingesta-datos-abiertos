@@ -11,11 +11,12 @@
 
 —
 
-## Listo (1/5)
+## Listo (2/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B35](tarjetas/B35-bug-robustecer-extraccion-de-gitleaks-y-trazar-for.md) | bug: Robustecer extracción de gitleaks y trazar formateo mecánico de B28 | defecto | F01 | NFR5 | — | — | 2026-09-27 | — | — |  |
+| [B36](tarjetas/B36-robustecer-composicion-y-cierre-del-programador.md) | Robustecer composición y cierre del programador | tecnica | F01 | — | — | — | 2026-09-27 | — | — |  |
 
 ## Backlog (13)
 
