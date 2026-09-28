@@ -1,6 +1,6 @@
 # B24 — Historial de ejecuciones consultable
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 11
@@ -103,9 +103,25 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: historial de ejecuciones consultable desde la web: `GET
+  /origenes/{id}/ejecuciones` lista todas las ejecuciones del origen (en curso incluidas),
+  de la más reciente a la más antigua, con tipo, inicio, fin, duración y resultado, con
+  filtro cerrado por resultado (`ok`, `ok_sin_cambios`, `ok_con_cambios`, `error`) y por
+  en curso; `GET /origenes/{id}/ejecuciones/{ejecucion_id}` muestra el detalle con inicio,
+  fin, duración, tipo, resultado, filas nuevas/cambiadas/eliminadas y el error tal como lo
+  escribió la ejecución. El listado de orígenes enlaza al historial; todo en español e
+  inglés.
+- Impacto en comportamiento: filtro desconocido responde 400 legible; origen, ejecución o
+  combinación origen/ejecución inexistente responde 404 sin revelar ejecuciones de otro
+  origen; la consulta es de solo lectura (DTO inmutables vía el nuevo puerto
+  `PuertoEjecuciones` de `catalogo`, implementado por `RepositorioEjecuciones` de
+  `almacenamiento` con consulta SQLite parametrizada). `crear_app` exige ahora el
+  parámetro `ejecuciones` (actualizados todos los llamadores). P10 implementado en
+  `tests/e2e/test_historial.py` con repositorio real.
+- Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/almacenamiento.md,
+  subsistemas/web.md · INTERFACES API-web-rutas-ejecuciones, INTF-catalogo-ejecuciones,
+  API-web-crear-app, API-almacenamiento-repositorio, API-web-rutas-origenes · ninguno
+  (CONTRATOS sin cambios: la consulta no añade invariantes de persistencia)
 
 ## Notas
 
@@ -115,3 +131,7 @@ Veredicto: pendiente
 - 2026-09-28 · Coordinador · brief completado tras B23/B36; dependencias satisfechas y tarjeta en
   Listo como siguiente prioridad de F01. Se mantiene fuera la recuperación de ejecuciones huérfanas
   anotada en B20, porque exige decidir una política distinta de la consulta P10.
+- 2026-09-28 · Desarrollador (GLM 5.3 Flash) · puerto, adaptador, rutas web y P10 completados;
+  `make verificar test secretos` en verde. Nota para el Coordinador: `docs/atlas/INTERFACES.md`
+  superaba ya las ~250 líneas antes de B24 (293); ahora 358. Propongo partirlo por subsistema
+  (`interfaces/<subsistema>.md`) en una tarjeta de atlas propia, como prevé su encabezado.
