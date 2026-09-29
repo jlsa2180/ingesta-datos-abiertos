@@ -153,9 +153,12 @@ class RepositorioBundle:
     ) -> ResumenImportacion:
         carpeta_local = dict(plan.local_carpeta_de)
         for carpeta in plan.altas_carpeta:  # ancestros primero: el padre ya está resuelto
-            padre = (
-                carpeta_local.get(carpeta.carpeta_padre_id) if carpeta.carpeta_padre_id else None
-            )
+            if carpeta.carpeta_padre_id is None:
+                padre = None
+            else:
+                # el plan solo da de alta con el padre ya local: reutilizado (viene en
+                # local_carpeta_de) o alta previa de este mismo bucle; nunca una raíz
+                padre = carpeta_local[carpeta.carpeta_padre_id]
             carpeta_local[carpeta.id] = self._insertar_carpeta(repo, carpeta, padre)
         destino_local = dict(plan.local_destino_de)
         for destino in plan.altas_destino:

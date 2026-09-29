@@ -69,11 +69,15 @@ def planificar(repo: Repositorio, datos: BundleDatos) -> _Plan:
     canónica bajo el mismo padre (la regla de hermanas de B16). Conflictos: orígenes
     cuyo nombre normalizado choca con uno existente u ocupa su tabla histórica
     reservada (las mismas reglas de `crear_origen`), o con otro origen del propio
-    bundle. Todo lo demás se daría de alta.
+    bundle; y destinos cuyo nombre ya existe aquí con otra configuración (el UNIQUE
+    de destino.nombre; B15 no fusiona ni renombra). Un hijo de una carpeta que sea
+    alta es alta bajo ese mismo padre lógico: la búsqueda de compatibles solo procede
+    con el padre ya resuelto a local. Todo lo demás se daría de alta.
     """
     reutilizaciones: list[ReutilizacionPrevista] = []
     conflictos: list[ConflictoBundle] = []
 
+    destinos_locales = repo.destinos()
     local_destino_de: dict[str, str] = {}
     altas_destino: list[BundleDestino] = []
     for destino in datos.destinos:
@@ -88,7 +92,7 @@ def planificar(repo: Repositorio, datos: BundleDatos) -> _Plan:
         existente = next(
             (
                 d
-                for d in repo.destinos()
+                for d in destinos_locales
                 if d.tipo == "csv" and d.configuracion.get("carpeta") == carpeta_csv
             ),
             None,
@@ -98,16 +102,33 @@ def planificar(repo: Repositorio, datos: BundleDatos) -> _Plan:
             reutilizaciones.append(
                 ReutilizacionPrevista("destino", existente.nombre, f"csv en {carpeta_csv}")
             )
-        else:
-            altas_destino.append(destino)
+            continue
+        homonimo = next((d for d in destinos_locales if d.nombre == destino.nombre), None)
+        if homonimo is not None:
+            # el nombre ya está tomado con otra configuración: el alta rompería el
+            # UNIQUE de destino.nombre con un sqlite3.IntegrityError crudo; se registra
+            # el conflicto y la confirmación queda impedida (B15 no fusiona ni renombra)
+            conflictos.append(ConflictoBundle("destino", destino.nombre, homonimo.nombre))
+            continue
+        altas_destino.append(destino)
 
     carpetas_locales = repo.carpetas()
     local_carpeta_de: dict[str, str] = {}
     altas_carpeta: list[BundleCarpeta] = []
+    altas_carpeta_ids: set[str] = set()
     for carpeta in datos.carpetas:  # ancestros primero (orden canónico de `bundle_de_dict`)
-        padre_local = (
-            local_carpeta_de.get(carpeta.carpeta_padre_id) if carpeta.carpeta_padre_id else None
-        )
+        # None solo significa «raíz auténtica del bundle»: si el padre es un alta del
+        # propio bundle, el hijo también es alta bajo ese padre lógico — buscar contra
+        # raíces locales reutilizaría una carpeta homónima y perdería el árbol
+        if carpeta.carpeta_padre_id is None:
+            padre_local = None
+        elif carpeta.carpeta_padre_id in altas_carpeta_ids:
+            altas_carpeta.append(carpeta)
+            altas_carpeta_ids.add(carpeta.id)
+            continue
+        else:
+            # el orden canónico resolvió ya el padre: reutilizado (en local_carpeta_de)
+            padre_local = local_carpeta_de[carpeta.carpeta_padre_id]
         forma = forma_canonica_carpeta(carpeta.nombre)
         existente = next(
             (
@@ -124,6 +145,7 @@ def planificar(repo: Repositorio, datos: BundleDatos) -> _Plan:
             )
         else:
             altas_carpeta.append(carpeta)
+            altas_carpeta_ids.add(carpeta.id)
 
     formas_locales = [
         (origen.nombre, normalizar_identificador(origen.nombre)) for origen in repo.origenes()

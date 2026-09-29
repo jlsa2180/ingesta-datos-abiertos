@@ -531,6 +531,150 @@ def test_el_fallo_inyectado_en_un_campo_profundo_revierte_el_lote(repo, tmp_path
     assert _estado(receptora_repo) == antes  # ni carpetas, ni destinos, ni orígenes parciales
 
 
+# -- regresión ronda 1: jerarquía bajo altas y colisión de nombre de destino
+
+
+def test_un_hijo_de_carpeta_nueva_no_se_reutiliza_contra_una_raiz_local(repo, tmp_path):
+    """Hallazgo 1: A/B en el bundle y solo una «B» raíz preexistente en la receptora.
+
+    El hijo de un alta es alta bajo su padre lógico: la raíz local homónima no se
+    reutiliza; la importación deja A/B con el origen dentro y la B raíz sigue separada.
+    """
+    a = repo.crear_carpeta("A")
+    b = repo.crear_carpeta("B", a.id)
+    origen = repo.crear_origen("origen", "json_api", url="https://ejemplo.test/o", carpeta_id=b.id)
+    texto = _puerto(tmp_path / "control.sqlite").exportar([origen.id])
+
+    receptora_repo = Repositorio(tmp_path / "destino.sqlite")
+    raiz_b = receptora_repo.crear_carpeta("B")  # homónima, pero raíz: no es compatible
+    puerto = _puerto(tmp_path / "destino.sqlite")
+
+    vista = puerto.vista_previa(texto)
+    assert vista.sin_conflictos
+    altas_carpeta = [
+        (x.entidad, x.nombre, x.detalle) for x in vista.altas if x.entidad == "carpeta"
+    ]
+    assert ("carpeta", "A", "raíz") in altas_carpeta
+    assert ("carpeta", "B", "bajo A") in altas_carpeta
+
+    resumen = puerto.importar(
+        texto, actor=ACTOR, motivacion=MOTIVACION, decision=DECISION_SIN_CONFLICTOS
+    )
+    assert resumen.carpetas_creadas == 2
+    nuevas = {c.nombre: c for c in receptora_repo.carpetas() if c.id != raiz_b.id}
+    assert set(nuevas) == {"A", "B"}
+    assert nuevas["A"].carpeta_padre_id is None
+    assert nuevas["B"].carpeta_padre_id == nuevas["A"].id
+    assert raiz_b.carpeta_padre_id is None  # la B raíz preexistente permanece separada
+    importado = receptora_repo.origenes()[0]
+    assert importado.carpeta_id == nuevas["B"].id  # el origen queda dentro de A/B
+
+    reexportado = json.loads(puerto.exportar([importado.id]).decode("utf-8"))
+    arbol = [(c["nombre"], c["carpeta_padre_id"]) for c in reexportado["carpetas"]]
+    id_de = {c["nombre"]: c["id"] for c in reexportado["carpetas"]}
+    assert arbol == [("A", None), ("B", id_de["A"])]  # la reexportación conserva A/B
+    assert reexportado["origenes"][0]["carpeta_id"] == id_de["B"]
+
+
+def test_un_arbol_profundo_bajo_un_alta_se_crea_completo(repo, tmp_path):
+    """Variante de profundidad: A/B/C en el bundle con una «C» raíz preexistente.
+
+    Ninguno de los tres niveles reutiliza la raíz homónima: el árbol se crea entero
+    y el origen cuelga de la C profunda, no de la C raíz local.
+    """
+    a = repo.crear_carpeta("A")
+    b = repo.crear_carpeta("B", a.id)
+    c = repo.crear_carpeta("C", b.id)
+    origen = repo.crear_origen("origen", "json_api", url="https://ejemplo.test/o", carpeta_id=c.id)
+    texto = _puerto(tmp_path / "control.sqlite").exportar([origen.id])
+
+    receptora_repo = Repositorio(tmp_path / "destino.sqlite")
+    raiz_c = receptora_repo.crear_carpeta("C")
+    resumen = _puerto(tmp_path / "destino.sqlite").importar(
+        texto, actor=ACTOR, motivacion=MOTIVACION, decision=DECISION_SIN_CONFLICTOS
+    )
+    assert resumen.carpetas_creadas == 3
+    creadas = {
+        carpeta.nombre: carpeta for carpeta in receptora_repo.carpetas() if carpeta.id != raiz_c.id
+    }
+    assert set(creadas) == {"A", "B", "C"}
+    assert creadas["A"].carpeta_padre_id is None
+    assert creadas["B"].carpeta_padre_id == creadas["A"].id
+    assert creadas["C"].carpeta_padre_id == creadas["B"].id
+    assert receptora_repo.origenes()[0].carpeta_id == creadas["C"].id
+    assert raiz_c.carpeta_padre_id is None  # intacta y sin orígenes desviados
+
+
+def test_una_raiz_autentica_compatible_si_puede_reutilizarse(repo, tmp_path):
+    """El otro extremo del hallazgo 1: una raíz REAL del bundle sí reutiliza la local."""
+    b = repo.crear_carpeta("B")  # raíz auténtica en el origen
+    origen = repo.crear_origen("origen", "json_api", url="https://ejemplo.test/o", carpeta_id=b.id)
+    texto = _puerto(tmp_path / "control.sqlite").exportar([origen.id])
+
+    receptora_repo = Repositorio(tmp_path / "destino.sqlite")
+    b_local = receptora_repo.crear_carpeta("b")  # misma forma canónica que «B»
+    puerto = _puerto(tmp_path / "destino.sqlite")
+    vista = puerto.vista_previa(texto)
+    assert vista.sin_conflictos
+    assert ("carpeta", "b") in [(r.entidad, r.nombre) for r in vista.reutilizaciones]
+    assert not [x for x in vista.altas if x.entidad == "carpeta"]
+    resumen = puerto.importar(
+        texto, actor=ACTOR, motivacion=MOTIVACION, decision=DECISION_SIN_CONFLICTOS
+    )
+    assert resumen.carpetas_creadas == 0
+    assert receptora_repo.origenes()[0].carpeta_id == b_local.id
+
+
+def test_destino_csv_con_mismo_nombre_y_configuracion_identica_se_reutiliza(repo, tmp_path):
+    """Hallazgo 2, caso compatible: mismo nombre y misma configuración, se reutiliza."""
+    destino = repo.crear_destino("csv:x", "csv", configuracion={"carpeta": "uno"})
+    repo.crear_origen("origen", "json_api", url="https://ejemplo.test/o", destino_id=destino.id)
+    texto = _puerto(tmp_path / "control.sqlite").exportar([o.id for o in repo.origenes()])
+
+    receptora_repo = Repositorio(tmp_path / "destino.sqlite")
+    csv_local = receptora_repo.crear_destino("csv:x", "csv", configuracion={"carpeta": "uno"})
+    puerto = _puerto(tmp_path / "destino.sqlite")
+    vista = puerto.vista_previa(texto)
+    assert vista.sin_conflictos
+    assert ("destino", "csv:x") in [(r.entidad, r.nombre) for r in vista.reutilizaciones]
+    resumen = puerto.importar(
+        texto, actor=ACTOR, motivacion=MOTIVACION, decision=DECISION_SIN_CONFLICTOS
+    )
+    assert resumen.destinos_creados == 0
+    assert resumen.destinos_reutilizados == 1
+    assert receptora_repo.origenes()[0].destino_id == csv_local.id
+
+
+def test_destino_csv_con_mismo_nombre_y_otra_configuracion_bloquea_la_importacion(repo, tmp_path):
+    """Hallazgo 2: mismo nombre con otra configuración es conflicto, no IntegrityError.
+
+    La vista previa registra el ConflictoBundle de destino, confirmar aborta con el
+    error estable de catálogo (ningún sqlite3.IntegrityError expuesto) y la instalación
+    queda intacta: la transacción revierte sin dejar ninguna escritura.
+    """
+    destino = repo.crear_destino("csv:x", "csv", configuracion={"carpeta": "uno"})
+    repo.crear_origen("origen", "json_api", url="https://ejemplo.test/o", destino_id=destino.id)
+    texto = _puerto(tmp_path / "control.sqlite").exportar([o.id for o in repo.origenes()])
+
+    receptora_repo = Repositorio(tmp_path / "destino.sqlite")
+    csv_local = receptora_repo.crear_destino("csv:x", "csv", configuracion={"carpeta": "otra"})
+    puerto = _puerto(tmp_path / "destino.sqlite")
+
+    vista = puerto.vista_previa(texto)
+    assert not vista.sin_conflictos
+    assert [(c.entidad, c.nombre, c.existente) for c in vista.conflictos] == [
+        ("destino", "csv:x", "csv:x")
+    ]
+    assert not [a for a in vista.altas if a.entidad == "destino"]  # el alta no se propone
+
+    antes = _estado(receptora_repo)
+    with pytest.raises(ErrorBundle) as capturado:  # un IntegrityError crudo ya no escapa
+        puerto.importar(texto, actor=ACTOR, motivacion=MOTIVACION, decision=DECISION_SIN_CONFLICTOS)
+    assert capturado.value.codigo == "bundle_error_conflictos"
+    assert _estado(receptora_repo) == antes  # rollback: instalación intacta
+    assert receptora_repo.destino(csv_local.id).configuracion == {"carpeta": "otra"}
+
+
 # -- round-trip entre dos SQLite temporales
 
 
