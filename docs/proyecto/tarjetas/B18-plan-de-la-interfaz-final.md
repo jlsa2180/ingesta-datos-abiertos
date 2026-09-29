@@ -1,17 +1,17 @@
 # B18 — Plan de la interfaz final
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: docs
 FASE: F01
 PRIORIDAD: 14
 CUBRE: O2, NFR2
 PRUEBAS: P03, P05
 RESPONSABLE: PO + Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-18
-INICIO: —
+INICIO: 2026-09-29
 CIERRE: —
-RAMA: —
+RAMA: docs/B18-ejecutar-plan-interfaz
 BLOQUEO: —
 APROBADO: —
 VERSION: —

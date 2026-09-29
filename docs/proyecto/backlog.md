@@ -3,20 +3,21 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | P03, P05 | GLM 5.3 Flash | 2026-09-18 | 2026-09-29 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B37](tarjetas/B37-validar-p11-con-fuentes-reales-durante-una-semana.md) | Validar P11 con fuentes reales durante una semana | funcionalidad | F01 | O1, CE2 | P11 | — | 2026-09-29 | — | — |  |
-| [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | P03, P05 | — | 2026-09-18 | — | — |  |
 
 ## Backlog (9)
 
