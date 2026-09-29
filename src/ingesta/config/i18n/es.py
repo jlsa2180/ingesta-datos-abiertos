@@ -93,4 +93,44 @@ TEXTOS: dict[str, str] = {
     "error_no_encontrado": "Lo que buscas no existe o pertenece a otro origen.",
     "valor_no_aplica": "—",
     "unidad_milisegundos": "ms",
+    # -- carpetas y subcarpetas (B16): árbol, formularios y confirmación de eliminación
+    "carpetas_titulo": "Carpetas",
+    "carpetas_raiz": "Raíz",
+    "carpetas_subcarpetas": "Subcarpetas",
+    "carpetas_vacias": "Sin subcarpetas.",
+    "carpetas_origenes_carpeta": "Orígenes en esta carpeta",
+    "carpetas_origenes_raiz": "Orígenes en la raíz",
+    "carpetas_crear_campo_nombre": "Nombre de la carpeta nueva",
+    "carpetas_boton_crear": "Crear carpeta",
+    "carpetas_accion_abrir": "Abrir",
+    "carpetas_accion_renombrar": "Renombrar",
+    "carpetas_accion_mover": "Mover",
+    "carpetas_accion_eliminar": "Eliminar",
+    "carpetas_mover_hacia": "Mover a:",
+    "carpetas_opcion_raiz": "Raíz (sin carpeta)",
+    "carpetas_origenes_mover_boton": "Mover origen",
+    "carpetas_confirmar_titulo": "Eliminar la carpeta «{nombre}»",
+    "carpetas_confirmar_aviso": (
+        "No se eliminará ningún origen: sus orígenes directos y sus subcarpetas pasarán "
+        "a la carpeta padre con todo su contenido."
+    ),
+    "carpetas_confirmar_afectados": (
+        "Orígenes directos afectados: {origenes} · Subcarpetas afectadas: {subcarpetas}"
+    ),
+    "carpetas_confirmar_pregunta": "¿Confirmas la eliminación y la reubicación?",
+    "carpetas_confirmar_boton": "Sí, eliminar",
+    "carpetas_confirmar_cancelar": "Cancelar",
+    # -- los mensajes de estos errores reciben parámetros desde ErrorCarpeta
+    "carpetas_error_nombre_vacio": "El nombre de la carpeta es obligatorio.",
+    "carpetas_error_nombre_colisiona": (
+        "Ya existe una carpeta llamada «{existente}» en ese mismo lugar: el nombre "
+        "«{nombre}» coincide si se ignoran mayúsculas y espacios."
+    ),
+    "carpetas_error_movimiento_invalido": (
+        "No se puede mover «{nombre}» dentro de sí misma ni de una de sus subcarpetas."
+    ),
+    "carpetas_error_confirmacion": (
+        "Falta la confirmación explícita: marca la casilla para eliminar la carpeta."
+    ),
+    "carpetas_error_interno": "Se produjo un error inesperado al operar con las carpetas.",
 }

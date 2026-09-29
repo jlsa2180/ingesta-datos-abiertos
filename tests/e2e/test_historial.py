@@ -9,7 +9,12 @@ from datetime import timedelta
 
 from fastapi.testclient import TestClient
 
-from ingesta.almacenamiento import Repositorio, RepositorioEjecuciones, RepositorioOrigenes
+from ingesta.almacenamiento import (
+    Repositorio,
+    RepositorioCarpetas,
+    RepositorioEjecuciones,
+    RepositorioOrigenes,
+)
 from ingesta.nucleo import ejecutar_ingesta
 from ingesta.web import crear_app
 
@@ -71,6 +76,7 @@ def test_el_historial_consulta_las_ejecuciones_que_el_ejecutor_persistio(tmp_pat
         crear_app(
             origenes=RepositorioOrigenes(lambda: Repositorio(ruta_bd)),
             ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
+            carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd)),
             despachador=DespachadorFalso(),
         )
     ) as client:

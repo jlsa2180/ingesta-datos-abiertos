@@ -3,11 +3,11 @@
 ID: SUB-catalogo
 RUTA: src/ingesta/catalogo/
 ESTADO: produccion
-RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B24, la consulta del historial de ejecuciones) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
-DEPENDE-DE: stdlib `dataclasses`/`datetime`/`json`/`typing`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
-USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes` y `PuertoEjecuciones` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24 (consume `PuertoOrigenes` y `PuertoEjecuciones` con sus DTO/constantes; nunca `almacenamiento`)
-PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/integracion/test_web.py
-DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Origen`, `Ejecucion`), ADR-0003, D4, D11, CONTRACT-historial-rutas-atomico
+RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23, la consulta del historial de ejecuciones de B24 y, desde B16, la organización de orígenes en carpetas) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
+DEPENDE-DE: stdlib `dataclasses`/`datetime`/`json`/`typing`/`unicodedata`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
+USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`), B15 serializará `PuertoCarpetas` en el bundle
+PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/integracion/test_web.py
+DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`), ADR-0003, D4, D7, D11, CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva
 RIESGO: medio
 VERIFICADO: 2026-09-28
 
@@ -35,6 +35,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | Puerto y tipos del historial de rutas | `rutas.py` (`PuertoRutasExtraccion`, `EventoRutaExtraccion`, `validar_contexto_cambio`, `ORIGENES_CAMBIO`) |
 | Puerto y tipos de alta/listado de orígenes (B23) | `origenes.py` (`PuertoOrigenes`, `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`, `ErrorAltaOrigen`, `calcular_estado_origen`, `validar_configuracion_extraccion`, `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`) |
 | Puerto y tipos de consulta de ejecuciones (B24) | `ejecuciones.py` (`PuertoEjecuciones`, `EjecucionConsulta`, `ErrorFiltroEjecucion`, `validar_filtro_ejecucion`, `FILTROS_EJECUCION`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`) |
+| Puerto y tipos de carpetas (B16) | `carpetas.py` (`PuertoCarpetas`, `CarpetaConsulta`, `NodoCarpeta`, `ContenidoCarpeta`, `ResumenEliminacion`, `ErrorCarpeta`, `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`) |
 | Fachada pública | `__init__.py` (reexporta lo anterior) |
 
 ## Interfaces que expone
@@ -44,12 +45,14 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | INTF-catalogo-rutas-extraccion | `PuertoRutasExtraccion` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-catalogo-origenes | `PuertoOrigenes` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-catalogo-ejecuciones | `PuertoEjecuciones` | [INTERFACES.md](../INTERFACES.md) |
+| INTF-catalogo-carpetas | `PuertoCarpetas` | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
 | Tipo de cambio | Ficheros a inspeccionar | Pruebas mínimas | Contratos / flujos afectados | Riesgos |
 |---|---|---|---|---|
-| Nuevo puerto o tipo público | `rutas.py`, `origenes.py` o `ejecuciones.py` + `__init__.py`; su implementación en `almacenamiento` | test_historial_rutas / test_catalogo_origenes / test_puerto_ejecuciones + test_fachada_repositorio | CONTRACT-historial-rutas-atomico | romper a `fuentes` o `web`, que solo pueden importar aquí |
+| Nuevo puerto o tipo público | `rutas.py`, `origenes.py`, `ejecuciones.py` o `carpetas.py` + `__init__.py`; su implementación en `almacenamiento` | test_historial_rutas / test_catalogo_origenes / test_puerto_ejecuciones / test_catalogo_carpetas + test_fachada_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva | romper a `fuentes` o `web`, que solo pueden importar aquí |
+| Cambiar el orden o la forma canónica de las carpetas | `carpetas.py` (`construir_arbol`, `_clave_orden`, `forma_canonica_carpeta`) | test_catalogo_carpetas + test_puerto_carpetas | CONTRACT-carpetas-eliminacion-conserva | un orden no determinista o una colisión que deje de detectarse |
 | Cambiar tipos de conector u destinos disponibles en el alta | `origenes.py` (`TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`) | test_catalogo_origenes + test_web | FLOW-web-alta-origen | ofrecer un tipo sin conector real o exponer `bd_externa` antes de F03 |
 | Cambiar la derivación del estado de un origen | `origenes.py` (`calcular_estado_origen`) | test_catalogo_origenes | — | un estado que no está en `ESTADOS_ORIGEN` o que no cuadra con `definicion-tecnica.md` |
 | Cambiar la validación del contexto | `rutas.py` (`validar_contexto_cambio`) | test_historial_rutas::test_cambio_con_actor_motivacion_u_origen_incompletos… | CONTRACT-historial-rutas-atomico | aceptar eventos incompletos o rechazar cambios legítimos |
@@ -109,6 +112,20 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   los tres casos, así la consulta no revela ejecuciones ajenas (CONFIRMADO EN CÓDIGO,
   `ejecuciones.py` `validar_filtro_ejecucion`, docstring de `PuertoEjecuciones`;
   CONFIRMADO POR PRUEBA, `test_puerto_ejecuciones.py`).
+
+- `PuertoCarpetas` (B16) entrega y recibe solo DTO congelados (`CarpetaConsulta`,
+  `NodoCarpeta` con el subárbol anidado, `ContenidoCarpeta`, `ResumenEliminacion`), nunca
+  `CarpetaRegistro` de `almacenamiento`. Las reglas puras viven aquí y se prueban sin
+  base: la forma canónica que choca entre hermanas (espacios colapsados + casefold: «
+  DATOS » y «datos» son la misma carpeta; en padres distintos no chocan), la detección de
+  ciclos (mover a sí misma o a un descendiente) y el árbol determinista (hermanas sin
+  diacríticos + casefold + nombre exacto de desempate; construcción iterativa: la
+  profundidad ilimitada no depende del límite de recursión). Todo lo que la web responde
+  404 (carpeta, origen o padre inexistente) sale como `KeyError`; lo inválido, como
+  `ErrorCarpeta` con código i18n, siempre antes de escribir nada. `ResumenOrigen` (B23)
+  ganó `carpeta_id` (opcional, `None` = raíz) para que la web agrupe sin un segundo
+  puerto. CONFIRMADO EN CÓDIGO (`carpetas.py`), CONFIRMADO POR PRUEBA
+  (test_catalogo_carpetas.py, test_puerto_carpetas.py).
 
 ## Limitaciones conocidas
 

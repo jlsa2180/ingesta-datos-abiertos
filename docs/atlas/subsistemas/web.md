@@ -3,11 +3,11 @@
 ID: SUB-web
 RUTA: src/ingesta/web/
 ESTADO: produccion
-RESPONSABILIDAD: interfaz web local mínima (B23): registrar orígenes manualmente, lanzar su primera ingesta sin bloquear la interfaz, listar los orígenes con destino y estado y, desde B24, consultar el historial de ejecuciones de cada origen (listado con filtro y detalle), en español e inglés
-DEPENDE-DE: catalogo (INTF-catalogo-origenes: `PuertoOrigenes`, DTO y constantes; INTF-catalogo-ejecuciones: `PuertoEjecuciones`, DTO y filtro cerrado), nucleo (INTF-nucleo-despacho: `PuertoDespacho`), config (API-config-i18n), DEP-fastapi, DEP-jinja2
-USADO-POR: ingesta.composicion (raíz de composición fuera de este subsistema: monta `RepositorioOrigenes`/`RepositorioEjecuciones`/`Despachador`/`Programador` reales y llama a `crear_app`)
-PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py (P10), tests/unit/test_i18n.py (P05), tests/unit/test_importacion_web.py (sonda de importación)
-DOCS: definicion-tecnica.md §Arquitectura e Interfaz MVP, D4, D11, NFR2, NFR3, NFR7, tarjetas B23 y B24
+RESPONSABILIDAD: interfaz web local mínima (B23): registrar orígenes manualmente, lanzar su primera ingesta sin bloquear la interfaz, listar los orígenes con destino y estado, consultar desde B24 el historial de ejecuciones de cada origen (listado con filtro y detalle) y organizar desde B16 los orígenes en carpetas y subcarpetas, en español e inglés
+DEPENDE-DE: catalogo (INTF-catalogo-origenes: `PuertoOrigenes`; INTF-catalogo-ejecuciones: `PuertoEjecuciones`; INTF-catalogo-carpetas: `PuertoCarpetas`, B16), nucleo (INTF-nucleo-despacho: `PuertoDespacho`), config (API-config-i18n), DEP-fastapi, DEP-jinja2
+USADO-POR: ingesta.composicion (raíz de composición fuera de este subsistema: monta `RepositorioOrigenes`/`RepositorioEjecuciones`/`RepositorioCarpetas`/`Despachador`/`Programador` reales y llama a `crear_app`)
+PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_web_carpetas.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py (P10), tests/e2e/test_carpetas.py (B16), tests/unit/test_i18n.py (P05), tests/unit/test_importacion_web.py (sonda de importación)
+DOCS: definicion-tecnica.md §Arquitectura e Interfaz MVP, D4, D7, D11, NFR2, NFR3, NFR7, tarjetas B23, B24 y B16
 RIESGO: medio
 VERIFICADO: 2026-09-28
 
@@ -15,15 +15,28 @@ VERIFICADO: 2026-09-28
 
 FastAPI + Jinja2, sin JavaScript ni build de frontend (D4). Expone exactamente cinco rutas:
 
-- `GET /origenes`: lista todos los orígenes (orden estable por nombre, vía `PuertoOrigenes`),
-  con su tipo, destino, estado derivado (`nunca_ejecutado` / `ok` / `ok_con_cambios` /
-  `error` / `pausado`) y enlace a su historial; un catálogo vacío no es un error.
+- `GET /origenes`: la vista de orígenes (B16): la raíz y el árbol de carpetas navegable
+  siempre visibles, camino de navegación (breadcrumb), y en la carpeta pedida
+  (`?carpeta=`; la raíz si falta) sus subcarpetas y sus orígenes directos con tipo,
+  destino, estado derivado (`nunca_ejecutado` / `ok` / `ok_con_cambios` / `error` /
+  `pausado`) y enlace a su historial; un catálogo vacío no es un error. Formularios para
+  crear subcarpeta aquí, renombrar, mover (a cualquier carpeta o a la raíz) y enlazar a
+  la confirmación de eliminación de cada subcarpeta, y para mover cada origen.
 - `GET /origenes/nuevo`: formulario de alta manual.
 - `POST /origenes`: valida y da de alta el origen por `PuertoOrigenes.dar_de_alta`; ante un
   error de validación (tipo desconocido, JSON inválido, destino csv sin carpeta, campos
   obligatorios vacíos) vuelve a mostrar el formulario con los valores tecleados, sin crear
   nada; ante un alta válida, despacha la primera ingesta (`PuertoDespacho.despachar`) y
   redirige sin esperar a que termine.
+- `POST /carpetas`, `POST /carpetas/{id}/renombrar`, `POST /carpetas/{id}/mover`
+  (B16): crear, renombrar y mover carpetas por `PuertoCarpetas`; toda operación válida
+  responde `303` y el estado persistido se ve al recargar.
+- `GET /carpetas/{id}/eliminar` + `POST /carpetas/{id}/eliminar` (B16): la confirmación
+  informa cuántos orígenes directos y subcarpetas se verán afectados; sin
+  `confirmar=si` el POST es un `400` y nada cambia; con confirmación, la carpeta se
+  elimina reubicando su contenido en el padre (o la raíz) sin borrar ningún origen.
+- `POST /origenes/{origen_id}/mover` (B16): mueve un origen a cualquier carpeta o a la
+  raíz.
 - `GET /origenes/{origen_id}/ejecuciones` (B24): el historial del origen —todas sus
   ejecuciones, en curso incluidas, de más reciente a más antigua— con filtro cerrado
   opcional (`filtro=ok|ok_sin_cambios|ok_con_cambios|error|en_curso`); un filtro
@@ -35,11 +48,12 @@ FastAPI + Jinja2, sin JavaScript ni build de frontend (D4). Expone exactamente c
 **No hace:** SQL ni HTTP saliente (eso es `almacenamiento`/`fuentes`, inalcanzables desde
 aquí: `atlas.config.json` §dependencias_prohibidas lo vigila); elegir qué conector real usa
 cada tipo (esa factoría vive en `ingesta.composicion`); wizard, descubrimiento guiado ni
-mapeo visual (F04); carpetas/subcarpetas (B16); paginación, búsqueda, exportación o borrado
-del historial (fuera de B24); edición o borrado de orígenes; credenciales (B25),
-autenticación, usuarios ni permisos; JavaScript, SPA ni build de frontend; medir umbrales
-de carga (P06/B33); cambiar conectores, scheduler, esquema de configuración exportable ni
-contratos de publicación.
+mapeo visual (F04); exportar/importar bundles (B15), permisos por carpeta (F06),
+arrastrar y soltar, edición o borrado de orígenes, búsqueda, paginación, orden manual ni
+contadores agregados; paginación, búsqueda, exportación o borrado del historial (fuera de
+B24); credenciales (B25), autenticación, usuarios ni permisos; JavaScript, SPA ni build de
+frontend; medir umbrales de carga (P06/B33); cambiar conectores, scheduler, esquema de
+configuración exportable ni contratos de publicación.
 
 ## Ficheros por papel
 
@@ -48,9 +62,11 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
 | Papel | Ficheros |
 |---|---|
 | Fachada (`__all__`) | `__init__.py` (reexporta `crear_app`; importarlo no abre nada) |
-| Factoría de la aplicación y rutas | `app.py` (`crear_app`) |
+| Factoría de la aplicación y rutas | `app.py` (`crear_app`; listado de orígenes, alta y ejecuciones) |
+| Rutas de carpetas (B16) | `rutas_carpetas.py` (`registrar_rutas_carpetas`: crear, renombrar, mover, eliminar con confirmación y mover origen) |
+| Ayudas compartidas de rutas | `ayudas.py` (contexto de idioma, páginas de error 400/404, mensajes por código i18n, URLs de retorno) |
 | Traducción formulario → solicitud | `formularios.py` (`ValoresFormularioOrigen`, `construir_solicitud`) |
-| Plantillas Jinja2 | `plantillas/layout.html`, `plantillas/origenes_lista.html`, `plantillas/origenes_nuevo.html`, `plantillas/ejecuciones_lista.html` y `plantillas/ejecucion_detalle.html` (B24), `plantillas/error.html` (400/404 legibles de B24) |
+| Plantillas Jinja2 | `plantillas/layout.html`, `plantillas/origenes_lista.html` (árbol y carpetas desde B16), `plantillas/origenes_nuevo.html`, `plantillas/carpeta_eliminar.html` (B16), `plantillas/ejecuciones_lista.html` y `plantillas/ejecucion_detalle.html` (B24), `plantillas/error.html` (400/404 legibles) |
 
 ## Interfaces que expone
 
@@ -59,12 +75,14 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
 | API-web-crear-app | `crear_app` (factoría FastAPI inyectable) | [INTERFACES.md](../INTERFACES.md) |
 | API-web-rutas-origenes | `GET/POST /origenes`, `GET /origenes/nuevo` | [INTERFACES.md](../INTERFACES.md) |
 | API-web-rutas-ejecuciones | `GET /origenes/{id}/ejecuciones`, `GET /origenes/{id}/ejecuciones/{ejecucion_id}` (B24) | [INTERFACES.md](../INTERFACES.md) |
+| API-web-rutas-carpetas | rutas de carpetas y mover origen (B16) | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
 | Tipo de cambio | Ficheros a inspeccionar | Pruebas mínimas | Contratos / flujos afectados | Riesgos |
 |---|---|---|---|---|
-| Nueva ruta o cambio de una existente | `app.py` | test_web (integración) + test_web_origenes / test_historial (e2e) | FLOW-web-alta-origen | romper la regla de imports, bloquear la respuesta HTTP |
+| Nueva ruta o cambio de una existente | `app.py` | test_web / test_web_carpetas (integración) + test_web_origenes / test_historial / test_carpetas (e2e) | FLOW-web-alta-origen, API-web-rutas-carpetas | romper la regla de imports, bloquear la respuesta HTTP |
+| Carpetas: árbol o eliminación (B16) | `app.py` (rutas de carpetas) + `plantillas/origenes_lista.html`, `plantillas/carpeta_eliminar.html` + puerto en `catalogo/carpetas.py` | test_web_carpetas + test_carpetas (e2e) | INTF-catalogo-carpetas, CONTRACT-carpetas-eliminacion-conserva | eliminar orígenes, eliminación sin confirmación, 400/404 que revelen o callen mal, texto en duro |
 | Nuevo campo del formulario de alta | `app.py` + `formularios.py` + `plantillas/origenes_nuevo.html` + puerto en `catalogo/origenes.py` | test_web + test_i18n | FLOW-web-alta-origen, P05 | perder el valor tecleado ante un error, texto en duro |
 | Historial o detalle de ejecuciones (B24) | `app.py` (rutas 400/404) + `plantillas/ejecuciones_*.html` + puerto en `catalogo/ejecuciones.py` | test_puerto_ejecuciones + test_web + test_historial (P10) | API-web-rutas-ejecuciones, INTF-catalogo-ejecuciones | filtro que llegue a SQL, 404 que revele ejecuciones ajenas, datos recalculados de B20, texto en duro |
 | Texto visible nuevo o cambiado | `plantillas/*.html` (solo vía `t("clave")`) + `config/i18n/es.py` + `en.py` | test_i18n (P05) | P05 | clave sin traducir en algún idioma |
@@ -121,6 +139,19 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
   persistido (`ok_sin_cambios` nunca se presenta como `ok`). CONFIRMADO POR PRUEBA
   (`test_web.py::test_el_detalle_de_una_ejecucion_en_curso_no_inventa_fin_ni_conteos`,
   `::test_el_detalle_muestra_los_conteos_persistidos_y_el_error_en_el_idioma`).
+- **Las carpetas solo se tocan por el puerto (B16):** las rutas de carpetas consumen
+  `PuertoCarpetas` inyectado; el árbol, el camino y los afectados directos salen de sus
+  DTO congelados (`arbol`, `camino_hasta`, `buscar_nodo`, `contenido`). Cada operación
+  válida responde `303` hacia la carpeta resultante y el estado se relee del catálogo
+  persistido al recargar (nada en memoria entre peticiones). CONFIRMADO EN CÓDIGO
+  (`app.py` rutas de carpetas), CONFIRMADO POR PRUEBA (test_web_carpetas.py,
+  test_carpetas.py).
+- **Eliminar exige confirmación y jamás borra orígenes (B16):** la página
+  `GET /carpetas/{id}/eliminar` muestra los afectados directos ANTES; el POST sin
+  `confirmar=si` es `400` (`carpetas_error_confirmacion`) y no cambia nada; el recurso
+  ausente es `404` aunque no se confirme. La reubicación (nunca borrado de orígenes) la
+  garantiza el puerto (CONTRACT-carpetas-eliminacion-conserva). CONFIRMADO POR PRUEBA
+  (test_web_carpetas.py::test_eliminar_sin_confirmacion…, ::test_eliminar_con_confirmacion…).
 
 ## Limitaciones conocidas
 

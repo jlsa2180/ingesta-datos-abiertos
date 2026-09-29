@@ -1,19 +1,19 @@
 # B16 — Organización de orígenes en carpetas y subcarpetas
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 12
 CUBRE: O2
 PRUEBAS: P05
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-18
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-09-28
+CIERRE: 2026-09-28
+RAMA: feat/B16-organizacion-origenes
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-28
 VERSION: —
 
 <!--
@@ -85,12 +85,15 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit/rama revisada: 9de9ed3 (feat/B16-organizacion-origenes, diff 1f7ca9b..9de9ed3)
+Verificación: make verificar test secretos → verde (717 passed, 98% cobertura total; puerto_carpetas.py 100%, catalogo/carpetas.py 99%, app.py 100%; gitleaks sin secretos; aviso no bloqueante: diario 2026-09-27 sin fin-dia). Afirmaciones del Desarrollador reproducidas de forma independiente y confirmadas exactas.
+Criterios de la tarjeta: cumplidos 1-8
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+1. (menor) `forma_canonica_carpeta` (catalogo/carpetas.py:96) no aplica normalización Unicode de forma canónica (NFC/NFD): dos nombres visualmente idénticos pero con distinta composición de acentos (p. ej. "café" precompuesto vs. "cafe" + acento combinante, que algunos teclados/SO producen) no colisionan. Reproducible: `forma_canonica_carpeta("café") == forma_canonica_carpeta("cafe" + chr(0x301))` → False (NFC vs. NFD del mismo texto visual). Es una decisión de diseño documentada en las Notas ("colisión de hermanas por forma canónica... no por identificador SQL") y el propio texto de Cambios la acota a "ignorando mayúsculas y espacios", por lo que no incumple el criterio 2 tal como quedó redactado; se deja constancia para valorar si conviene ampliar la normalización en una tarjeta futura.
+2. (menor) Documentación desactualizada tras el refactor de módulos (commit 637c728): `docs/atlas/CONTRATOS.md` (entrada CONTRACT-carpetas-eliminacion-conserva, campo SE-HACE-CUMPLIR-EN) y `docs/atlas/subsistemas/web.md` (líneas ~85 y ~147) siguen refiriéndose a "`app.py` (rutas de carpetas)"/"`app.py` `eliminar_carpeta`", pero esa función vive en `src/ingesta/web/rutas_carpetas.py:121` desde el propio refactor de esta rama. `INTERFACES.md` sí quedó correcto (apunta a `rutas_carpetas.py`). No afecta a ningún criterio de aceptación ni a la exactitud del puerto/rutas documentados en INTERFACES.md, pero conviene corregir la referencia cruzada.
+Comprobado explícitamente (más allá de la checklist): DTO congelados y puerto público sin tipos de `almacenamiento` (grep limpio en `web/` y `catalogo/`); profundidad ilimitada sin recursión (`construir_arbol` iterativo, probado a 5 niveles); orden determinista (sin diacríticos + casefold + nombre exacto); nombres vacíos/solo espacios rechazados; colisión normalizada por mayúsculas/espacios verificada y consistente en crear/renombrar/mover; ciclos (a sí misma, hijo directo, nieto) rechazados sin cambios parciales; atomicidad real comprobada con fallo inyectado a mitad del `eliminar` (rollback verificado, nada a medias); eliminar jamás borra orígenes (verificado en código y en pruebas); reubicación de orígenes directos y subcarpetas en el padre conservando ids y subárbol, en una sola transacción; 404 para recursos ausentes y 400 para operación inválida con errores estructurados (`ErrorCarpeta.codigo`/`KeyError`), nunca por texto; confirmación explícita (`confirmar=si`) exigida antes de eliminar; i18n es/en completo y sin texto en duro (test_i18n.py con parity automática); sin alcance añadido (no hay exportación/importación, drag-and-drop, permisos, búsqueda, paginación ni orden manual; `fuentes`/`nucleo`/conectores/scheduler sin tocar); el diseño (Protocol + DTO congelados) no cierra la puerta a que B15 lo serialice después. Pruebas unitarias/integración/E2E dirigidas ejecutadas de forma independiente: 71/71 en verde.
+Veredicto: VISTO BUENO
 ```
 
 ## Cambios
@@ -98,9 +101,27 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: carpetas y subcarpetas para organizar orígenes desde la web local, con
+  profundidad ilimitada y orden determinista. La vista de orígenes muestra la raíz y el
+  árbol navegable con su ruta de navegación, y permite crear, renombrar y mover carpetas,
+  mover orígenes entre cualquier carpeta y la raíz, y eliminar carpetas con confirmación:
+  al eliminar, los orígenes directos y las subcarpetas pasan a la carpeta padre (o a la
+  raíz) conservando identificadores y subárbol — ningún origen se elimina nunca, y la
+  operación es atómica.Errores legibles en el idioma de la sesión: 404 para recursos
+  ausentes y 400 para operaciones inválidas (nombre vacío, colisión de nombres que
+  coincidan ignorando mayúsculas y espacios, o mover una carpeta dentro de sí misma o de
+  una subcarpeta). Todo el texto visible existe en español e inglés.
+- Impacto en comportamiento: `GET /origenes` muestra ahora la carpeta pedida (raíz por
+  defecto) en lugar de todos los orígenes; el árbol lateral permite navegar. `crear_app`
+  exige el nuevo puerto `carpetas` (cambio de firma deliberado, llamadores actualizados:
+  composición y pruebas). El `ResumenOrigen` de `PuertoOrigenes` incorpora `carpeta_id`
+  (opcional, compatible). B16 entrega el contrato estable `PuertoCarpetas` (DTO
+  congelados, árbol determinista, semántica de eliminación) que B15 serializará en el
+  bundle; B16 NO implementa exportación/importación.
+- Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/almacenamiento.md,
+  subsistemas/web.md, subsistemas/config.md e INDEX.md · INTERFACES API-web-crear-app,
+  API-web-rutas-carpetas (nueva), API-web-rutas-origenes e INTF-catalogo-carpetas (nueva)
+  · CONTRATOS CONTRACT-carpetas-eliminacion-conserva (nuevo).
 
 ## Notas
 
@@ -109,3 +130,15 @@ Veredicto: pendiente
 - 2026-09-28 · DoR completada tras B24. Se rompe la dependencia circular del brief inicial:
   B16 entrega la jerarquía y su contrato; B15 la consume después y será responsable de conservarla
   en el bundle. Prioridad 12 propuesta por valor visible y por desbloquear B15.
+- 2026-09-28 · Implementación completa (Veredicto del Validador pendiente). Decisiones:
+  colisión de hermanas por forma canónica (espacios colapsados + casefold), no por
+  identificador SQL (las carpetas no derivan tablas); orden del árbol sin diacríticos +
+  casefold + nombre exacto de desempate, construido de forma iterativa para que la
+  profundidad ilimitada no dependa del límite de recursión; renombrar solo mayúsculas/
+  espacios de sí misma no colisiona; mover al mismo padre es no-op; `eliminar` reubica
+  primero (FK inmediatas) y borra después, en una transacción. `crear_app` exige
+  `carpetas` (mismo criterio que `ejecuciones` en B24); el árbol se ofrece también como
+  contrato estable para el bundle de B15. Los avisos de tamaño (>400 líneas) que la
+  propia tarjeta provocó en `_catalogo.py` y `app.py` se resolvieron partiendo: mixins
+  `_carpetas.py` y módulos web `rutas_carpetas.py`/`ayudas.py`. Qué sigue: revisión del
+  Validador; P05 sigue en verde.

@@ -104,4 +104,5 @@ class RepositorioOrigenes:
             tipo=origen.tipo,
             destino_tipo=destino.tipo,
             estado=estado,
+            carpeta_id=origen.carpeta_id,
         )

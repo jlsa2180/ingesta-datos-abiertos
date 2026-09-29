@@ -11,7 +11,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from ingesta.almacenamiento import Repositorio, RepositorioEjecuciones, RepositorioOrigenes
+from ingesta.almacenamiento import (
+    Repositorio,
+    RepositorioCarpetas,
+    RepositorioEjecuciones,
+    RepositorioOrigenes,
+)
 from ingesta.web import crear_app
 
 RUTA_WEB = Path(__file__).parents[2] / "src" / "ingesta" / "web"
@@ -62,7 +67,12 @@ def ruta_bd(tmp_path, reloj) -> Path:
 def cliente(ruta_bd, reloj, despachador):
     origenes = RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
     ejecuciones = RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
-    app = crear_app(origenes=origenes, ejecuciones=ejecuciones, despachador=despachador)
+    app = crear_app(
+        origenes=origenes,
+        ejecuciones=ejecuciones,
+        carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        despachador=despachador,
+    )
     with TestClient(app) as client:
         yield client, origenes, despachador
 

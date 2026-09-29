@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B16** — Organización de orígenes en carpetas y subcarpetas · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B16** — Organización de orígenes en carpetas y subcarpetas · prioridad 12
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 

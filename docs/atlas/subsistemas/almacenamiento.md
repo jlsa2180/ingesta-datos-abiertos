@@ -4,10 +4,10 @@ ID: SUB-almacenamiento
 RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
 RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, y job store persistente del scheduler (B22)
-DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion` y `PuertoOrigenes` sobre el plano de control)
-USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes` y lo inyecta en `web` a través de `PuertoOrigenes`; `web` en sí nunca importa este subsistema)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/e2e/test_historial.py (B24, P10)
-DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D11, NFR4, NFR6
+DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` sobre el plano de control)
+USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes`, `RepositorioEjecuciones` y `RepositorioCarpetas` y los inyecta en `web` a través de los puertos; `web` en sí nunca importa este subsistema)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
+DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D7, D11, NFR4, NFR6
 RIESGO: alto
 VERIFICADO: 2026-09-28
 
@@ -34,18 +34,21 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 |---|---|
 | Fachada (`__all__`) | `__init__.py` |
 | Fachada del plano de control | `repositorio.py` (clase `Repositorio`: núcleo, ejecuciones y configuración) |
-| Catálogo del plano de control (privado) | `_catalogo.py` (altas y consultas de destinos, carpetas, orígenes y campos; programación de orígenes `origenes`/`cambiar_programacion` de B22; alta y cambio de `ruta_extraccion` con su evento, e historial) |
+| Catálogo del plano de control (privado) | `_catalogo.py` (altas y consultas de destinos, orígenes y campos; programación de orígenes `origenes`/`cambiar_programacion` de B22; alta y cambio de `ruta_extraccion` con su evento, e historial) |
+| Carpetas del plano de control (privado, B16) | `_carpetas.py` (mixin `MixinCarpetas`: `crear_carpeta`, `carpeta`, `carpetas`) |
 | Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
 | Job store del scheduler (B22) | `trabajos.py` (`AlmacenTrabajosSQLite`: trabajos persistidos de APScheduler en la tabla `job_programado`) |
 | Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`) |
 | Puerto de consulta de ejecuciones (B24) | `puerto_ejecuciones.py` (`RepositorioEjecuciones`: implementa `catalogo.PuertoEjecuciones` sobre `Repositorio`) |
+| Puerto de carpetas (B16) | `puerto_carpetas.py` (`RepositorioCarpetas`: implementa `catalogo.PuertoCarpetas` sobre `Repositorio`) |
 | Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
 | Infraestructura | `migraciones.py` (esquema versionado; migración 3 crea `job_programado`), `identificadores.py` (normalización SQL) |
 
-`Repositorio` es la fachada pública: `_catalogo.py` y `_versiones.py` son mixins privados de esa
-misma clase (comparten su conexión y su `transaccion()`); no se importan fuera del subsistema.
+`Repositorio` es la fachada pública: `_catalogo.py`, `_carpetas.py` y `_versiones.py` son
+mixins privados de esa misma clase (comparten su conexión y su `transaccion()`); no se
+importan fuera del subsistema.
 
 ## Interfaces que expone
 
@@ -68,6 +71,7 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
 | Nuevos límites/umbrales | `repositorio.py` (Configuracion) + `config` (SUB-config) | test_repositorio::versiones_max, test_configuracion (P09) | NFR6 | nada en duro |
 | Alta/listado de orígenes (B23) | `puerto_origenes.py` + `_catalogo.py` (`destinos`) + `repositorio.py` (`ultima_ejecucion_completada`) + puerto en `catalogo/origenes.py` | test_web (integración) + test_web_origenes (e2e) | FLOW-web-alta-origen | exponer `almacenamiento` a `web`, registro parcial de origen, destino csv duplicado |
 | Consulta del historial de ejecuciones (B24) | `puerto_ejecuciones.py` + `repositorio.py` (`ejecuciones_de`) + puerto en `catalogo/ejecuciones.py` | test_puerto_ejecuciones + test_web + test_historial (e2e, P10) | — (sin contrato nuevo: solo lectura) | filtro que se convierta en SQL libre, revelar ejecuciones de otro origen, recalcular o inventar datos de una ejecución |
+| Organización en carpetas (B16) | `puerto_carpetas.py` + `_carpetas.py` (`carpetas`, `crear_carpeta`) + puerto en `catalogo/carpetas.py` | test_puerto_carpetas + test_web_carpetas + test_carpetas (e2e) | CONTRACT-carpetas-eliminacion-conserva | eliminar orígenes al borrar una carpeta, colisión o ciclo que deje cambios parciales, orden de árbol no determinista |
 
 ## Reglas locales
 
@@ -163,6 +167,18 @@ misma clase (comparten su conexión y su `transaccion()`); no se importan fuera 
   (`repositorio_fabrica`), igual que `RepositorioOrigenes`. CONFIRMADO EN CÓDIGO
   (`repositorio.py` `ejecuciones_de`, `puerto_ejecuciones.py`), CONFIRMADO POR PRUEBA
   (`test_puerto_ejecuciones.py`, `test_web.py`, `tests/e2e/test_historial.py` P10).
+- `RepositorioCarpetas` (B16) implementa `PuertoCarpetas` con la misma conexión nueva
+  por llamada (`repositorio_fabrica`) que los puertos de B23/B24. Las validaciones
+  (nombre, colisión normalizada entre hermanas vía `carpeta_padre_id IS ?`, ciclo
+  cargando el mapa de padres) se ejecutan DENTRO del `BEGIN IMMEDIATE` y antes de la
+  escritura: ningún rechazo deja cambios parciales y dos escrituras concurrentes no se
+  cuelan entre la comprobación y el alta. `eliminar` reubica PRIMERO (hijas directas y
+  orígenes directos al padre, o a la raíz; las claves ajenas inmediatas de `carpeta`
+  rechazarían borrar con hijos) y borra DESPUÉS, todo en la misma transacción:
+  conservar identificadores y subárbol es estructural (solo se re-apadrinan hijos
+  directos). NUNCA ejecuta `DELETE FROM origen`. CONFIRMADO EN CÓDIGO
+  (`puerto_carpetas.py`), CONFIRMADO POR PRUEBA (test_puerto_carpetas.py, incluida la
+  inyección de fallo antes del DELETE que comprueba el rollback).
 
 ## Limitaciones conocidas
 

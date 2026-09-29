@@ -9,7 +9,7 @@ USADO-POR: nucleo (programador B22), fuentes (el límite `tamano_maximo_fuente` 
 PROBADO-POR: tests/unit/test_configuracion.py (P09), tests/unit/test_i18n.py (P05)
 DOCS: definicion-tecnica.md §Modelo de datos (Configuracion) y §Configuración, NFR2, NFR6, plan-pruebas.md (P05, P09)
 RIESGO: medio
-VERIFICADO: 2026-09-27
+VERIFICADO: 2026-09-28
 
 ## Objetivo y límites
 

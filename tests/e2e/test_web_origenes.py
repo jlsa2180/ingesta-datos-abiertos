@@ -9,7 +9,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from ingesta.almacenamiento import Repositorio, RepositorioEjecuciones, RepositorioOrigenes
+from ingesta.almacenamiento import (
+    Repositorio,
+    RepositorioCarpetas,
+    RepositorioEjecuciones,
+    RepositorioOrigenes,
+)
 from ingesta.nucleo import Despachador
 from ingesta.web import crear_app
 
@@ -60,6 +65,7 @@ def test_alta_no_bloquea_la_respuesta_y_el_listado_ve_el_estado_tras_liberar(tmp
     app = crear_app(
         origenes=origenes,
         ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
+        carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd)),
         despachador=despachador,
     )
 
