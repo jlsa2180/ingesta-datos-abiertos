@@ -3,7 +3,7 @@
 ESTADO: Backlog
 TIPO: funcionalidad
 FASE: F04
-PRIORIDAD: 50
+PRIORIDAD: 55
 CUBRE: O2, NFR2
 PRUEBAS: P05, P10
 RESPONSABLE: Desarrollador
@@ -31,30 +31,40 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** completar el panel hacia el boceto B08: tarjetas de resumen, filtros, buscador y
-  acciones por fila (ejecutar ahora, pausar/reanudar, editar, eliminar con confirmación), con
-  columnas de última y próxima ejecución.
-- **Contexto:** plan-interfaz.md §3.2 (panel) y §5 (matriz, fila Panel: resumen/acciones) · B08
-  (pantalla 1) · SUB-web («no hace»: contadores, búsqueda, edición/borrado de orígenes — esta
-  tarjeta los añade) · INTF-catalogo-origenes/ejecuciones/carpetas · API-nucleo-programador
-  (próxima ejecución y pausa exigen exponer la programación por puerto, §10-D3) · componentes de
-  B39. Trabajo propio de F04; requiere F03 cerrada según el plan de pruebas.
-- **Ficheros:** `src/ingesta/web/app.py`, `plantillas/origenes_lista.html`, `config/i18n/*`,
-  puerto de programación en `src/ingesta/nucleo/` (si el PO aprueba D3-a) y su implementación.
+- **Objetivo:** completar la **lectura** del panel hacia el boceto B08: tarjetas de resumen,
+  filtros por tipo y salud, buscador por nombre y columnas informativas (última y próxima
+  ejecución), todo consumido por puertos de consulta y sin JavaScript. *(Tras la ronda 1, las
+  acciones por fila se separaron en B46 —ejecutar/pausar— y B47 —editar/eliminar—.)*
+- **Contexto:** plan-interfaz.md §3.2/§3.3 (panel), §5 (matriz, fila Panel: resumen y lectura) y
+  §5.1 (capacidades 4, 5 y 6) · decisión PI-D3 (técnicamente independiente del wizard; su
+  prioridad propuesta lo coloca tras B41–B43 y B46) · B08 (pantalla 1) · SUB-web («no hace»:
+  contadores, búsqueda — esta tarjeta los añade) · `PuertoEjecuciones.listar` (existente) ·
+  *`PuertoOrigenes.resumen`* y *`listar(tipo=, salud=, texto=)`* (propuestos: define `catalogo`,
+  implementa `almacenamiento`) · *`PuertoProgramacion.proxima_ejecucion`* (propuesto, creado por
+  B46) · componentes de B39. Trabajo propio de F04; requiere F03 cerrada según el plan de pruebas.
+- **Depende de:** B39 (componentes) y B46 (columna «próxima ejecución»; el resto es
+  independiente de B46). No depende del wizard (B41–B43).
+- **Ficheros:** `src/ingesta/web/app.py` (`GET /origenes` ampliado con parámetros), 
+  `plantillas/origenes_lista.html`, `src/ingesta/catalogo/origenes.py` (firma de `listar`
+  ampliada + DTO de resumen), `src/ingesta/almacenamiento/` (implementación), `config/i18n/*`.
 - **Criterios de aceptación:**
-  1. tarjetas de resumen (total, activas, con error) calculadas por puertos, nunca en la
-     plantilla ni con SQL;
+  1. tarjetas de resumen (total, activas, con error) calculadas por *`PuertoOrigenes.resumen`*
+     (propuesto), nunca en la plantilla ni con SQL;
   2. filtros por tipo y salud más buscador por nombre funcionan por parámetros de URL
-     (enlazables, sin JavaScript);
-  3. acciones por fila con los estados de la matriz del plan §5; eliminar origen con página de
-     confirmación como `carpeta_eliminar.html`; ninguna acción bloquea la respuesta HTTP;
-  4. columnas «última ejecución» y, si el PO aprueba D3-a, «próxima ejecución»;
-  5. insignias y mensajes siempre con icono + texto + color; i18n es/en completo (P05);
+     (enlazables, sin JavaScript) vía *`PuertoOrigenes.listar`* ampliada (propuesta);
+  3. columna «última ejecución» por `PuertoEjecuciones` (existente) y columna «próxima
+     ejecución» por *`PuertoProgramacion.proxima_ejecucion`* (de B46); la columna «política de
+     versiones» (§3.3) exige exponer el dato en `listar` y se decide aquí con el PO;
+  4. sin resultados de búsqueda y 0 orígenes son estados vacíos con acción, no errores;
+  5. insignias y mensajes siempre con icono + texto + color (incluida `ok_sin_cambios` donde
+     aplique como resultado de ejecución); i18n es/en completo (P05);
   6. criterios de plan-interfaz.md §6 para el panel en verde (lo automático en pruebas, lo
      manual registrado en las Notas).
-- **No-objetivos:** wizard (B41–B43); límite del plan personal (fuera de alcance, §10-D4);
-  credenciales (B25); paginación.
-- **Cómo probar:** e2e nueva de acciones y filtros (dobles de puertos) + P05 + `make atlas-check`.
+- **No-objetivos:** ejecutar ahora y pausar/reanudar (B46); editar y eliminar origen (B47);
+  wizard (B41–B43); límite del plan personal (PI-D4, fuera de alcance); credenciales (B25);
+  paginación.
+- **Cómo probar:** e2e nueva de resumen, filtros, búsqueda y columnas (dobles de puertos) + P05
+  + `make atlas-check`.
 
 ## Revisión
 

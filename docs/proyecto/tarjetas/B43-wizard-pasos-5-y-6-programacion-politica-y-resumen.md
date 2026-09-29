@@ -33,11 +33,13 @@ VERSION: la rellena `make release`
 
 - **Objetivo:** cerrar el wizard de B08 con los pasos 5 y 6: programación y política con límites
   de `Configuracion`, opciones avanzadas colapsadas, resumen final y «Guardar y activar».
-- **Contexto:** plan-interfaz.md §3.1 (pasos 5–6) y §5 (matriz, Wizard 5–6) · B08 (pasos 5–6) ·
-  API-config-limites (`frecuencia_minima`/`frecuencia_maxima`, validación que nombra la clave) ·
-  API-nucleo-programador (programación por origen de B22) · INTF-catalogo-origenes
-  (`dar_de_alta` + `PuertoDespacho.despachar`, como el alta actual) · B42 (anterior). Trabajo
-  propio de F04; al cerrarlo, el wizard está completo para B34/P03.
+- **Contexto:** plan-interfaz.md §3.1 (pasos 5–6), §5 (matriz, Wizard 5–6) y §3.3 (fila nueva
+  resaltada) · B08 (pasos 5–6) · API-config-limites (`frecuencia_minima`/`frecuencia_maxima`,
+  validación que nombra la clave) · recurrencia: la sincronización del programador de B22 la
+  toma de la configuración del origen (existente; esta tarjeta no crea métodos nuevos) ·
+  INTF-catalogo-origenes (`dar_de_alta` + `PuertoDespacho.despachar`, existentes, como el alta
+  actual) · B42 (anterior). Trabajo propio de F04; al cerrarlo, el wizard está completo para
+  B34/P03.
 - **Ficheros:** `src/ingesta/web/app.py` (rutas `/origenes/asistente/5` y `/6`),
   `plantillas/asistente_paso5.html` + `asistente_paso6.html` (nuevas), `config/i18n/*`.
 - **Criterios de aceptación:**
@@ -45,13 +47,15 @@ VERSION: la rellena `make release`
      de versiones por radio; «Opciones avanzadas» (rate, timeout, reintentos) colapsada con
      valores por defecto visibles, sin nada en duro;
   2. paso 6: resumen completo de lo elegido en los 6 pasos; «Guardar y activar» persiste por
-     `PuertoOrigenes`, programa y despacha la primera ingesta sin bloquear la respuesta, y
-     vuelve al panel con el origen visible;
+     `PuertoOrigenes` y despacha la primera ingesta por `PuertoDespacho` (existentes) sin
+     bloquear la respuesta; la recurrencia queda programada por la sincronización del
+     programador de B22; vuelve al panel con la fila del origen nuevo resaltada (marcada en la
+     URL, sin JavaScript, plan §3.3);
   3. cancelar en cualquier paso descarta la sesión del wizard sin escribir nada;
   4. toda fecha/campo se conserva al volver atrás; errores con foco al primer campo inválido;
   5. i18n es/en completo; estados con icono + texto + color;
   6. e2e del flujo completo de 6 pasos (feliz + errores por paso) con dobles de puertos.
-- **No-objetivos:** editar orígenes ya creados (B40); pantallas nuevas ajenas al wizard;
+- **No-objetivos:** editar orígenes ya creados (B47); pantallas nuevas ajenas al wizard;
   fuentes reales en pruebas.
 - **Cómo probar:** `make test` (e2e nueva + P05 + P09 para los límites) + `make atlas-check`;
   recorrido manual §8.2; entrada del wizard listo para B34.

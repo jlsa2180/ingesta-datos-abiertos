@@ -34,17 +34,22 @@ VERSION: la rellena `make release`
 - **Objetivo:** incorporar el sistema visual base de `docs/proyecto/plan-interfaz.md` §4.1 —tokens
   CSS, estructura de página y selector de idioma visible— a la web existente, sin build y sin
   JavaScript.
-- **Contexto:** plan-interfaz.md §4.1 (tokens y estructura) y §10-D1 (StaticFiles vs inline) ·
-  D4 (sin build de frontend) · NFR2 · SUB-web (fila CHANGE-MAP «texto visible nuevo o cambiado»)
-  · API-config-i18n · API-web-crear-app. Deuda/preparación de F01: no adelanta el wizard (F04).
-- **Ficheros:** `src/ingesta/web/app.py` (solo el montaje estático, si el PO elige D1-a),
-  `src/ingesta/web/plantillas/layout.html`, nuevo `src/ingesta/web/plantillas/static/estilos.css`
-  (o bloque `<style>`), `src/ingesta/config/i18n/es.py` + `en.py` (claves nuevas).
+- **Contexto:** plan-interfaz.md §4.1 (tokens y estructura) y §10-PI-D1 (StaticFiles vs inline:
+  ruta única acordada) · D4 (sin build de frontend) · NFR2 · SUB-web (fila CHANGE-MAP «texto
+  visible nuevo o cambiado») · API-config-i18n · API-web-crear-app. Deuda/preparación de F01: no
+  adelanta el wizard (F04).
+- **Ficheros:** `src/ingesta/web/app.py` (solo el montaje `StaticFiles`, si el PO confirma
+  PI-D1-a), `src/ingesta/web/plantillas/layout.html`, nuevo
+  `src/ingesta/web/plantillas/static/estilos.css` — **ruta única acordada en el plan y esta
+  tarjeta** —, servido en la URL `/static/estilos.css`; `src/ingesta/config/i18n/es.py` +
+  `en.py` (claves nuevas).
 - **Criterios de aceptación:**
   1. la hoja CSS define los tokens de plan-interfaz.md §4.1 (colores con contraste ≥ 4.5:1,
-     espaciado, tipografía del sistema, ancho máximo) sin webfonts ni JavaScript;
-  2. `layout.html` estructura toda página con `header` (título, navegación Panel, selector
-     es/en visible como enlaces), `main` y foco de teclado siempre visible;
+     espaciado, tipografía del sistema, ancho máximo) sin webfonts ni JavaScript, y vive en la
+     ruta única de PI-D1 (`src/ingesta/web/plantillas/static/estilos.css` → `/static/estilos.css`);
+  2. `layout.html` estructura toda página con `header` (título, navegación Panel con entrada
+     «Todas las fuentes» que enlaza a `GET /origenes` sin filtro, selector es/en visible como
+     enlaces), `main` y foco de teclado siempre visible;
   3. todo texto nuevo pasa por `t(clave)` con claves añadidas a los dos catálogos a la vez;
   4. ninguna ruta, endpoint, formulario ni comportamiento cambia: las pruebas web existentes
      pasan sin modificar sus aserciones funcionales;

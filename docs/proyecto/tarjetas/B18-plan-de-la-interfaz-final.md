@@ -117,6 +117,17 @@ Veredicto: CAMBIOS
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
+- Corregido (ronda 1): `docs/proyecto/plan-interfaz.md` — matriz §5 con puertos
+  arquitectónicos (Protocol) por fila y catálogo §5.1 de puertos por capacidad (el TCP 8000
+  queda como nota de despliegue); B40 dividido en B40 (lectura del panel), B46 (ejecutar/
+  pausar/reanudar con `PuertoProgramacion` propuesto) y B47 (editar/eliminar con
+  confirmación), prioridades 54–58 tras el wizard según PI-D3; contraste B08 completado (§3.3:
+  columna de cambios, política de versiones, límite por dominio, XML, fila resaltada, «Todas
+  las fuentes»); estados de espera precisos sin JavaScript; `ok_sin_cambios` en insignias y
+  B39; criterios a11y/responsive observables con mecanismo de foco explícito (§6); retirada la
+  recomendación de CLI en F01 (PI-D2); recorrido §8.2 solo sobre pantallas existentes y sin
+  wizard sobre B37; decisiones internas renombradas PI-D1…PI-D5 y ruta CSS única
+  (`src/ingesta/web/plantillas/static/estilos.css` → `/static/estilos.css`) en el plan y B38.
 - Añadido: `docs/proyecto/plan-interfaz.md` — plan de la interfaz final: inventario verificable
   de la web de B16/B23/B24, contraste con B08 (existente/adaptar/nuevo/fuera de alcance),
   sistema visual sin build (§4), matriz pantalla→plantilla→endpoint→puerto→componente→estados
@@ -124,7 +135,8 @@ Veredicto: CAMBIOS
   P03/CE3 enlazado a B34 (§8), recorrido del PO preparado con la limitación declarada (§2),
   decisiones pendientes (§10) y trazabilidad (§11).
 - Añadido: tarjetas hijas B38–B45 en Backlog con DoR completo (B38–B39 deuda/preparación de F01;
-  B40–B45 trabajo de F04; ninguna iniciada ni autorizada).
+  B40–B45 trabajo de F04; ninguna iniciada ni autorizada). Tras la ronda 1: B46 y B47 nuevas
+  (también en Backlog, con DoR) y B40–B45 actualizadas.
 - Impacto en comportamiento: ninguno (tarjeta exclusivamente documental; sin cambios en código,
   plantillas, CSS, rutas, puertos ni catálogos i18n; B37 y su instalación P11 intactos).
 - Atlas actualizado: ninguno (no hay cambios de código que inventariar).
@@ -150,3 +162,34 @@ Veredicto: CAMBIOS
   D3 (puerto de programación), D4 (límite del plan), D5 (momento del recorrido). Siguiente:
   Validador → PO (aprobación) → B38/B39 cuando el PO las autorice.
   ⏱ proceso: 95 min · 📖 leídos: AGENTS/AGENTS.proyecto, rol Desarrollador, ESTADO, B18/B08/B34/B37, prompt-esqueleto-ui, roadmap F01/F04, charter O2/CE3/NFR2, plan-pruebas P03/P05/P09/P10, D4/D7/D8, SUB-web/SUB-config, INTERFACES (API-web-*, API-config-i18n), código de web/config/catalogo · ⚠️ fricción: el gancho pre-commit exige el tablero regenerado dentro del mismo commit de las tarjetas nuevas (resuelto añadiendo backlog.md al commit)
+- 2026-09-29 · Corrección de la ronda 1 (9/9 hallazgos), misma rama y worktree; B37 y el
+  checkout principal intactos (ninguna petición a la P11). (1) Matriz §5 reescrita con el puerto
+  arquitectónico por fila (existente o propuesto, quién lo define y quién implementa el
+  adaptador) y catálogo §5.1 de 14 capacidades; el 8000 queda solo como nota de despliegue. (2)
+  B40 reducida a lectura del panel; creadas con el kit B46 (ejecutar/pausar/reanudar +
+  `PuertoProgramacion` propuesto) y B47 (editar/eliminar + métodos de catálogo + confirmación
+  destructiva), ambas en Backlog con DoR; prioridades 51-53 (wizard), 54 (B46), 55 (B40), 56
+  (B47), 57 (B44), 58 (B45); §9 explica qué cortes son independientes del wizard (B40/B46/B44/
+  B45) y cuál depende de él (B47). (3) §3.3 clasifica columna de cambios (adaptar→B39, con la
+  advertencia de que hoy los conteos están solo en el detalle), política de versiones
+  (nuevo→B40), límite de peticiones por dominio (nuevo→B45), XML (fuera de alcance), fila
+  resaltada (nuevo→B43) y «Todas las fuentes» (adaptar→B38). (4) §4.2 sin «Guardando…» ni
+  «comprobando…»: sin JS solo hay indicador nativo del navegador; tras el 303 se muestra estado
+  persistido (`en_curso`, `pausado`). (5) `ok_sin_cambios` en la insignia de resultado de
+  ejecución (§4.2 y B39), separada de la insignia de estado del origen. (6) §6 reescrito:
+  criterios comunes con forma de observación, foco tras error/paso/confirmación con mecanismo
+  explícito (`autofocus`, `tabindex="-1"`; el ancla solo desplaza) y responsive por pantalla y
+  ancho; retirada la fila de «alternativa al color en impresión». (7) Retirada la recomendación
+  de CLI en F01 (PI-D2); sin tarjeta CLI. (8) §8.2/PI-D5: recorrido inmediato solo de pantallas
+  existentes; la P11 de B37 solo con GET y bajo decisión y riesgo del PO; el wizard espera a su
+  primer corte (B41); P03 sigue pendiente, de B34. (9) Decisiones internas PI-D1…PI-D5 (sin
+  consumir la D12 del kit) y ruta CSS única `src/ingesta/web/plantillas/static/estilos.css` →
+  `/static/estilos.css` en el plan y B38. Las decisiones del diario anterior (D1…D5) pasan a
+  llamarse PI-D1…PI-D5. Verificación: `make tablero` + `CI=1 make verificar` → 0 errores,
+  2 avisos preexistentes de diarios (27-28/09, ajenos a B18), ATLAS OK. Las hijas siguen en
+  Backlog, sin INICIO/RAMA/APROBADO; B34 no se ha tocado. Siguiente: Validador (ronda 2).
+  ⏱ proceso: 110 min · 📖 leídos: ronda 1 de B18, plan-interfaz completo, B38-B47, ficha de rol
+  Desarrollador, puertos en código (origenes, ejecuciones, carpetas, despachador, bundle,
+  programador), claves de config, prompt-esqueleto-ui (B08), B15 (no-objetivos), plan-pruebas
+  P09/P10 · ⚠️ fricción: `nueva-tarjeta --help` creó una tarjeta basura (B46-help) que hubo que
+  borrar con su regeneración de tablero; el kit no distingue opciones de título

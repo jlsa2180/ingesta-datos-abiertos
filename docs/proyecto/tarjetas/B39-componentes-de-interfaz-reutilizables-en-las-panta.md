@@ -34,27 +34,33 @@ VERSION: la rellena `make release`
 - **Objetivo:** extraer los componentes reutilizables del plan (`plan-interfaz.md` §4.2) como
   macros Jinja2 y aplicarlos a las 7 plantillas existentes, para que los estados nunca se
   comuniquen solo con color.
-- **Contexto:** plan-interfaz.md §4.2 (componentes y estados) y §6 (criterios por pantalla) ·
-  B08 (prompt: «el estado NUNCA se comunica solo con color») · SUB-web (CHANGE-MAP: «texto
-  visible nuevo o cambiado») · API-config-i18n · NFR2. Deuda/preparación de F01; no inicia el
-  wizard ni cambia pantallas funcionales.
+- **Contexto:** plan-interfaz.md §4.2 (componentes y estados), §6 (criterios por pantalla) y
+  §3.3 (columna «cambios» del historial) · B08 (prompt: «el estado NUNCA se comunica solo con
+  color») · SUB-web (CHANGE-MAP: «texto visible nuevo o cambiado») · API-config-i18n · NFR2 ·
+  `PuertoEjecuciones.listar` ya entrega `filas_nuevas/cambiadas/eliminadas` (existente).
+  Deuda/preparación de F01; no inicia el wizard ni cambia pantallas funcionales.
 - **Ficheros:** nuevo `src/ingesta/web/plantillas/_componentes.html`, las 7 plantillas de
   `src/ingesta/web/plantillas/` (solo presentación), `src/ingesta/config/i18n/es.py` + `en.py`.
 - **Criterios de aceptación:**
-  1. macros para: insignia de estado (icono + texto + color para
-     `nunca_ejecutado/ok/ok_con_cambios/error/pausado/en_curso`), mensaje (info/éxito/error/
-     vacío con `role="status"`/`role="alert"`), campo de formulario (label + ayuda + error con
+  1. macros para: insignia de estado del origen (icono + texto + color para
+     `nunca_ejecutado/ok/ok_con_cambios/error/pausado`), insignia de resultado de ejecución
+     (icono + texto + color para `ok/ok_sin_cambios/ok_con_cambios/error/en_curso`, **con
+     `ok_sin_cambios` incluido**), mensaje (info/éxito/error/vacío con
+     `role="status"`/`role="alert"`), campo de formulario (label + ayuda + error con
      `aria-describedby`) y botón (primario/secundario/peligro);
   2. las 7 plantillas usan las macros; los vacíos (`origenes_vacio`, `carpetas_vacias`) ofrecen
-     la siguiente acción; el error del alta enfoca el primer campo inválido;
-  3. `carpeta_eliminar.html` conserva su patrón de confirmación (afectados antes,
+     la siguiente acción; el error del alta enfoca el primer campo inválido (plan §6.2);
+  3. `ejecuciones_lista.html` muestra la columna «cambios» (nuevas/cambiadas/eliminadas) con los
+     conteos que `PuertoEjecuciones.listar` ya entrega (plan §3.3): presentación sobre dato
+     existente, sin tocar el puerto;
+  4. `carpeta_eliminar.html` conserva su patrón de confirmación (afectados antes,
      `confirmar=si`), solo con la presentación nueva;
-  4. ningún cambio de rutas, endpoints, puertos ni comportamiento; pruebas web existentes en
+  5. ningún cambio de rutas, endpoints, puertos ni comportamiento; pruebas web existentes en
      verde sin cambiar aserciones funcionales;
-  5. toda cadena nueva vía `t(clave)` en los dos catálogos; P05 en verde.
-- **No-objetivos:** pantallas nuevas, tarjetas resumen, filtros, acciones por fila (B40);
-  wizard; JavaScript; tocar `app.py` o `rutas_carpetas.py` salvo import de macros si hiciera
-  falta.
+  6. toda cadena nueva vía `t(clave)` en los dos catálogos; P05 en verde.
+- **No-objetivos:** pantallas nuevas, tarjetas resumen, filtros, acciones por fila (B40, B46,
+  B47); wizard; JavaScript; tocar `app.py` o `rutas_carpetas.py` salvo import de macros si
+  hiciera falta.
 - **Cómo probar:** `make test` + checklist manual del plan §6 en las cuatro pantallas existentes
   (foco, tabulación, estados con icono+texto) en 1200/1024/640 px.
 

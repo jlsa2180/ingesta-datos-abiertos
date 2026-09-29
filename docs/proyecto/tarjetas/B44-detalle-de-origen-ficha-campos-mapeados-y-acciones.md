@@ -3,7 +3,7 @@
 ESTADO: Backlog
 TIPO: funcionalidad
 FASE: F04
-PRIORIDAD: 54
+PRIORIDAD: 57
 CUBRE: O2, NFR7, NFR2
 PRUEBAS: P05, P10
 RESPONSABLE: Desarrollador
@@ -33,23 +33,26 @@ VERSION: la rellena `make release`
 
 - **Objetivo:** añadir la ficha del detalle de origen de B08 (descripción, campos mapeados,
   programación, salud) con exportación de su configuración, integrada con el historial de B24.
-- **Contexto:** plan-interfaz.md §3.2 (detalle) y §5 (matriz, Detalle: ficha/acciones) · B08
-  (pantalla 3) · SUB-web (el historial y el detalle de ejecución ya existen: esta tarjeta añade
-  la ficha del origen, no toca lo de B24) · INTF-catalogo-origenes (lectura del origen y sus
-  campos) · INTF-catalogo-bundle (solo lectura, para exportar JSON) · componentes de B39.
-  Trabajo propio de F04.
+- **Contexto:** plan-interfaz.md §3.2 (detalle), §5 (matriz, Detalle: ficha/acciones) y §5.1
+  (capacidad 14) · B08 (pantalla 3) · SUB-web (el historial y el detalle de ejecución ya
+  existen: esta tarjeta añade la ficha del origen, no toca lo de B24) · INTF-catalogo-origenes
+  (*`PuertoOrigenes.detalle(origen_id)`* propuesto para la lectura completa del origen: define
+  `catalogo`, implementa `almacenamiento`) · INTF-catalogo-bundle (`PuertoBundle.exportar`,
+  existente desde B15, solo lectura y sin credenciales) · componentes de B39. Trabajo propio de
+  F04.
 - **Ficheros:** `src/ingesta/web/app.py` (ruta `GET /origenes/{id}` + exportación),
-  `plantillas/origen_detalle.html` (nueva), `config/i18n/*`.
+  `plantillas/origen_detalle.html` (nueva), `src/ingesta/catalogo/origenes.py` (método
+  *`detalle`* propuesto) y su implementación en `almacenamiento/`, `config/i18n/*`.
 - **Criterios de aceptación:**
   1. ficha con nombre, tipo, URL, descripción, programación, política y salud actual (insignia
      icono+texto+color) con enlace al historial existente;
   2. tabla de campos mapeados (técnico, visible, tipo, incluido); vacío si el origen no tiene;
-  3. exportar la configuración del origen como descarga JSON sin credenciales (lectura por
-     `PuertoBundle` o DTO del catálogo, jamás secretos);
+  3. exportar la configuración del origen como descarga JSON sin credenciales (por
+     `PuertoBundle.exportar`, existente, jamás secretos);
   4. origen inexistente: 404 legible uniforme como el resto de la web;
   5. i18n es/en completo; criterios del plan §6 para detalle;
   6. e2e: ficha completa, origen sin campos, 404, exportación sin secretos.
-- **No-objetivos:** editar o eliminar el origen (B40); modificar el historial de B24; paginar o
+- **No-objetivos:** editar o eliminar el origen (B47); modificar el historial de B24; paginar o
   borrar ejecuciones.
 - **Cómo probar:** `make test` (e2e nueva + P05 + P10 en verde) + `make atlas-check`;
   recorrido manual §8.2.

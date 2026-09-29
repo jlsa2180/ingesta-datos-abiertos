@@ -33,10 +33,11 @@ VERSION: la rellena `make release`
 
 - **Objetivo:** implementar los pasos 1 y 2 del wizard de B08: pegar URL con tipo detectado
   confirmable, carpeta organizativa destino y elección de recurso descubierto.
-- **Contexto:** plan-interfaz.md §3.1 (pasos 1–2) y §5 (matriz, Wizard 1–2) · B08 (pasos 1–2 del
-  flujo) · conectores B09/B10/B12/B13 (su conocimiento del dominio alimenta la detección) ·
-  INTF-catalogo-carpetas (selector de carpeta) · nuevo `PuertoDescubrimiento` (fuentes
-  implementa, catalogo tipa, web consume — la web jamás habla con `fuentes` directamente) ·
+- **Contexto:** plan-interfaz.md §3.1 (pasos 1–2), §5 (matriz, Wizard 1–2) y §5.1 (capacidad 11)
+  · B08 (pasos 1–2 del flujo) · conectores B09/B10/B12/B13 (su conocimiento del dominio alimenta
+  la detección) · INTF-catalogo-carpetas (selector de carpeta) · nuevo
+  *`PuertoDescubrimiento.descubrir(url, tipo)`* (propuesto: lo tipa `catalogo`, lo implementa
+  `fuentes`, lo consume `web` — la web jamás habla con `fuentes` directamente) ·
   API-web-crear-app (nuevo parámetro inyectado). Trabajo propio de F04; nada de esto se inicia
   en F01.
 - **Ficheros:** `src/ingesta/web/app.py` (rutas `/origenes/asistente/1` y `/2`),
