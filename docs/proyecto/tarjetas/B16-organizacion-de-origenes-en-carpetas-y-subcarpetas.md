@@ -1,17 +1,17 @@
 # B16 — Organización de orígenes en carpetas y subcarpetas
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 12
 CUBRE: O2
 PRUEBAS: P05
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-18
-INICIO: —
+INICIO: 2026-09-28
 CIERRE: —
-RAMA: —
+RAMA: feat/B16-organizacion-origenes
 BLOQUEO: —
 APROBADO: —
 VERSION: —
