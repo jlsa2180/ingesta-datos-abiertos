@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.2.0 · **Último diario:** [2026-09-29](diario/2026-09-29.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.3.0 · **Último diario:** [2026-09-29](diario/2026-09-29.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -18,21 +18,19 @@
 
 ## Siguientes en Listo
 
-- —
+- **B37** — Validar P11 con fuentes reales durante una semana · prioridad 13
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- **B24** — Historial de ejecuciones consultable
-- **B16** — Organización de orígenes en carpetas y subcarpetas
-- **B15** — Exportación/importación de configuración de orígenes
+- —
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 86 % / 14 % |
-| Semáforo (SPI) | 🟢 6.00 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-03 (-32 d) |
+| Avance F01 (trabajo / tiempo) | 82 % / 14 % |
+| Semáforo (SPI) | 🟢 5.73 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-04 (-31 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
@@ -54,7 +52,7 @@
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B37 |
+| Tarjeta | B38 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |

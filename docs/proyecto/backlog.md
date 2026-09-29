@@ -11,9 +11,11 @@
 
 —
 
-## Listo (0/5)
+## Listo (1/5)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B37](tarjetas/B37-validar-p11-con-fuentes-reales-durante-una-semana.md) | Validar P11 con fuentes reales durante una semana | funcionalidad | F01 | O1, CE2 | P11 | — | 2026-09-29 | — | — |  |
 
 ## Backlog (10)
 
