@@ -200,9 +200,7 @@ def test_eliminar_una_hoja_no_toca_nada_mas(puerto):
     assert [n.carpeta.nombre for n in puerto.arbol()] == ["A"]
 
 
-def test_un_fallo_al_borrar_hace_rollback_y_no_deja_reubicacion_a_medias(
-    puerto, tmp_path, reloj
-):
+def test_un_fallo_al_borrar_hace_rollback_y_no_deja_reubicacion_a_medias(puerto, tmp_path, reloj):
     raiz = puerto.crear("Raíz")
     victima = puerto.crear("Víctima", raiz.id)
     puerto.crear("Hija", victima.id)
