@@ -110,6 +110,25 @@ Hallazgos:
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 2 · Revisor: Validador · Claude (Validador)   Modo: completa   Commit/rama revisada: 0797d6f · feat/B15-bundle-configuracion (correcciones 0f981fe..0797d6f; compatibilidad con el diff completo desde main c9fc969)
+Verificación: independiente, no copiada del relevo. Las 63 pruebas dirigidas pasan (test_catalogo_bundle, test_bundle, test_fachada_repositorio); make verificar test secretos → 776 pruebas, cobertura 98 %, bundle.py y puerto_bundle.py al 100 %, 0 errores, 2 avisos no bloqueantes por diarios 27 y 28/09, ATLAS OK, gitleaks sin secretos. Alcance del diff de código de la corrección: solo _bundle_plan.py y puerto_bundle.py (+ pruebas y atlas); sin cambios en firmas ni __all__ públicos.
+Reproducción propia (script fuera del repo, bases SQLite temporales):
+ - H1 con profundidad 4: origen en A/B/C/D; receptora con raíces B, C y D preexistentes → la vista previa da altas A(raíz), B(bajo A), C(bajo B), D(bajo C) sin reutilizar ninguna raíz homónima; la importación deja A, A/B, A/B/C, A/B/C/D más B, C y D raíz intactas y el origen en A/B/C/D.
+ - H1 con A ya existente: A se reutiliza y B/C/D son altas bajo la cadena correcta (una raíz B homónima no se toma).
+ - H1 raíz auténtica compatible: se reutiliza (prueba de la tarjeta + verificada).
+ - H2: csv "csv:x" con carpeta distinta, y con claves de configuración adicionales → ConflictoBundle("destino","csv:x") en la vista previa; importar lanza ErrorBundle "bundle_error_conflictos", no escapa sqlite3.IntegrityError; el estado completo de carpeta/destino/origen/campo/campo_ruta_evento es idéntico antes y después; dos vistas previas consecutivas son iguales (determinista). Mismo nombre y misma configuración → reutilización (prueba de la tarjeta).
+Criterios de la tarjeta: 1-8 cumplidos; 4 y 5 (los abiertos en la ronda 1) ahora cumplidos.
+Checklist de lineamientos: ✓ 1-8.
+Cierre de hallazgos:
+ 1. CERRADO. _bundle_plan.py:119-148 separa explícitamente tres estados (raíz auténtica del bundle → padre_local None con búsqueda contra raíces locales; padre alta del propio bundle → alta directa sin buscar; padre reutilizado → resuelto en local_carpeta_de). Ya no hay un None ambiguo; puerto_bundle.py:_ejecutar indexa carpeta_local[padre] sin .get, de modo que un padre irresuelto sería KeyError visible en vez de raíz silenciosa (y el plan garantiza que no ocurre). Reexportación conserva A/B semántico. Sin escrituras parciales: el plan sigue rehaciéndose dentro del BEGIN IMMEDIATE.
+ 2. CERRADO. _bundle_plan.py:106-112 comprueba el nombre solo tras descartar la reutilización por carpeta idéntica, de modo que la regla B23 no cambia y la colisión con otra configuración es conflicto y no renombra ni fusiona. La confirmación aborta antes de escribir. Atlas (almacenamiento.md, CONTRACT-bundle-traslado-configuracion) coherentes con el código.
+Hallazgos nuevos:
+ - Ninguno bloqueante.
+ - (menor, sin acción requerida en B15) Cobertura de _bundle_plan.py 98 %: líneas 159-160 (ValueError de normalizar_identificador) son de la ronda 1, no de la corrección.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
