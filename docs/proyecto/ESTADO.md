@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.2.0 · **Último diario:** [2026-09-28](diario/2026-09-28.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.2.0 · **Último diario:** [2026-09-29](diario/2026-09-29.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -49,7 +49,6 @@
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
 - ⚠️ diario 2026-09-28: día abierto sin `make fin-dia`
-- ⚠️ 11 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
