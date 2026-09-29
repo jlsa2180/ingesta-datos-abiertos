@@ -1,10 +1,11 @@
-# La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
+# La fachada Repositorio conserva su ruta de importación, constructor y superficie pública
+# (B29), y el paquete expone el puerto del bundle con su superficie (B15).
 
 import inspect
 
 import ingesta.almacenamiento as paquete
 import ingesta.almacenamiento.repositorio as modulo_repositorio
-from ingesta.almacenamiento import Repositorio
+from ingesta.almacenamiento import Repositorio, RepositorioBundle
 
 SUPERFICIE_PUBLICA = {
     "ahora",
@@ -62,3 +63,18 @@ def test_el_constructor_mantiene_su_firma():
 
 def test_los_modulos_privados_no_entraron_en_la_api_del_paquete():
     assert not any(n.startswith("_") for n in paquete.__all__)
+
+
+def test_el_puerto_del_bundle_esta_expuesto_con_su_superficie():
+    assert "RepositorioBundle" in paquete.__all__
+    metodos = {n for n in dir(RepositorioBundle) if not n.startswith("_")}
+    assert metodos == {"exportar", "vista_previa", "importar"}
+    firma = inspect.signature(RepositorioBundle.__init__)
+    assert list(firma.parameters) == ["self", "repositorio_fabrica"]
+    assert list(inspect.signature(RepositorioBundle.importar).parameters) == [
+        "self",
+        "contenido",
+        "actor",
+        "motivacion",
+        "decision",
+    ]

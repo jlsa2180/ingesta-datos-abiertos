@@ -3,11 +3,11 @@
 ID: SUB-catalogo
 RUTA: src/ingesta/catalogo/
 ESTADO: produccion
-RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23, la consulta del historial de ejecuciones de B24 y, desde B16, la organización de orígenes en carpetas) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
-DEPENDE-DE: stdlib `dataclasses`/`datetime`/`json`/`typing`/`unicodedata`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
-USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`), B15 serializará `PuertoCarpetas` en el bundle
-PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/integracion/test_web.py
-DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`), ADR-0003, D4, D7, D11, CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva
+RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16 y, desde B15, el modelo, la validación y la serialización del bundle de exportación/importación de configuración) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
+DEPENDE-DE: stdlib `dataclasses`/`datetime`/`decimal`/`json`/`typing`/`unicodedata`/`urllib.parse`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
+USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y, desde B15, `PuertoBundle` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`)
+PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_catalogo_bundle.py (reglas puras del bundle, B15) e tests/integracion/test_bundle.py (exportar/previsualizar/importar, B15), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/integracion/test_web.py
+DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`, regla del bundle), ADR-0003, D3, D7, D11, CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion
 RIESGO: medio
 VERIFICADO: 2026-09-28
 
@@ -36,6 +36,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | Puerto y tipos de alta/listado de orígenes (B23) | `origenes.py` (`PuertoOrigenes`, `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`, `ErrorAltaOrigen`, `calcular_estado_origen`, `validar_configuracion_extraccion`, `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`) |
 | Puerto y tipos de consulta de ejecuciones (B24) | `ejecuciones.py` (`PuertoEjecuciones`, `EjecucionConsulta`, `ErrorFiltroEjecucion`, `validar_filtro_ejecucion`, `FILTROS_EJECUCION`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`) |
 | Puerto y tipos de carpetas (B16) | `carpetas.py` (`PuertoCarpetas`, `CarpetaConsulta`, `NodoCarpeta`, `ContenidoCarpeta`, `ResumenEliminacion`, `ErrorCarpeta`, `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`) |
+| Modelo, puerto y serialización del bundle (B15) | `bundle.py` (`PuertoBundle`, `BundleDatos`/`BundleDestino`/`BundleCarpeta`/`BundleOrigen`/`BundleCampo`, `VistaPreviaBundle` con `AltaPrevista`/`ReutilizacionPrevista`/`ConflictoBundle`, `ResumenImportacion`, `ErrorBundle`, `bundle_a_dict`, `serializar_bundle`, `cortesia_exportable`, `exigir_url_sin_credenciales`, constantes `SCHEMA_VERSION`, `TIPOS_*_BUNDLE`, `DECISION_SIN_CONFLICTOS`); `_bundle_esquema.py` (validación completa: `bundle_de_texto`, `bundle_de_dict`) y `_bundle_tipos.py` (validadores escalares), privados |
 | Fachada pública | `__init__.py` (reexporta lo anterior) |
 
 ## Interfaces que expone
@@ -46,12 +47,13 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | INTF-catalogo-origenes | `PuertoOrigenes` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-catalogo-ejecuciones | `PuertoEjecuciones` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-catalogo-carpetas | `PuertoCarpetas` | [INTERFACES.md](../INTERFACES.md) |
+| INTF-catalogo-bundle | `PuertoBundle` | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
 | Tipo de cambio | Ficheros a inspeccionar | Pruebas mínimas | Contratos / flujos afectados | Riesgos |
 |---|---|---|---|---|
-| Nuevo puerto o tipo público | `rutas.py`, `origenes.py`, `ejecuciones.py` o `carpetas.py` + `__init__.py`; su implementación en `almacenamiento` | test_historial_rutas / test_catalogo_origenes / test_puerto_ejecuciones / test_catalogo_carpetas + test_fachada_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva | romper a `fuentes` o `web`, que solo pueden importar aquí |
+| Nuevo puerto o tipo público | `rutas.py`, `origenes.py`, `ejecuciones.py`, `carpetas.py` o `bundle.py` + `__init__.py`; su implementación en `almacenamiento` | test_historial_rutas / test_catalogo_origenes / test_puerto_ejecuciones / test_catalogo_carpetas / test_catalogo_bundle + test_fachada_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion | romper a `fuentes` o `web`, que solo pueden importar aquí |
 | Cambiar el orden o la forma canónica de las carpetas | `carpetas.py` (`construir_arbol`, `_clave_orden`, `forma_canonica_carpeta`) | test_catalogo_carpetas + test_puerto_carpetas | CONTRACT-carpetas-eliminacion-conserva | un orden no determinista o una colisión que deje de detectarse |
 | Cambiar tipos de conector u destinos disponibles en el alta | `origenes.py` (`TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`) | test_catalogo_origenes + test_web | FLOW-web-alta-origen | ofrecer un tipo sin conector real o exponer `bd_externa` antes de F03 |
 | Cambiar la derivación del estado de un origen | `origenes.py` (`calcular_estado_origen`) | test_catalogo_origenes | — | un estado que no está en `ESTADOS_ORIGEN` o que no cuadra con `definicion-tecnica.md` |
@@ -126,6 +128,33 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   ganó `carpeta_id` (opcional, `None` = raíz) para que la web agrupe sin un segundo
   puerto. CONFIRMADO EN CÓDIGO (`carpetas.py`), CONFIRMADO POR PRUEBA
   (test_catalogo_carpetas.py, test_puerto_carpetas.py).
+
+- `PuertoBundle` (B15) traslada **solo configuración exportable**: `schema_version` 1 +
+  destinos sin credenciales (el interno únicamente como tipo lógico, `configuracion={}`) +
+  árbol de carpetas + orígenes con descripción, tipo, URL, configuración de extracción,
+  programación, política de versiones, cortesía (solo `rate_limit`/`timeout`/`reintentos`),
+  clave, `versiones_max` y organización + campos con nombre técnico/visible, descripción,
+  tipo, inclusión y ruta. Jamás `credenciales_ref`, ejecuciones, versiones, `EstadoFila`,
+  salud, fechas operativas ni una URL con usuario/contraseña (`exigir_url_sin_credenciales`
+  la rechaza al exportar y al importar). El JSON es UTF-8 determinista
+  (`sort_keys`, separadores fijos, salto final) con orden canónico **semántico** (por
+  nombre; id solo de desempate), de modo que dos instalaciones con la misma configuración
+  exportan listas comparables. CONFIRMADO EN CÓDIGO (`bundle.py`,
+  `_bundle_esquema.py`), CONFIRMADO POR PRUEBA (test_catalogo_bundle.py,
+  test_bundle.py).
+- La validación del esquema 1 es **una pasada completa y antes de escribir**:
+  versión (entera == 1), estructura de claves cerradas, tipos estrictos (bool no es
+  entero), valores cerrados (tipos de `TIPOS_*_BUNDLE`, `politica_versiones`,
+  cortesía, frecuencia decimal positiva), ids no duplicados y pareja única de campos,
+  referencias sin colgar (campo→origen, origen→destino, carpeta→padre, origen→carpeta),
+  árbol de carpetas sin ciclos ni hermanas ambiguas. Todo defecto sale como
+  `ErrorBundle` (`ValueError`) con código estable (`bundle_error_*`) y deja la
+  instalación intacta. CONFIRMADO EN CÓDIGO (`_bundle_esquema.py`, `_bundle_tipos.py`),
+  CONFIRMADO POR PRUEBA (test_catalogo_bundle.py).
+- Los módulos del bundle **no importan HTTP ni scheduler** (ni `httpx`, ni
+  `apscheduler`, ni `nucleo`/`fuentes`/`web`): la vista previa no puede hacer peticiones
+  ni programar trabajos ni siquiera por accidente. CONFIRMADO POR PRUEBA
+  (test_catalogo_bundle.py::test_los_modulos_del_bundle_no_hablan_http_ni_programan_trabajos).
 
 ## Limitaciones conocidas
 

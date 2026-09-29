@@ -3,10 +3,10 @@
 ID: SUB-almacenamiento
 RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
-RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, y job store persistente del scheduler (B22)
-DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` sobre el plano de control)
+RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, job store persistente del scheduler (B22) y, desde B15, el traslado de configuración entre instalaciones (exportar, previsualizar e importar el bundle por `RepositorioBundle`)
+DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y `PuertoBundle` sobre el plano de control)
 USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes`, `RepositorioEjecuciones` y `RepositorioCarpetas` y los inyecta en `web` a través de los puertos; `web` en sí nunca importa este subsistema)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/integracion/test_bundle.py (B15, `RepositorioBundle`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D7, D11, NFR4, NFR6
 RIESGO: alto
 VERIFICADO: 2026-09-28
@@ -41,6 +41,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`) |
 | Puerto de consulta de ejecuciones (B24) | `puerto_ejecuciones.py` (`RepositorioEjecuciones`: implementa `catalogo.PuertoEjecuciones` sobre `Repositorio`) |
 | Puerto de carpetas (B16) | `puerto_carpetas.py` (`RepositorioCarpetas`: implementa `catalogo.PuertoCarpetas` sobre `Repositorio`) |
+| Puerto del bundle (B15) | `puerto_bundle.py` (`RepositorioBundle`: implementa `catalogo.PuertoBundle`) + `_bundle_plan.py` (privado: el plan de importación que comparten la vista previa y la importación) |
 | Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
@@ -72,6 +73,7 @@ importan fuera del subsistema.
 | Alta/listado de orígenes (B23) | `puerto_origenes.py` + `_catalogo.py` (`destinos`) + `repositorio.py` (`ultima_ejecucion_completada`) + puerto en `catalogo/origenes.py` | test_web (integración) + test_web_origenes (e2e) | FLOW-web-alta-origen | exponer `almacenamiento` a `web`, registro parcial de origen, destino csv duplicado |
 | Consulta del historial de ejecuciones (B24) | `puerto_ejecuciones.py` + `repositorio.py` (`ejecuciones_de`) + puerto en `catalogo/ejecuciones.py` | test_puerto_ejecuciones + test_web + test_historial (e2e, P10) | — (sin contrato nuevo: solo lectura) | filtro que se convierta en SQL libre, revelar ejecuciones de otro origen, recalcular o inventar datos de una ejecución |
 | Organización en carpetas (B16) | `puerto_carpetas.py` + `_carpetas.py` (`carpetas`, `crear_carpeta`) + puerto en `catalogo/carpetas.py` | test_puerto_carpetas + test_web_carpetas + test_carpetas (e2e) | CONTRACT-carpetas-eliminacion-conserva | eliminar orígenes al borrar una carpeta, colisión o ciclo que deje cambios parciales, orden de árbol no determinista |
+| Exportación/importación del bundle (B15) | `puerto_bundle.py` + `_bundle_plan.py` + puerto en `catalogo/bundle.py` | test_bundle + test_catalogo_bundle + test_fachada_repositorio | CONTRACT-bundle-traslado-configuracion, CONTRACT-historial-rutas-atomico | credenciales o datos operativos en el bundle, importación parcial ante fallo, evento de ruta sin contexto de importación, remapeo que pierda el árbol o el destino |
 
 ## Reglas locales
 
@@ -179,6 +181,30 @@ importan fuera del subsistema.
   directos). NUNCA ejecuta `DELETE FROM origen`. CONFIRMADO EN CÓDIGO
   (`puerto_carpetas.py`), CONFIRMADO POR PRUEBA (test_puerto_carpetas.py, incluida la
   inyección de fallo antes del DELETE que comprueba el rollback).
+- `RepositorioBundle` (B15) implementa `PuertoBundle` con la misma conexión nueva por
+  llamada. `exportar` copia lo exportable (nunca `credenciales_ref`, `ultimo_error`,
+  fechas ni el destino interno como algo más que su tipo lógico) y AUTOVALIDA la salida
+  contra el mismo esquema 1 del importador: un bundle no importable no se produce. La
+  vista previa y la importación comparten `_bundle_plan.planificar` (las mismas reglas
+  canónicas: reutiliza el destino interno local y todo csv con la misma carpeta como el
+  alta de B23, reutiliza carpetas por forma canónica entre hermanas como B16, y
+  conflicta orígenes por `normalizar_identificador` con la reserva `__historico` de
+  `crear_origen`, también entre orígenes del propio bundle, y destinos cuyo nombre ya
+  exista con otra configuración —el UNIQUE de destino.nombre; sin renombrar—; un hijo
+  de una carpeta que sea alta es siempre alta bajo ese padre lógico: jamás se
+  reutiliza contra una carpeta raíz local homónima). La importación exige la
+  decisión `DECISION_SIN_CONFLICTOS`, rehace el plan DENTRO del `BEGIN IMMEDIATE` y
+  escribe TODO el lote con SQL directo en UNA transacción — NO llama a
+  `crear_campo`/`crear_origen` (abren transacción propia y no anida): replica sus
+  INSERTs y anexa a mano el evento inicial de cada campo con
+  `origen_cambio="importacion"`, actor y motivación validados antes de escribir. Un
+  fallo en cualquier punto (p. ej. un campo profundo inyectado) revierte carpetas,
+  destinos, orígenes, campos y eventos por completo. CONFIRMADO EN CÓDIGO
+  (`puerto_bundle.py`, `_bundle_plan.py`), CONFIRMADO POR PRUEBA (test_bundle.py:
+  secretos señuelo ausentes, vista previa sin escrituras, JSON/versión/referencias
+  inválidas sin tocar la instalación, colisiones y decisión explícita, remapeo y
+  reutilización, rollback con fallo inyectado, auditoría de rutas, round-trip entre
+  dos SQLite temporales sin red).
 
 ## Limitaciones conocidas
 

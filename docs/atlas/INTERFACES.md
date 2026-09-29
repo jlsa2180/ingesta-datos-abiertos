@@ -31,6 +31,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | API-web-rutas-ejecuciones | `GET /origenes/{id}/ejecuciones…` | endpoints | web | experimental | [↓](#api-web-rutas-ejecuciones) |
 | INTF-catalogo-carpetas | `PuertoCarpetas` | protocolo | catalogo | experimental | [↓](#intf-catalogo-carpetas) |
 | API-web-rutas-carpetas | `POST /carpetas…`, `GET/POST /carpetas/{id}/eliminar`, `POST /origenes/{id}/mover` (B16) | endpoints | web | experimental | [↓](#api-web-rutas-carpetas) |
+| INTF-catalogo-bundle | `PuertoBundle` (B15) | protocolo | catalogo | experimental | [↓](#intf-catalogo-bundle) |
 
 ## Fichas
 
@@ -371,5 +372,23 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - CONTRATOS: CONTRACT-carpetas-eliminacion-conserva
 - COMPATIBILIDAD: primera versión (B16); `GET /origenes` cambia de listar todos a listar los de la carpeta pedida (raíz por defecto).
 - NO-DEBE: importar `almacenamiento`, `sqlite3` ni `httpx`; eliminar orígenes; borrar carpetas sin confirmación; texto en duro (usa `config.i18n`).
+- RIESGO: medio
+- VERIFICADO: 2026-09-28
+
+### INTF-catalogo-bundle
+
+- ID: INTF-catalogo-bundle
+- RUTA: src/ingesta/catalogo/bundle.py:106
+- ESTADO: experimental
+- FIRMA: `PuertoBundle` (Protocol, runtime-checkable): `exportar(ids_origenes) -> bytes` (JSON UTF-8 determinista, `schema_version` 1), `vista_previa(contenido) -> VistaPreviaBundle` (solo lectura: `altas`, `reutilizaciones`, `conflictos` con `sin_conflictos`), `importar(contenido, *, actor, motivacion, decision) -> ResumenImportacion` (única decisión aceptada: `DECISION_SIN_CONFLICTOS`); tipos en `ingesta.catalogo` (`BundleDatos`/`BundleDestino`/`BundleCarpeta`/`BundleOrigen`/`BundleCampo` congelados, `ErrorBundle(ValueError)` con `codigo` estable `bundle_error_*`, `bundle_de_texto`/`bundle_de_dict`/`serializar_bundle`)
+- PROPOSITO: trasladar la CONFIGURACIÓN de orígenes elegidos entre instalaciones sin credenciales ni datos ingeridos (B15, O2), con vista previa de solo lectura e importación atómica; sin interfaz web/CLI en esta tarjeta.
+- IMPLEMENTACION: `RepositorioBundle` (almacenamiento, `puerto_bundle.py`) sobre `Repositorio` con conexión nueva por llamada; el plan compartido por vista previa e importación vive en `_bundle_plan.py`.
+- ERRORES: `ErrorBundle` con códigos estables para JSON malformado, versión ausente/no entera (`bundle_error_version`) o futura (`bundle_error_version_no_soportada`), estructura/tipos, valores cerrados, ids duplicados, referencias colgantes, ciclos y hermanas ambiguas de carpetas, URL con credenciales, decisión incorrecta y conflictos; la exportación de un origen desconocido sale como `KeyError`.
+- EFECTOS: `exportar` y `vista_previa` no escriben; `importar` confirma el lote completo (carpetas, destinos, orígenes, campos y eventos iniciales `origen_cambio="importacion"`) en UNA transacción y remapea todos los ids del bundle a locales, reutilizando el destino SQLite interno y los csv idénticos. Ninguna operación toca la red ni programa trabajos.
+- USADO-POR: consumidor previsto: futura interfaz de traslado (no-web en F01); implementado por almacenamiento.
+- PROBADO-POR: tests/unit/test_catalogo_bundle.py (reglas puras), tests/integracion/test_bundle.py (SQLite real), tests/unit/test_fachada_repositorio.py (superficie).
+- CONTRATOS: CONTRACT-bundle-traslado-configuracion
+- COMPATIBILIDAD: primera versión (esquema 1); añadir campos exige nueva `schema_version`.
+- NO-DEBE: incluir `credenciales_ref`, secretos, cadenas de conexión, `bd_externa`, ejecuciones, versiones, salud ni fechas operativas; hacer HTTP; programar trabajos; fusionar o sobrescribir conflictos; reescribir el historial de la instalación origen.
 - RIESGO: medio
 - VERIFICADO: 2026-09-28

@@ -1,7 +1,8 @@
 """Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
 
 Es el único módulo que toca SQL: `nucleo` publica versiones vía `publicar_version` y
-consulta el estado sin escribir SQL.
+consulta el estado sin escribir SQL; el bundle de configuración (B15) se traslada por
+`RepositorioBundle`, el único que exporta, previsualiza e importa atómicamente.
 """
 
 from .destino import Destino, EscrituraDestino, VersionAEscribir, abrir_destino
@@ -24,6 +25,7 @@ from .modelos import (
     VersionRegistro,
 )
 from .publicar import publicar_version
+from .puerto_bundle import RepositorioBundle
 from .puerto_carpetas import RepositorioCarpetas
 from .puerto_ejecuciones import RepositorioEjecuciones
 from .puerto_origenes import RepositorioOrigenes
@@ -44,6 +46,7 @@ __all__ = [
     "MIGRACIONES",
     "OrigenRegistro",
     "Repositorio",
+    "RepositorioBundle",
     "RepositorioCarpetas",
     "RepositorioEjecuciones",
     "RepositorioOrigenes",
