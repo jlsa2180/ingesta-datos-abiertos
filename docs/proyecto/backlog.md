@@ -11,15 +11,16 @@
 
 —
 
-## Listo (0/5)
-
-—
-
-## Backlog (12)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B16](tarjetas/B16-organizacion-de-origenes-en-carpetas-y-subcarpetas.md) | Organización de orígenes en carpetas y subcarpetas | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
+| [B16](tarjetas/B16-organizacion-de-origenes-en-carpetas-y-subcarpetas.md) | Organización de orígenes en carpetas y subcarpetas | funcionalidad | F01 | O2 | P05 | — | 2026-09-18 | — | — |  |
+
+## Backlog (11)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B15](tarjetas/B15-exportacion-importacion-de-configuracion-de-origen.md) | Exportación/importación de configuración de orígenes | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
 | [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | — | — | 2026-09-18 | — | — |  |
 | [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | — | 2026-09-21 | — | — |  |
