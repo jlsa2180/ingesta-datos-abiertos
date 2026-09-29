@@ -32,7 +32,7 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** cerrar el wizard de B08 con los pasos 5 y 6: programación y política con límites
-  de `Configuracion`, opciones avanzadas colapsadas, resumen final y «Guardar y activar».
+  de `Configuracion`, resumen final y «Guardar y activar».
 - **Contexto:** plan-interfaz.md §3.1 (pasos 5–6), §5 (matriz, Wizard 5–6) y §3.3 (fila nueva
   resaltada) · B08 (pasos 5–6) · API-config-limites (`frecuencia_minima`/`frecuencia_maxima`,
   validación que nombra la clave) · recurrencia: la sincronización del programador de B22 la
@@ -44,8 +44,9 @@ VERSION: la rellena `make release`
   `plantillas/asistente_paso5.html` + `asistente_paso6.html` (nuevas), `config/i18n/*`.
 - **Criterios de aceptación:**
   1. paso 5: frecuencia entre los límites vigentes con mensaje que nombra el límite; política
-     de versiones por radio; «Opciones avanzadas» (rate, timeout, reintentos) colapsada con
-     valores por defecto visibles, sin nada en duro;
+     de versiones por radio; sin bloque de «opciones avanzadas»: rate, timeout y reintentos no
+     tienen hoy clave de `Configuracion` ni contrato de persistencia y su futura configuración
+     está asignada a B45 (pantalla de configuración), no aquí;
   2. paso 6: resumen completo de lo elegido en los 6 pasos; «Guardar y activar» persiste por
      `PuertoOrigenes` y despacha la primera ingesta por `PuertoDespacho` (existentes) sin
      bloquear la respuesta; la recurrencia queda programada por la sincronización del

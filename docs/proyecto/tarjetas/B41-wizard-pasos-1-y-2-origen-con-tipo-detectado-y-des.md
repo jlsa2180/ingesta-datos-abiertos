@@ -33,7 +33,7 @@ VERSION: la rellena `make release`
 
 - **Objetivo:** implementar los pasos 1 y 2 del wizard de B08: pegar URL con tipo detectado
   confirmable, carpeta organizativa destino y elección de recurso descubierto.
-- **Contexto:** plan-interfaz.md §3.1 (pasos 1–2), §5 (matriz, Wizard 1–2) y §5.1 (capacidad 11)
+- **Contexto:** plan-interfaz.md §3.1 (pasos 1–2), §5 (matriz, Wizard 1–2) y §5.1 (capacidad 12)
   · B08 (pasos 1–2 del flujo) · conectores B09/B10/B12/B13 (su conocimiento del dominio alimenta
   la detección) · INTF-catalogo-carpetas (selector de carpeta) · nuevo
   *`PuertoDescubrimiento.descubrir(url, tipo)`* (propuesto: lo tipa `catalogo`, lo implementa

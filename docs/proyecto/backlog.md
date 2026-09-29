@@ -36,7 +36,7 @@
 | [B42](tarjetas/B42-wizard-pasos-3-y-4-vista-previa-y-mapeo-de-campos.md) | Wizard pasos 3 y 4: vista previa y mapeo de campos | funcionalidad | F04 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B43](tarjetas/B43-wizard-pasos-5-y-6-programacion-politica-y-resumen.md) | Wizard pasos 5 y 6: programacion, politica y resumen final | funcionalidad | F04 | O2, NFR2, NFR6 | P05, P09 | — | 2026-09-29 | — | — |  |
 | [B46](tarjetas/B46-ejecutar-ahora-y-pausar-o-reanudar-desde-el-panel.md) | Ejecutar ahora y pausar o reanudar desde el panel | funcionalidad | F04 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
-| [B40](tarjetas/B40-panel-ampliado-resumen-filtros-y-acciones-por-fila.md) | Panel ampliado: resumen, filtros y acciones por fila | funcionalidad | F04 | O2, NFR2 | P05, P10 | — | 2026-09-29 | — | — |  |
+| [B40](tarjetas/B40-panel-ampliado-resumen-filtros-y-acciones-por-fila.md) | Panel ampliado: resumen, filtros, búsqueda y columnas | funcionalidad | F04 | O2, NFR2 | P05, P10 | — | 2026-09-29 | — | — |  |
 | [B47](tarjetas/B47-editar-y-eliminar-origen-con-confirmacion.md) | Editar y eliminar origen con confirmación | funcionalidad | F04 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B44](tarjetas/B44-detalle-de-origen-ficha-campos-mapeados-y-acciones.md) | Detalle de origen: ficha, campos mapeados y acciones | funcionalidad | F04 | O2, NFR7, NFR2 | P05, P10 | — | 2026-09-29 | — | — |  |
 | [B45](tarjetas/B45-pantalla-de-configuracion-limites-idioma-y-traslad.md) | Pantalla de configuracion: limites, idioma y traslado de origenes | funcionalidad | F04 | NFR6, NFR2, O2 | P09, P05 | — | 2026-09-29 | — | — |  |

@@ -133,6 +133,16 @@ Veredicto: CAMBIOS
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
+- Corregido (ronda 2): `docs/proyecto/plan-interfaz.md` — «ejecutar ahora» fuera del alcance de
+  B44 (queda en ficha, campos mapeados y exportación JSON; la acción es exclusiva de B46 y la
+  ficha solo puede enlazarla/reutilizarla) y B40 retitulada «Panel ampliado: resumen, filtros,
+  búsqueda y columnas»; catálogo §5.1 con la nueva capacidad «Ficha o detalle del origen»
+  (`PuertoOrigenes.detalle(origen_id)`, propuesto, `catalogo`/`almacenamiento`, B44) como fila 11
+  — de 14 a 15 capacidades, con renumeración y referencias actualizadas (B41→12, B42→13,
+  B44→11 y 15); B43 sin bloque de opciones avanzadas (rate, timeout y reintentos no tienen clave
+  ni contrato de persistencia hoy: su futura configuración queda asignada a B45, que ya los prevé
+  en su DoR); trazabilidad O2 ampliada a B39–B47 más B34 con desglose de contribución y la
+  exclusión explícita de B38 (solo NFR2).
 - Corregido (ronda 1): `docs/proyecto/plan-interfaz.md` — matriz §5 con puertos
   arquitectónicos (Protocol) por fila y catálogo §5.1 de puertos por capacidad (el TCP 8000
   queda como nota de despliegue); B40 dividido en B40 (lectura del panel), B46 (ejecutar/
@@ -178,6 +188,33 @@ Veredicto: CAMBIOS
   D3 (puerto de programación), D4 (límite del plan), D5 (momento del recorrido). Siguiente:
   Validador → PO (aprobación) → B38/B39 cuando el PO las autorice.
   ⏱ proceso: 95 min · 📖 leídos: AGENTS/AGENTS.proyecto, rol Desarrollador, ESTADO, B18/B08/B34/B37, prompt-esqueleto-ui, roadmap F01/F04, charter O2/CE3/NFR2, plan-pruebas P03/P05/P09/P10, D4/D7/D8, SUB-web/SUB-config, INTERFACES (API-web-*, API-config-i18n), código de web/config/catalogo · ⚠️ fricción: el gancho pre-commit exige el tablero regenerado dentro del mismo commit de las tarjetas nuevas (resuelto añadiendo backlog.md al commit)
+- 2026-09-29 · Corrección de la ronda 2 (4/4 hallazgos menores), misma rama y worktree; B37 y el
+  checkout principal intactos (ninguna petición a la P11). (1) «Ejecutar ahora» retirado del
+  alcance de B44 en plan §3.2 y añadido a sus no-objetivos: B44 cubre ficha, campos mapeados y
+  exportación JSON; ejecutar ahora y pausar/reanudar son exclusivos de B46 y la ficha solo puede
+  enlazar/reutilizar esa capacidad; B40 retitulada «Panel ampliado: resumen, filtros, búsqueda y
+  columnas» (conserva su nombre de fichero: el kit no ofrece renombrado seguro; título interno y
+  tablero correctos). (2) Catálogo §5.1 añade «Ficha o detalle del origen»
+  (`PuertoOrigenes.detalle(origen_id)`, propuesto, `catalogo`/`almacenamiento`, B44) como fila 11,
+  junto a los demás métodos de `PuertoOrigenes`: de 14 a 15 capacidades, filas 11-14 renumeradas a
+  12-15 y referencias actualizadas (B41→12, B42→13, B44→11 y 15; B40/B46/B47 sin cambio). (3) B43
+  sin rate/timeout/reintentos: objetivo y criterio 1 limitados a frecuencia (límites de
+  `Configuracion`) y política de versiones; el bloque «avanzado» se elimina por completo porque no
+  queda ninguna opción soportada y persistible con contratos existentes; la futura configuración
+  de esas tres opciones queda asignada explícitamente a B45 en §3.1, §3.2 y §9 (B45 ya las prevé
+  en su DoR: no se amplía; sin claves, métodos ni tarjetas nuevas). (4) Fila O2 de §11 ampliada a
+  B39-B47 más B34 (aceptación final) con desglose de contribución por tarjeta; B38 excluida de
+  forma explícita y justificada (`CUBRE: NFR2`; trazada en las filas NFR2 y P05). Coherencia
+  verificada: B46 único responsable de ejecutar ahora y pausar/reanudar; B47 único de
+  editar/eliminar; B44 sin acciones de B46/B47; B38-B47 en Backlog sin INICIO/RAMA/APROBADO;
+  prioridades y dependencias intactas; B25/B26/B34/B37 sin tocar; sin cambios en src/, tests,
+  plantillas, CSS, endpoints ni i18n. Verificación: `make tablero` + `CI=1 make verificar` →
+  0 errores, 2 avisos preexistentes de diarios (27-28/09, ajenos a B18). Siguiente: Validador
+  (ronda 3).
+  ⏱ proceso: 40 min · 📖 leídos: ronda 2 de B18, plan-interfaz completo, B40/B41/B42/B43/B44/B45,
+  ficha de rol Desarrollador, ESTADO · ⚠️ fricción: el kit no tiene mecanismo de renombrado de
+  tarjetas, así que B40 conserva en el nombre del fichero el título antiguo mientras el título
+  interno y el tablero quedan ya correctos
 - 2026-09-29 · Corrección de la ronda 1 (9/9 hallazgos), misma rama y worktree; B37 y el
   checkout principal intactos (ninguna petición a la P11). (1) Matriz §5 reescrita con el puerto
   arquitectónico por fila (existente o propuesto, quién lo define y quién implementa el

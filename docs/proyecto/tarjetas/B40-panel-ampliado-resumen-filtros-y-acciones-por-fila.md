@@ -1,4 +1,4 @@
-# B40 — Panel ampliado: resumen, filtros y acciones por fila
+# B40 — Panel ampliado: resumen, filtros, búsqueda y columnas
 
 ESTADO: Backlog
 TIPO: funcionalidad

@@ -92,7 +92,7 @@ PO; no se planifica aquí).
 | 2 · Recurso: descubrir y elegir recurso | No existe descubrimiento desde la web (los conectores B09/B10/B12/B13 no exponen ese paso como pantalla; CKAN descubre recursos dentro de su extracción, no como elección del usuario) | **nuevo** | puerto de descubrimiento + pantalla (B41) |
 | 3 · Vista previa: primeros N registros | No existe ninguna previsualización en la web | **nuevo** | puerto de vista previa + pantalla (B42) |
 | 4 · Mapeo de campos (visible, descripción, tipo, incluir) | No existe en la web; el modelo de datos ya tiene campos mapeados (B15 los serializa), pero sin pantalla | **nuevo** | pantalla sobre datos ya modelados (B42) |
-| 5 · Programación y política | La política de versiones (`solo_ultima`/`historico`) ya se pide en el alta; **la frecuencia no se pide en la web** (el programador B22 la toma de la configuración del origen) | **adaptar** | frecuencia con límites de `Configuracion` + avanzado colapsado (B43) |
+| 5 · Programación y política | La política de versiones (`solo_ultima`/`historico`) ya se pide en el alta; **la frecuencia no se pide en la web** (el programador B22 la toma de la configuración del origen) | **adaptar** | frecuencia con límites de `Configuracion` (B43); rate, timeout y reintentos no tienen hoy clave ni contrato de persistencia: su futura configuración es de B45 |
 | 6 · Resumen y «Guardar y activar» | No existe resumen; el alta válida redirige al listado | **nuevo** | paso de resumen + confirmación (B43) |
 
 El wizard completo es trabajo de **F04** (roadmap); ninguna tarjeta hija lo inicia en F01 (§9).
@@ -112,10 +112,10 @@ El wizard completo es trabajo de **F04** (roadmap); ninguna tarjeta hija lo inic
 | Wizard | Pasos 1–6 | ver §3.1 (B41–B43, F04) |
 | Detalle | Historial del origen y detalle de ejecución con filtro y 400/404 legibles | **existente** (B24) |
 | Detalle | Ficha del origen (descripción, campos mapeados, programación, salud) | **nuevo** (B44) |
-| Detalle | Acciones del origen: ejecutar ahora, exportar su configuración (JSON) | **nuevo** (B44; exportar usa el bundle de B15 solo lectura) |
+| Detalle | Acciones del origen: exportar su configuración (JSON) | **nuevo** (B44; exportar usa el bundle de B15 solo lectura). «Ejecutar ahora» **no** es alcance de B44: si la ficha lo menciona, únicamente enlaza o reutiliza la capacidad entregada por B46, sin implementarla en B44 |
 | Detalle | Editar/eliminar origen | **nuevo** (B47, con confirmación; hoy no hay edición ni borrado) |
 | Configuración | Pantalla de configuración (ruta, plantilla, formulario) | **nuevo**: no existe ni la ruta (B45) |
-| Configuración | Parámetros generales editables (frecuencia mín./máx., tamaño, timeout, reintentos) | **nuevo**: `Configuracion` hoy se lee y valida (NFR6) pero no hay escritura desde la web |
+| Configuración | Parámetros generales editables (frecuencia mín./máx., tamaño, timeout, reintentos) | **nuevo** (B45): `Configuracion` hoy se lee y valida (NFR6) pero no hay escritura desde la web; timeout, reintentos y el límite de peticiones por dominio exigen claves nuevas que B45 incorpora (§3.3) |
 | Configuración | Selector de idioma de la interfaz | **adaptar**: la resolución existe (`?idioma=`), falta hacerlo visible en la cabecera (B38) |
 | Configuración | Importar/exportar configuración de orígenes (JSON) | **nuevo** en la web: el puerto existe (`PuertoBundle`, B15) pero B15 excluyó expresamente la interfaz; incluirla en B45 o en una tarjeta aparte es decisión del PO (PI-D2) |
 | Configuración | Exportar/importar en XML | **fuera de alcance**: B15 excluyó expresamente XML; el bundle es JSON; revivirlo exigiría una decisión nueva del PO, sin tarjeta aquí |
@@ -203,7 +203,7 @@ declara para cada capacidad quién define el puerto y quién implementa el adapt
 | Panel: editar y eliminar origen | corregir o retirar un origen con seguridad | *`origen_editar.html`, `origen_eliminar.html`* (propuesta B47) | *`GET/POST /origenes/{id}/editar`, `GET/POST /origenes/{id}/eliminar`* (propuesta) | *`PuertoOrigenes.editar`/`eliminar`* (propuestos: define `catalogo`, implementa `almacenamiento`) | formulario de edición, confirmación destructiva (patrón `carpeta_eliminar.html`) | error de validación con repoblado y foco, confirmación obligatoria (`400` si falta), éxito (303), `404` |
 | Wizard 1–2 | registrar una URL y elegir recurso sin saber nada del conector | *`asistente_paso1.html`, `asistente_paso2.html`* (propuesta B41) | *`GET/POST /origenes/asistente/1`, `/2`* (propuesta) | *`PuertoDescubrimiento.descubrir`* (propuesto: tipa `catalogo`, implementa `fuentes`) · `PuertoCarpetas.arbol` (existente, carpeta destino) | pasos, campo URL grande, radio-lista de recursos, selector de carpeta | error de URL inaccesible, vacío («no encontró nada → probar otra URL»), espera: indicador nativo del navegador, foco tras error (§6.2) |
 | Wizard 3–4 | confirmar que son los datos esperados y nombrar los campos | *`asistente_paso3.html`, `asistente_paso4.html`* (propuesta B42) | *`GET/POST /origenes/asistente/3`, `/4`* (propuesta) | *`PuertoVistaPrevia.previsualizar`* (propuesto: tipa `catalogo`, implementa `fuentes`) · DTO de campos mapeados del catálogo (existente) | tabla de vista previa, campos de mapeo, checkbox incluir | vacío (0 filas), error (tipos no reconocidos), espera: indicador nativo del navegador, foco tras cambio de paso (§6.2) |
-| Wizard 5–6 | programar sin entender términos técnicos y confirmar | *`asistente_paso5.html`, `asistente_paso6.html`* (propuesta B43) | *`GET/POST /origenes/asistente/5`, `/6`* (propuesta) | API-config-limites (existente) · `PuertoOrigenes.dar_de_alta` + `PuertoDespacho.despachar` (existentes) · la recurrencia resulta de la configuración del origen que el programador de B22 sincroniza (existente, sin método nuevo) | radios frecuencia, radios política, avanzado colapsado (`details`), resumen | error fuera de límites de `Configuracion`, vacío en resumen parcial, espera: indicador nativo del navegador, éxito → panel con fila nueva resaltada |
+| Wizard 5–6 | programar sin entender términos técnicos y confirmar | *`asistente_paso5.html`, `asistente_paso6.html`* (propuesta B43) | *`GET/POST /origenes/asistente/5`, `/6`* (propuesta) | API-config-limites (existente) · `PuertoOrigenes.dar_de_alta` + `PuertoDespacho.despachar` (existentes) · la recurrencia resulta de la configuración del origen que el programador de B22 sincroniza (existente, sin método nuevo) | radios frecuencia, radios política, resumen | error fuera de límites de `Configuracion`, vacío en resumen parcial, espera: indicador nativo del navegador, éxito → panel con fila nueva resaltada |
 | Detalle | entender la salud y el historial de un origen | `ejecuciones_lista.html` + `ejecucion_detalle.html` (existente, B24) | `GET /origenes/{id}/ejecuciones[/{eid}]` (existente) | `PuertoEjecuciones.listar/detalle` (existente) | ficha (*propuesta B44*), tabla historial, insignia de resultado, filtro | vacío (sin ejecuciones), `en_curso` («no aplica»), error (insignia + detalle), `400` filtro, `404` uniforme |
 | Detalle: ficha/acciones | ver la ficha completa y exportar | *`origen_detalle.html`* (propuesta B44) | *`GET /origenes/{id}`; exportar JSON* (propuesta) | *`PuertoOrigenes.detalle`* (propuesto: define `catalogo`, implementa `almacenamiento`) · `PuertoBundle.exportar` (existente) | ficha, tabla campos mapeados, acciones | vacío (sin campos mapeados), espera: indicador nativo del navegador, éxito de exportación |
 | Configuración | ajustar límites e idioma; trasladar orígenes | *`configuracion.html`* (propuesta B45) | *`GET/POST /configuracion`* (propuesta) | API-config-limites/i18n (existente; escritura validada *propuesta* en `config`) · `PuertoBundle.exportar/vista_previa/importar` (existente, si PI-D2-a) | formulario con valores actuales, selector idioma, importar/exportar | error de valor fuera de rango, éxito, espera: indicador nativo del navegador, confirmación de importación |
@@ -227,10 +227,11 @@ la web (regla §5.2).
 | 8 | Pausar y reanudar | *`PuertoProgramacion`* | *`pausar(origen_id)`* · *`reanudar(origen_id)`* | propuesto | `nucleo` | programador de B22 | B46 |
 | 9 | Editar origen | `PuertoOrigenes` | *`editar(origen_id, cambios)`* | propuesto | `catalogo` | `almacenamiento` | B47 |
 | 10 | Eliminar origen | `PuertoOrigenes` | *`eliminar(origen_id)`* | propuesto | `catalogo` | `almacenamiento` | B47 |
-| 11 | Descubrimiento de recursos | *`PuertoDescubrimiento`* | *`descubrir(url, tipo)`* | propuesto | `catalogo` (DTOs) | `fuentes` | B41 |
-| 12 | Vista previa | *`PuertoVistaPrevia`* | *`previsualizar(...)`* | propuesto | `catalogo` (DTOs) | `fuentes` | B42 |
-| 13 | Configuración | API-config-limites/i18n (`config`) | lectura `existente` · escritura validada *propuesta* | mixto | `config` | `config` (dependencia de `web` a `config` permitida por la regla §5.2) | B45 |
-| 14 | Exportación/importación desde la interfaz | `PuertoBundle` | `exportar` · `vista_previa` · `importar` | existente (B15) | `catalogo` | `almacenamiento` (`RepositorioBundle`) | B44 (exportar un origen) · B45 (traslado, si PI-D2-a) |
+| 11 | Ficha o detalle del origen | `PuertoOrigenes` | *`detalle(origen_id)`* | propuesto | `catalogo` | `almacenamiento` | B44 |
+| 12 | Descubrimiento de recursos | *`PuertoDescubrimiento`* | *`descubrir(url, tipo)`* | propuesto | `catalogo` (DTOs) | `fuentes` | B41 |
+| 13 | Vista previa | *`PuertoVistaPrevia`* | *`previsualizar(...)`* | propuesto | `catalogo` (DTOs) | `fuentes` | B42 |
+| 14 | Configuración | API-config-limites/i18n (`config`) | lectura `existente` · escritura validada *propuesta* | mixto | `config` | `config` (dependencia de `web` a `config` permitida por la regla §5.2) | B45 |
+| 15 | Exportación/importación desde la interfaz | `PuertoBundle` | `exportar` · `vista_previa` · `importar` | existente (B15) | `catalogo` | `almacenamiento` (`RepositorioBundle`) | B44 (exportar un origen) · B45 (traslado, si PI-D2-a) |
 
 Nota de despliegue (no arquitectura): todo lo anterior se sirve desde un único proceso uvicorn
 en el puerto TCP 8000 en local (`make run`); ninguna capacidad necesita otro puerto de red.
@@ -379,7 +380,7 @@ eliminar origen con confirmación destructiva).
 | 2 | B39 Componentes reutilizables en las pantallas existentes (18) | F01 (deuda) | macros §4.2 aplicadas a las 7 plantillas: insignias de origen y de resultado (con `ok_sin_cambios`), mensajes de vacío con acción, campos con error asociado, confirmación destructiva; columna «cambios» en el historial con los conteos que `PuertoEjecuciones.listar` ya entrega | pantallas actuales con componentes §4.2; sin cambios de rutas/puertos | web (plantillas, `_componentes.html`), config (i18n) | P05 + pruebas web existentes en verde | B38 |
 | 3 | B41 Wizard pasos 1–2: origen y descubrimiento de recursos (51) | F04 | paso 1 con detección de tipo confirmable y carpeta destino; paso 2 con lista de recursos por *`PuertoDescubrimiento.descubrir`* (propuesto: tipa `catalogo`, implementa `fuentes`) | pasos 1–2 de la matriz §5 con sus estados | web, catalogo (DTOs de descubrimiento), fuentes (adaptador), config | e2e del par de pasos con doble de descubrimiento + P05 | B39 |
 | 4 | B42 Wizard pasos 3–4: vista previa y mapeo (52) | F04 | vista previa de N registros por *`PuertoVistaPrevia.previsualizar`* (propuesto); mapeo de campos con nombre visible, tipo e «incluir» | pasos 3–4 de la matriz §5 con sus estados | web, catalogo (DTO de campos ya existente), fuentes (adaptador), config | e2e de los dos pasos + P05 | B41 |
-| 5 | B43 Wizard pasos 5–6: programación, política y resumen (53) | F04 | frecuencia dentro de `frecuencia_minima/maxima`, política de versiones, avanzado colapsado, resumen y «Guardar y activar» con alta final por `PuertoOrigenes` + `PuertoDespacho` (existentes); fila nueva resaltada en el panel | wizard completo usable sin ayuda (recorrido §8.2 en verde de fricciones graves) | web, catalogo, nucleo (`PuertoDespacho` existente; sincronización B22), config (límites e i18n) | e2e del flujo completo de 6 pasos + P05 | B42 |
+| 5 | B43 Wizard pasos 5–6: programación, política y resumen (53) | F04 | frecuencia dentro de `frecuencia_minima/maxima`, política de versiones, resumen y «Guardar y activar» con alta final por `PuertoOrigenes` + `PuertoDespacho` (existentes); fila nueva resaltada en el panel (sin opciones avanzadas: rate, timeout y reintentos no tienen contrato hoy y quedan en B45) | wizard completo usable sin ayuda (recorrido §8.2 en verde de fricciones graves) | web, catalogo, nucleo (`PuertoDespacho` existente; sincronización B22), config (límites e i18n) | e2e del flujo completo de 6 pasos + P05 | B42 |
 | 6 | B46 Ejecutar ahora y pausar/reanudar desde el panel (54) | F04 | crea *`PuertoProgramacion`* (propuesto: `proxima_ejecucion`, `pausar`, `reanudar`; define `nucleo`, implementa su programador) y las acciones por fila: ejecutar ahora por `PuertoDespacho` (existente) | las tres acciones cumplen la matriz §5 con sus estados | web, nucleo (puerto y programador), config (i18n) | e2e de las acciones con dobles de puertos + P05 | B39; requiere F03 cerrada (toca el scheduler de B22/B36) |
 | 7 | B40 Panel ampliado: resumen, filtros, búsqueda y columnas (55) | F04 | tarjetas de resumen por *`PuertoOrigenes.resumen`* (propuesto); filtros tipo/salud y buscador por *`listar` ampliada* (propuesto); columnas «última ejecución» (`PuertoEjecuciones`, existente) y «próxima ejecución» (*`PuertoProgramacion.proxima_ejecucion`*, de B46) | el panel de lectura cumple la matriz §5 y el checklist §6 | web, catalogo (lecturas), nucleo (solo lectura del puerto de B46), config (i18n) | e2e de resumen, filtros y columnas con dobles + P05 | B39 y B46 |
 | 8 | B47 Editar y eliminar origen con confirmación (56) | F04 | *`PuertoOrigenes.editar`/`eliminar`* (propuestos: define `catalogo`, implementa `almacenamiento`); formularios de edición que reutilizan los campos del wizard; confirmación destructiva con patrón `carpeta_eliminar.html` | editar y eliminar cumplen la matriz §5 y el checklist §6 | web, catalogo, almacenamiento (detrás del puerto), config (i18n) | e2e de edición, eliminación y confirmación + P05 | B43 (reutiliza el flujo del wizard), B40 y B46 (misma pantalla) |
@@ -424,13 +425,24 @@ D12): ningún identificador global del kit se consume para decisiones de este do
 | B08 detalle de origen | §3.2, §3.3 | B44; B39 (columna «cambios» del historial) |
 | B08 configuración | §3.2, §3.3 | B45 |
 | B08 accesibilidad/i18n del prompt («el estado NUNCA solo con color») | §4.2, §6 | B38, B39 |
-| O2 (registrar en ≤ 15 min sin conocimientos técnicos) | §3.1, §8 | B41–B43, B34 |
+| O2 (registrar en ≤ 15 min sin conocimientos técnicos) | §3.1–§3.3, §5, §8, §9 | B39–B47 (desglose bajo la tabla) · B34 (ejecuta la aceptación P03 sobre el flujo completo) |
 | NFR2 (es/en, nada en duro) | §1.2, §4.2, §6 | B38–B47 (todas), P05 |
 | P03 (aceptación de usabilidad) | §8 | B34 (ejecución) |
 | P05 (i18n automático) | §6, §7 | B38–B47 (prueba mínima en todas) |
 | D4 (FastAPI+Jinja2, sin build) | §1.2, §4 | B38 (CSS sin build), todas (sin JS/SPA) |
 | D7 (carpetas jerárquicas) | §1.1, §3.2 | ya existente; B41 la reutiliza en el wizard |
 | D8 (ediciones) | §3.2 (fuera de alcance licencia) | fuera de alcance (B17/F06) |
+
+Desglose de la fila O2 — contribución de cada tarjeta que declara `CUBRE: O2` y está justificada:
+**B39** componentes reutilizables e historial legible, precondición visual de todo el flujo ·
+**B40** panel de lectura (resumen, filtros, búsqueda y columnas) para valorar y localizar orígenes
+sin herramientas técnicas · **B41–B43** wizard completo, precondición funcional del registro
+guiado (pasos 1–6 con «Guardar y activar») · **B44** ficha del origen: entender qué se registró ·
+**B45** configuración de límites e idioma sin editar ficheros a mano · **B46** ejecutar ahora y
+pausar/reanudar desde el panel · **B47** editar y eliminar orígenes para corregir errores sin
+herramientas técnicas · **B34** ejecuta la aceptación formal P03 sobre el flujo completo (fila
+P03). **B38 no figura en O2 y no se omite en silencio**: no declara ese objetivo (su `CUBRE` es
+NFR2, sistema visual transversal) y su contribución queda trazada en las filas NFR2 y P05.
 
 ## 12. Limitaciones y no-objetivos de este plan
 

@@ -34,7 +34,7 @@ VERSION: la rellena `make release`
 - **Objetivo:** añadir la ficha del detalle de origen de B08 (descripción, campos mapeados,
   programación, salud) con exportación de su configuración, integrada con el historial de B24.
 - **Contexto:** plan-interfaz.md §3.2 (detalle), §5 (matriz, Detalle: ficha/acciones) y §5.1
-  (capacidad 14) · B08 (pantalla 3) · SUB-web (el historial y el detalle de ejecución ya
+  (capacidades 11 y 15) · B08 (pantalla 3) · SUB-web (el historial y el detalle de ejecución ya
   existen: esta tarjeta añade la ficha del origen, no toca lo de B24) · INTF-catalogo-origenes
   (*`PuertoOrigenes.detalle(origen_id)`* propuesto para la lectura completa del origen: define
   `catalogo`, implementa `almacenamiento`) · INTF-catalogo-bundle (`PuertoBundle.exportar`,
@@ -52,8 +52,9 @@ VERSION: la rellena `make release`
   4. origen inexistente: 404 legible uniforme como el resto de la web;
   5. i18n es/en completo; criterios del plan §6 para detalle;
   6. e2e: ficha completa, origen sin campos, 404, exportación sin secretos.
-- **No-objetivos:** editar o eliminar el origen (B47); modificar el historial de B24; paginar o
-  borrar ejecuciones.
+- **No-objetivos:** ejecutar ahora y pausar/reanudar (B46: si la ficha los enlaza, únicamente
+  reutiliza la capacidad de B46, no los implementa); editar o eliminar el origen (B47);
+  modificar el historial de B24; paginar o borrar ejecuciones.
 - **Cómo probar:** `make test` (e2e nueva + P05 + P10 en verde) + `make atlas-check`;
   recorrido manual §8.2.
 

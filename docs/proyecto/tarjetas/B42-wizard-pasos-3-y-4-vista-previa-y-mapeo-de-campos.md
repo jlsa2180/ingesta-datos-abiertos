@@ -33,7 +33,7 @@ VERSION: la rellena `make release`
 
 - **Objetivo:** implementar los pasos 3 y 4 del wizard de B08: vista previa de los primeros N
   registros y mapeo de campos (nombre visible, descripción, tipo sugerido, incluir).
-- **Contexto:** plan-interfaz.md §3.1 (pasos 3–4), §5 (matriz, Wizard 3–4) y §5.1 (capacidad 12)
+- **Contexto:** plan-interfaz.md §3.1 (pasos 3–4), §5 (matriz, Wizard 3–4) y §5.1 (capacidad 13)
   · B08 (pasos 3–4) · INTF-catalogo-origenes (los campos mapeados ya existen en el modelo; B15
   los serializa) · nuevo *`PuertoVistaPrevia.previsualizar(...)`* (propuesto, patrón igual que
   `PuertoDescubrimiento` de B41: lo tipa `catalogo`, lo implementa `fuentes`, lo consume `web`) ·
