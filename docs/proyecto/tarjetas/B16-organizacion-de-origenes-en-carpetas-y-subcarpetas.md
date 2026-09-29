@@ -14,7 +14,7 @@ CIERRE: 2026-09-28
 RAMA: feat/B16-organizacion-origenes
 BLOQUEO: —
 APROBADO: PO · 2026-09-28
-VERSION: —
+VERSION: v0.3.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

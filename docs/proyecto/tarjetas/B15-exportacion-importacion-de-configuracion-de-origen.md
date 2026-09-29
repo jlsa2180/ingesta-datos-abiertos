@@ -14,7 +14,7 @@ CIERRE: 2026-09-29
 RAMA: feat/B15-bundle-configuracion
 BLOQUEO: —
 APROBADO: PO · 2026-09-29
-VERSION: —
+VERSION: v0.3.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

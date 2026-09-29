@@ -8,6 +8,14 @@ Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado 
 
 <!-- RELEASES -->
 
+## [0.3.0] — 2026-09-29
+
+### Añadido
+
+- historial de ejecuciones consultable desde la web: `GET (B24)
+- carpetas y subcarpetas para organizar orígenes desde la web local, con (B16)
+- exportación/importación de la configuración de orígenes como bundle JSON (B15)
+
 ## [0.2.0] — 2026-09-28
 
 ### Añadido
