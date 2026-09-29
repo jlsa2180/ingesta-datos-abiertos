@@ -100,12 +100,14 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude (Validador)   Modo: completa   Commit/rama revisada: abdcaa9 · feat/B15-bundle-configuracion (diff desde main c9fc969)
+Verificación: make verificar test secretos → verde (771 pruebas, cobertura 98 %, bundle.py y puerto_bundle.py al 100 %, 0 errores, 2 avisos no bloqueantes por diarios 27 y 28/09, ATLAS OK); las 58 pruebas de la tarjeta pasan
+Criterios de la tarjeta: falta 4 y 5 (hallazgos 1 y 2); 1, 2, 3, 6, 7 y 8 cumplidos en lo probado
+Checklist de lineamientos: ✓ 1-8 salvo hallazgo en corrección funcional (1, 2)
+Hallazgos:
+1. (BLOQUEANTE) Un hijo de carpeta NUEVA se reutiliza contra una carpeta RAÍZ local homónima y se pierde el árbol. src/ingesta/almacenamiento/_bundle_plan.py:~108-125 (bucle de carpetas): padre_local = local_carpeta_de.get(padre) es None si el padre es un alta, y la búsqueda `c.carpeta_padre_id == padre_local` con None casa con raíces locales. Criterio 4/5 (conservar el árbol completo y su asignación). Reproducción: origen en A/B en la base 1; en la base 2 existe solo la raíz "B"; vista previa reutiliza "B" y la importación crea "A" vacía y deja el origen en la raíz "B" (carpetas: A raíz, B raíz; origen.carpeta_id = B raíz). Corrección: distinguir "padre no resuelto por ser alta" de "raíz" (un hijo de alta siempre es alta) y añadir prueba de regresión.
+2. (BLOQUEANTE) Colisión de nombre de destino csv no detectada: la vista previa dice sin conflictos y la importación falla con sqlite3.IntegrityError crudo (destino.nombre UNIQUE), no un error de catálogo estable. _bundle_plan.py:~64-80 y puerto_bundle.py:_insertar_destino. Criterios 3/4 (colisiones con destinos existentes con las reglas canónicas; error estable). Reproducción: base 2 con destino csv "csv:x" carpeta "otra"; bundle con csv "csv:x" carpeta "uno" → vista_previa conflictos=(), importar lanza IntegrityError (la transacción sí revierte). Corrección: registrar ConflictoBundle("destino", …) cuando el nombre exista con otra configuración (o renombrar de forma determinista, decisión del PO) y probarlo.
+Veredicto: CAMBIOS
 ```
 
 ## Cambios
