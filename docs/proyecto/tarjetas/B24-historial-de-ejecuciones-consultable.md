@@ -1,6 +1,6 @@
 # B24 — Historial de ejecuciones consultable
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 11
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
 INICIO: 2026-09-28
-CIERRE: —
+CIERRE: 2026-09-28
 RAMA: feat/B24-historial-ejecuciones
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-28
 VERSION: —
 
 <!--
