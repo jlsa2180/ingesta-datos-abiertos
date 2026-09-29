@@ -1,6 +1,7 @@
 # Validación completa del esquema 1 del bundle (B15): estructura, tipos, valores
 # cerrados, referencias y versión, en una sola pasada y antes de escribir nada. Módulo
-# privado: la API pública vive en `bundle.py` y en `ingesta.catalogo`.
+# privado: la API pública vive en `bundle.py` y en `ingesta.catalogo`; los validadores
+# escalares, en `_bundle_tipos.py`.
 #
 # Todo defecto sale como `ErrorBundle` con código estable y la instalación no cambia:
 # el importador valida aquí ANTES de abrir transacción alguna.
@@ -8,6 +9,14 @@
 import json
 from decimal import Decimal, InvalidOperation
 
+from ._bundle_tipos import (
+    bool_de,
+    elegido_de,
+    entero_o_nulo_de,
+    objeto_de,
+    texto_de,
+    texto_o_nulo_de,
+)
 from .bundle import (
     CLAVES_CORTESIA,
     POLITICAS_VERSIONES_BUNDLE,
@@ -49,9 +58,6 @@ def bundle_de_dict(datos: object) -> BundleDatos:
         raise ErrorBundle("bundle_error_version", detalle="falta schema_version")
     _version_de(datos["schema_version"])
     _mismas_claves(datos, ("schema_version", "destinos", "carpetas", "origenes", "campos"), "raíz")
-    # El orden canónico es SEMÁNTICO (nombre; id solo de desempate): dos instalaciones
-    # con la misma configuración producen listas en el mismo orden, aunque sus
-    # identificadores locales difieran — es lo que hace comparable una reexportación.
     destinos = tuple(
         sorted(
             (_destino_de(d) for d in _lista_de(datos["destinos"], "destinos")),
@@ -80,22 +86,6 @@ def bundle_de_dict(datos: object) -> BundleDatos:
     _sin_duplicados(campos, "campos", lambda c: c.id, _pareja_unica_de_campo)
     _referencias_de(carpetas, destinos, origenes, campos)
     return BundleDatos(SCHEMA_VERSION, destinos, carpetas, origenes, campos)
-
-
-def _pareja_unica_de_campo(campo: BundleCampo) -> str:
-    """La pareja que el catálogo declara única: UNIQUE (origen_id, nombre_tecnico)."""
-    return f"{campo.origen_id}/{campo.nombre_tecnico}"
-
-
-def _sin_duplicados(entidades: tuple, entidad: str, *claves) -> None:
-    """Ni ids repetidos por clase ni, en los campos, la pareja única del catálogo."""
-    vistos: list[set[str]] = [set() for _ in claves]
-    for item in entidades:
-        for indice, clave in enumerate(claves):
-            valor = clave(item)
-            if valor in vistos[indice]:
-                raise ErrorBundle("bundle_error_duplicado", entidad=entidad, id=str(valor))
-            vistos[indice].add(valor)
 
 
 def _version_de(valor: object) -> None:
@@ -127,70 +117,26 @@ def _lista_de(valor: object, entidad: str) -> list:
     return valor
 
 
-def _texto_de(datos: dict, campo: str, entidad: str) -> str:
-    valor = datos[campo]
-    if not isinstance(valor, str) or not valor.strip():
-        raise ErrorBundle(
-            "bundle_error_tipo_campo", campo=campo, entidad=entidad, detalle="texto no vacío"
-        )
-    return valor
+def _pareja_unica_de_campo(campo: BundleCampo) -> str:
+    """La pareja que el catálogo declara única: UNIQUE (origen_id, nombre_tecnico)."""
+    return f"{campo.origen_id}/{campo.nombre_tecnico}"
 
 
-def _texto_o_nulo_de(datos: dict, campo: str, entidad: str) -> str | None:
-    valor = datos[campo]
-    if valor is None:
-        return None
-    if not isinstance(valor, str):
-        raise ErrorBundle(
-            "bundle_error_tipo_campo", campo=campo, entidad=entidad, detalle="texto o nulo"
-        )
-    return valor
-
-
-def _bool_de(datos: dict, campo: str, entidad: str) -> bool:
-    if not isinstance(datos[campo], bool):
-        raise ErrorBundle(
-            "bundle_error_tipo_campo", campo=campo, entidad=entidad, detalle="booleano"
-        )
-    return datos[campo]
-
-
-def _objeto_de(datos: dict, campo: str, entidad: str) -> dict:
-    if not isinstance(datos[campo], dict):
-        raise ErrorBundle("bundle_error_tipo_campo", campo=campo, entidad=entidad, detalle="objeto")
-    return datos[campo]
-
-
-def _entero_o_nulo_de(datos: dict, campo: str, entidad: str) -> int | None:
-    valor = datos[campo]
-    if valor is None:
-        return None
-    if isinstance(valor, bool) or not isinstance(valor, int) or valor < 1:
-        raise ErrorBundle(
-            "bundle_error_tipo_campo",
-            campo=campo,
-            entidad=entidad,
-            detalle="entero positivo o nulo",
-        )
-    return valor
-
-
-def _elegido_de(valor: object, campo: str, entidad: str, opciones: tuple[str, ...]) -> str:
-    if not isinstance(valor, str) or valor not in opciones:
-        raise ErrorBundle(
-            "bundle_error_valor_no_valido",
-            campo=campo,
-            entidad=entidad,
-            valor=str(valor),
-            opciones=", ".join(opciones),
-        )
-    return valor
+def _sin_duplicados(entidades: tuple, entidad: str, *claves) -> None:
+    """Ni ids repetidos por clase ni, en los campos, la pareja única del catálogo."""
+    vistos: list[set[str]] = [set() for _ in claves]
+    for item in entidades:
+        for indice, clave in enumerate(claves):
+            valor = clave(item)
+            if valor in vistos[indice]:
+                raise ErrorBundle("bundle_error_duplicado", entidad=entidad, id=str(valor))
+            vistos[indice].add(valor)
 
 
 def _destino_de(datos: dict) -> BundleDestino:
     _mismas_claves(datos, ("id", "nombre", "tipo", "configuracion"), "destinos")
-    tipo = _elegido_de(datos["tipo"], "destinos.tipo", "destinos", TIPOS_DESTINO_BUNDLE)
-    configuracion = _objeto_de(datos, "configuracion", "destinos")
+    tipo = elegido_de(datos["tipo"], "destinos.tipo", "destinos", TIPOS_DESTINO_BUNDLE)
+    configuracion = objeto_de(datos, "configuracion", "destinos")
     if tipo == "sqlite_interna" and configuracion != {}:
         raise ErrorBundle(
             "bundle_error_valor_no_valido",
@@ -206,8 +152,8 @@ def _destino_de(datos: dict) -> BundleDestino:
             detalle="un destino csv declara su carpeta",
         )
     return BundleDestino(
-        id=_texto_de(datos, "id", "destinos"),
-        nombre=_texto_de(datos, "nombre", "destinos"),
+        id=texto_de(datos, "id", "destinos"),
+        nombre=texto_de(datos, "nombre", "destinos"),
         tipo=tipo,
         configuracion=dict(configuracion),
     )
@@ -216,9 +162,9 @@ def _destino_de(datos: dict) -> BundleDestino:
 def _carpeta_de(datos: dict) -> BundleCarpeta:
     _mismas_claves(datos, ("id", "nombre", "carpeta_padre_id"), "carpetas")
     return BundleCarpeta(
-        id=_texto_de(datos, "id", "carpetas"),
-        nombre=_texto_de(datos, "nombre", "carpetas"),
-        carpeta_padre_id=_texto_o_nulo_de(datos, "carpeta_padre_id", "carpetas"),
+        id=texto_de(datos, "id", "carpetas"),
+        nombre=texto_de(datos, "nombre", "carpetas"),
+        carpeta_padre_id=texto_o_nulo_de(datos, "carpeta_padre_id", "carpetas"),
     )
 
 
@@ -243,16 +189,16 @@ def _origen_de(datos: dict) -> BundleOrigen:
         ),
         "origenes",
     )
-    tipo = _elegido_de(datos["tipo"], "origenes.tipo", "origenes", TIPOS_ORIGEN_BUNDLE)
-    politica = _elegido_de(
+    tipo = elegido_de(datos["tipo"], "origenes.tipo", "origenes", TIPOS_ORIGEN_BUNDLE)
+    politica = elegido_de(
         datos["politica_versiones"],
         "origenes.politica_versiones",
         "origenes",
         POLITICAS_VERSIONES_BUNDLE,
     )
-    url = _texto_o_nulo_de(datos, "url", "origenes") or ""
+    url = texto_o_nulo_de(datos, "url", "origenes") or ""
     exigir_url_sin_credenciales(url)
-    frecuencia = _texto_o_nulo_de(datos, "frecuencia", "origenes")
+    frecuencia = texto_o_nulo_de(datos, "frecuencia", "origenes")
     if frecuencia is not None:
         _frecuencia_de(frecuencia)
     clave = datos["clave"]
@@ -266,20 +212,20 @@ def _origen_de(datos: dict) -> BundleOrigen:
             detalle="lista de textos no vacíos",
         )
     return BundleOrigen(
-        id=_texto_de(datos, "id", "origenes"),
-        nombre=_texto_de(datos, "nombre", "origenes"),
-        descripcion=_texto_o_nulo_de(datos, "descripcion", "origenes") or "",
+        id=texto_de(datos, "id", "origenes"),
+        nombre=texto_de(datos, "nombre", "origenes"),
+        descripcion=texto_o_nulo_de(datos, "descripcion", "origenes") or "",
         tipo=tipo,
         url=url,
-        configuracion_extraccion=_objeto_de(datos, "configuracion_extraccion", "origenes"),
-        programacion_activa=_bool_de(datos, "programacion_activa", "origenes"),
+        configuracion_extraccion=objeto_de(datos, "configuracion_extraccion", "origenes"),
+        programacion_activa=bool_de(datos, "programacion_activa", "origenes"),
         frecuencia=frecuencia,
         politica_versiones=politica,
-        cortesia=_cortesia_de(_objeto_de(datos, "cortesia", "origenes")),
-        destino_id=_texto_de(datos, "destino_id", "origenes"),
-        carpeta_id=_texto_o_nulo_de(datos, "carpeta_id", "origenes"),
+        cortesia=_cortesia_de(objeto_de(datos, "cortesia", "origenes")),
+        destino_id=texto_de(datos, "destino_id", "origenes"),
+        carpeta_id=texto_o_nulo_de(datos, "carpeta_id", "origenes"),
         clave=tuple(clave),
-        versiones_max=_entero_o_nulo_de(datos, "versiones_max", "origenes"),
+        versiones_max=entero_o_nulo_de(datos, "versiones_max", "origenes"),
     )
 
 
@@ -334,14 +280,14 @@ def _campo_de(datos: dict) -> BundleCampo:
         "campos",
     )
     return BundleCampo(
-        id=_texto_de(datos, "id", "campos"),
-        origen_id=_texto_de(datos, "origen_id", "campos"),
-        nombre_tecnico=_texto_de(datos, "nombre_tecnico", "campos"),
-        nombre_visible=_texto_de(datos, "nombre_visible", "campos"),
-        descripcion=_texto_o_nulo_de(datos, "descripcion", "campos") or "",
-        tipo_dato=_texto_o_nulo_de(datos, "tipo_dato", "campos"),
-        ruta_extraccion=_texto_o_nulo_de(datos, "ruta_extraccion", "campos"),
-        incluido=_bool_de(datos, "incluido", "campos"),
+        id=texto_de(datos, "id", "campos"),
+        origen_id=texto_de(datos, "origen_id", "campos"),
+        nombre_tecnico=texto_de(datos, "nombre_tecnico", "campos"),
+        nombre_visible=texto_de(datos, "nombre_visible", "campos"),
+        descripcion=texto_o_nulo_de(datos, "descripcion", "campos") or "",
+        tipo_dato=texto_o_nulo_de(datos, "tipo_dato", "campos"),
+        ruta_extraccion=texto_o_nulo_de(datos, "ruta_extraccion", "campos"),
+        incluido=bool_de(datos, "incluido", "campos"),
     )
 
 
@@ -381,10 +327,11 @@ def _referencias_de(
 def _carpetas_coherentes(carpetas: tuple[BundleCarpeta, ...]) -> tuple[BundleCarpeta, ...]:
     """Árbol sin ciclos y sin hermanas ambiguas; las devuelve ancestros primero.
 
-    El orden canónico (profundidad y luego id) hace que el bundle serializado no dependa
-    del orden en que viniera la lista y que un importador siempre resuelva el padre de
-    una carpeta antes que la carpeta. Misma regla canónica entre hermanas que el
-    puerto de carpetas (B16): espacios colapsados y casefold.
+    El orden canónico (profundidad, nombre y luego id) hace que el bundle serializado no
+    dependa del orden en que viniera la lista ni de los identificadores de cada
+    instalación, y que un importador siempre resuelva el padre de una carpeta antes que
+    la carpeta. Misma regla canónica entre hermanas que el puerto de carpetas (B16):
+    espacios colapsados y casefold.
     """
     por_id = {c.id: c for c in carpetas}
     profundidad: dict[str, int] = {}

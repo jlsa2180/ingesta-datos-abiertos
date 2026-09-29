@@ -1,7 +1,8 @@
 # Implementación de PuertoBundle (B15) sobre Repositorio: exportación determinista de una
 # selección de orígenes, vista previa de solo lectura e importación atómica con remapeo
 # de identificadores. Única vía por la que el bundle toca el plano de control; el modelo
-# y la validación pura viven en `catalogo.bundle`.
+# y la validación pura viven en `catalogo.bundle` y el plan sin escrituras en
+# `_bundle_plan.py` (compartido por la vista previa y la importación).
 #
 # La importación NO envuelve las operaciones auditadas del historial de rutas en otra
 # transacción: `crear_campo`/`cambiar_ruta_extraccion` abren su propio BEGIN IMMEDIATE y
@@ -11,36 +12,35 @@
 # el rollback del lote no deja destinos, carpetas, orígenes, campos ni eventos parciales.
 
 import json
-from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
 
 from ingesta.catalogo import (
     DECISION_SIN_CONFLICTOS,
     SCHEMA_VERSION,
-    AltaPrevista,
     BundleCampo,
-    BundleCarpeta,
     BundleDatos,
     BundleDestino,
     BundleOrigen,
-    ConflictoBundle,
     ErrorBundle,
     ResumenImportacion,
-    ReutilizacionPrevista,
     VistaPreviaBundle,
     bundle_a_dict,
     bundle_de_dict,
     bundle_de_texto,
-    cortesia_exportable,
-    exigir_url_sin_credenciales,
-    forma_canonica_carpeta,
     serializar_bundle,
     validar_contexto_cambio,
 )
 
+from ._bundle_plan import (
+    _Plan,
+    campo_exportable,
+    carpeta_exportable,
+    destino_exportable,
+    origen_exportable,
+    planificar,
+)
 from ._catalogo import _nuevo_id
-from .identificadores import SUFIJO_HISTORICO, normalizar_identificador
-from .modelos import CampoRegistro, CarpetaRegistro, DestinoRegistro, OrigenRegistro
+from .modelos import OrigenRegistro
 from .repositorio import Repositorio
 
 
@@ -71,14 +71,13 @@ class RepositorioBundle:
     def vista_previa(self, contenido: bytes | str) -> VistaPreviaBundle:
         """Qué haría la importación: altas, reutilizaciones compatibles y conflictos.
 
-        Solo lectura: valida el bundle, lo contrasta contra el catálogo con las mismas
-        reglas canónicas (normalización de orígenes, forma canónica de carpetas hermanas,
-        reutilización del destino interno y del csv con configuración idéntica) y no
-        escribe nada, ni hace HTTP ni programa trabajos.
+        Solo lectura: valida el bundle y lo contrasta contra el catálogo con las mismas
+        reglas canónicas (`_bundle_plan.planificar`) sin escribir nada, ni hacer HTTP ni
+        programar trabajos.
         """
         datos = bundle_de_texto(contenido)
         with self._fabrica() as repo:
-            return _planificar(repo, datos).vista
+            return planificar(repo, datos).vista
 
     def importar(
         self, contenido: bytes | str, *, actor: str, motivacion: str, decision: str
@@ -96,7 +95,7 @@ class RepositorioBundle:
             raise ErrorBundle("bundle_error_decision", decision=decision)
         datos = bundle_de_texto(contenido)
         with self._fabrica() as repo, repo.transaccion():
-            plan = _planificar(repo, datos)  # dentro del BEGIN IMMEDIATE: sin carreras
+            plan = planificar(repo, datos)  # dentro del BEGIN IMMEDIATE: sin carreras
             if not plan.vista.sin_conflictos:
                 conflicto = plan.vista.conflictos[0]
                 raise ErrorBundle(
@@ -115,8 +114,8 @@ class RepositorioBundle:
         for id_origen in ids_origenes:
             if id_origen not in elegidos:
                 elegidos[id_origen] = repo.origen(id_origen)  # KeyError si no existe
-        destinos: dict[str, DestinoRegistro] = {}
-        carpetas: dict[str, CarpetaRegistro] = {}
+        destinos: dict[str, object] = {}
+        carpetas: dict[str, object] = {}
         campos: list[BundleCampo] = []
         for origen in elegidos.values():
             destino = repo.destino(origen.destino_id)
@@ -126,12 +125,20 @@ class RepositorioBundle:
                 carpeta = repo.carpeta(id_carpeta)
                 carpetas[carpeta.id] = carpeta
                 id_carpeta = carpeta.carpeta_padre_id
-            campos.extend(_campo_de(c) for c in repo.campos_de(origen.id))
+            campos.extend(campo_exportable(c) for c in repo.campos_de(origen.id))
         bruto = BundleDatos(
             schema_version=SCHEMA_VERSION,
-            destinos=tuple(sorted((_destino_de(d) for d in destinos.values()), key=lambda d: d.id)),
-            carpetas=tuple(_carpeta_de(c) for c in carpetas.values()),
-            origenes=tuple(_origen_de(o) for o in elegidos.values()),
+            destinos=tuple(
+                sorted(
+                    (destino_exportable(d) for d in destinos.values()),  # type: ignore[arg-type]
+                    key=lambda d: d.id,
+                )
+            ),
+            carpetas=tuple(
+                carpeta_exportable(c)
+                for c in carpetas.values()  # type: ignore[arg-type]
+            ),
+            origenes=tuple(origen_exportable(o) for o in elegidos.values()),
             campos=tuple(campos),
         )
         # lo exportado se autovalida contra el mismo esquema 1 que exigirá el importador:
@@ -142,7 +149,7 @@ class RepositorioBundle:
     # -- importación
 
     def _ejecutar(
-        self, repo: Repositorio, plan: "_Plan", *, actor: str, motivacion: str
+        self, repo: Repositorio, plan: _Plan, *, actor: str, motivacion: str
     ) -> ResumenImportacion:
         carpeta_local = dict(plan.local_carpeta_de)
         for carpeta in plan.altas_carpeta:  # ancestros primero: el padre ya está resuelto
@@ -172,9 +179,7 @@ class RepositorioBundle:
             campos_creados=campos_creados,
         )
 
-    def _insertar_carpeta(
-        self, repo: Repositorio, carpeta: BundleCarpeta, carpeta_padre_id: str | None
-    ) -> str:
+    def _insertar_carpeta(self, repo: Repositorio, carpeta, carpeta_padre_id: str | None) -> str:
         id_local = _nuevo_id()
         repo.conexion.execute(
             "INSERT INTO carpeta (id, nombre, carpeta_padre_id, creado_en) VALUES (?, ?, ?, ?)",
@@ -266,218 +271,3 @@ class RepositorioBundle:
             origen_cambio="importacion",
         )
         return id_local
-
-
-@dataclass(frozen=True)
-class _Plan:
-    """Lo que la importación haría contra el estado actual del catálogo."""
-
-    vista: VistaPreviaBundle
-    altas_carpeta: tuple[BundleCarpeta, ...]
-    local_carpeta_de: Mapping[str, str]
-    altas_destino: tuple[BundleDestino, ...]
-    local_destino_de: Mapping[str, str]
-    destinos_reutilizados: int
-    altas_origen: tuple[BundleOrigen, ...]
-    campos_de: Mapping[str, tuple[BundleCampo, ...]]
-
-
-def _primer_choque_de(
-    forma: str, pares: list[tuple[str, str]] | list[tuple[str, str | None]]
-) -> str | None:
-    """El nombre de la forma que ya está tomada, con las reglas de `crear_origen`.
-
-    Chocan la forma idéntica y la reserva del sufijo ``__historico`` en cualquiera de
-    los dos órdenes: la tabla de datos de uno sería la tabla histórica del otro.
-    """
-    return next(
-        (
-            nombre
-            for nombre, forma_local in pares
-            if forma_local is not None
-            and (
-                forma == forma_local
-                or forma == forma_local + SUFIJO_HISTORICO
-                or forma_local == forma + SUFIJO_HISTORICO
-            )
-        ),
-        None,
-    )
-
-
-def _planificar(repo: Repositorio, datos: BundleDatos) -> _Plan:
-    """Clasifica cada entidad del bundle contra el catálogo sin escribir nada.
-
-    Reutilizaciones compatibles: el destino SQLite interno (siempre el de esta
-    instalación) y todo csv ya registrado con la misma carpeta (la regla canónica de
-    reutilización del alta de orígenes, B23); carpetas existentes con la misma forma
-    canónica bajo el mismo padre (la regla de hermanas de B16). Conflictos: orígenes
-    cuyo nombre normalizado choca con uno existente u ocupa su tabla histórica
-    reservada (las mismas reglas de `crear_origen`), o con otro origen del propio
-    bundle. Todo lo demás se daría de alta.
-    """
-    reutilizaciones: list[ReutilizacionPrevista] = []
-    conflictos: list[ConflictoBundle] = []
-
-    local_destino_de: dict[str, str] = {}
-    altas_destino: list[BundleDestino] = []
-    for destino in datos.destinos:
-        if destino.tipo == "sqlite_interna":
-            por_defecto = repo.destino_por_defecto()
-            local_destino_de[destino.id] = por_defecto.id
-            reutilizaciones.append(
-                ReutilizacionPrevista("destino", por_defecto.nombre, "destino interno local")
-            )
-            continue
-        carpeta_csv = str(destino.configuracion["carpeta"])
-        existente = next(
-            (
-                d
-                for d in repo.destinos()
-                if d.tipo == "csv" and d.configuracion.get("carpeta") == carpeta_csv
-            ),
-            None,
-        )
-        if existente is not None:
-            local_destino_de[destino.id] = existente.id
-            reutilizaciones.append(
-                ReutilizacionPrevista("destino", existente.nombre, f"csv en {carpeta_csv}")
-            )
-        else:
-            altas_destino.append(destino)
-
-    carpetas_locales = repo.carpetas()
-    local_carpeta_de: dict[str, str] = {}
-    altas_carpeta: list[BundleCarpeta] = []
-    for carpeta in datos.carpetas:  # ancestros primero (orden canónico de `bundle_de_dict`)
-        padre_local = (
-            local_carpeta_de.get(carpeta.carpeta_padre_id) if carpeta.carpeta_padre_id else None
-        )
-        forma = forma_canonica_carpeta(carpeta.nombre)
-        existente = next(
-            (
-                c
-                for c in carpetas_locales
-                if c.carpeta_padre_id == padre_local and forma_canonica_carpeta(c.nombre) == forma
-            ),
-            None,
-        )
-        if existente is not None:
-            local_carpeta_de[carpeta.id] = existente.id
-            reutilizaciones.append(
-                ReutilizacionPrevista("carpeta", existente.nombre, "misma forma canónica")
-            )
-        else:
-            altas_carpeta.append(carpeta)
-
-    formas_locales = [
-        (origen.nombre, normalizar_identificador(origen.nombre)) for origen in repo.origenes()
-    ]
-    formas_bundle: list[tuple[str, str]] = []  # (nombre, forma), igual que las locales
-    altas_origen: list[BundleOrigen] = []
-    campos_de: dict[str, tuple[BundleCampo, ...]] = {}
-    for origen in datos.origenes:
-        try:
-            forma = normalizar_identificador(origen.nombre)
-        except ValueError:
-            raise ErrorBundle(
-                "bundle_error_valor_no_valido",
-                campo="origenes.nombre",
-                entidad="origenes",
-                detalle=f"el nombre {origen.nombre!r} no deriva identificador",
-            ) from None
-        choque = _primer_choque_de(forma, formas_locales)
-        if choque is None:  # dos orígenes del propio bundle que chocan entre sí
-            choque = _primer_choque_de(forma, formas_bundle)
-        if choque is not None:
-            conflictos.append(ConflictoBundle("origen", origen.nombre, choque))
-            continue
-        formas_bundle.append((origen.nombre, forma))
-        altas_origen.append(origen)
-        campos_de[origen.id] = tuple(c for c in datos.campos if c.origen_id == origen.id)
-
-    nombre_de_origen = {origen.id: origen.nombre for origen in datos.origenes}
-    nombre_de_carpeta = {carpeta.id: carpeta.nombre for carpeta in datos.carpetas}
-    altas = [
-        *(
-            AltaPrevista(
-                "carpeta",
-                carpeta.nombre,
-                "raíz"
-                if carpeta.carpeta_padre_id is None
-                else f"bajo {nombre_de_carpeta.get(carpeta.carpeta_padre_id, '?')}",
-            )
-            for carpeta in altas_carpeta
-        ),
-        *(AltaPrevista("destino", d.nombre, d.tipo) for d in altas_destino),
-        *(AltaPrevista("origen", o.nombre, o.tipo) for o in altas_origen),
-        *(
-            AltaPrevista("campo", campo.nombre_tecnico, f"de {nombre_de_origen[campo.origen_id]}")
-            for origen in altas_origen
-            for campo in campos_de[origen.id]
-        ),
-    ]
-    vista = VistaPreviaBundle(
-        altas=tuple(altas),
-        reutilizaciones=tuple(reutilizaciones),
-        conflictos=tuple(conflictos),
-    )
-    return _Plan(
-        vista=vista,
-        altas_carpeta=tuple(altas_carpeta),
-        local_carpeta_de=local_carpeta_de,
-        altas_destino=tuple(altas_destino),
-        local_destino_de=local_destino_de,
-        destinos_reutilizados=len(local_destino_de),
-        altas_origen=tuple(altas_origen),
-        campos_de=campos_de,
-    )
-
-
-def _destino_de(destino: DestinoRegistro) -> BundleDestino:
-    """El destino exportable: el interno solo como tipo lógico; nunca credenciales."""
-    return BundleDestino(
-        id=destino.id,
-        nombre=destino.nombre,
-        tipo=destino.tipo,
-        configuracion={} if destino.tipo == "sqlite_interna" else dict(destino.configuracion),
-    )
-
-
-def _carpeta_de(carpeta: CarpetaRegistro) -> BundleCarpeta:
-    return BundleCarpeta(
-        id=carpeta.id, nombre=carpeta.nombre, carpeta_padre_id=carpeta.carpeta_padre_id
-    )
-
-
-def _origen_de(origen: OrigenRegistro) -> BundleOrigen:
-    """El origen exportable: todo lo configurado, nada operativo ni credencial."""
-    return BundleOrigen(
-        id=origen.id,
-        nombre=origen.nombre,
-        descripcion=origen.descripcion,
-        tipo=origen.tipo,
-        url=exigir_url_sin_credenciales(origen.url),
-        configuracion_extraccion=dict(origen.configuracion_extraccion),
-        programacion_activa=origen.programacion_activa,
-        frecuencia=origen.frecuencia,
-        politica_versiones=origen.politica_versiones,
-        cortesia=cortesia_exportable(origen.cortesia),
-        destino_id=origen.destino_id,
-        carpeta_id=origen.carpeta_id,
-        clave=tuple(origen.clave),
-        versiones_max=origen.versiones_max,
-    )
-
-
-def _campo_de(campo: CampoRegistro) -> BundleCampo:
-    return BundleCampo(
-        id=campo.id,
-        origen_id=campo.origen_id,
-        nombre_tecnico=campo.nombre_tecnico,
-        nombre_visible=campo.nombre_visible,
-        descripcion=campo.descripcion,
-        tipo_dato=campo.tipo_dato,
-        ruta_extraccion=campo.ruta_extraccion,
-        incluido=campo.incluido,
-    )
