@@ -1,0 +1,84 @@
+# B43 — Wizard pasos 5 y 6: programacion, politica y resumen final
+
+ESTADO: Backlog
+TIPO: funcionalidad
+FASE: F04
+PRIORIDAD: 53
+CUBRE: O2, NFR2, NFR6
+PRUEBAS: P05, P09
+RESPONSABLE: Desarrollador
+MODELO: —
+CREADA: 2026-09-29
+INICIO: —
+CIERRE: —
+RAMA: —
+BLOQUEO: —
+APROBADO: —
+VERSION: —
+
+<!--
+ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada
+TIPO: funcionalidad | defecto | tecnica | docs   (los defectos cuentan en los indicadores de calidad)
+PRIORIDAD: número; menor = antes
+CUBRE: O/CE/NFR/R del charter y riesgos (p. ej. "O1, NFR2"), o "—" si es técnica
+PRUEBAS: casos P del plan de pruebas que esta tarjeta crea o debe pasar
+MODELO: quién implementó — persona o IA con versión (p. ej. "GLM 5.3 Flash"); obligatorio desde En revisión
+BLOQUEO: motivo · desde AAAA-MM-DD
+APROBADO: PO · AAAA-MM-DD   (SOLO el PO, en un commit suyo: make verificar comprueba el autor.
+             El Validador no aprueba: da VISTO BUENO en §Revisión)
+VERSION: la rellena `make release`
+-->
+
+## Brief
+
+- **Objetivo:** cerrar el wizard de B08 con los pasos 5 y 6: programación y política con límites
+  de `Configuracion`, opciones avanzadas colapsadas, resumen final y «Guardar y activar».
+- **Contexto:** plan-interfaz.md §3.1 (pasos 5–6) y §5 (matriz, Wizard 5–6) · B08 (pasos 5–6) ·
+  API-config-limites (`frecuencia_minima`/`frecuencia_maxima`, validación que nombra la clave) ·
+  API-nucleo-programador (programación por origen de B22) · INTF-catalogo-origenes
+  (`dar_de_alta` + `PuertoDespacho.despachar`, como el alta actual) · B42 (anterior). Trabajo
+  propio de F04; al cerrarlo, el wizard está completo para B34/P03.
+- **Ficheros:** `src/ingesta/web/app.py` (rutas `/origenes/asistente/5` y `/6`),
+  `plantillas/asistente_paso5.html` + `asistente_paso6.html` (nuevas), `config/i18n/*`.
+- **Criterios de aceptación:**
+  1. paso 5: frecuencia entre los límites vigentes con mensaje que nombra el límite; política
+     de versiones por radio; «Opciones avanzadas» (rate, timeout, reintentos) colapsada con
+     valores por defecto visibles, sin nada en duro;
+  2. paso 6: resumen completo de lo elegido en los 6 pasos; «Guardar y activar» persiste por
+     `PuertoOrigenes`, programa y despacha la primera ingesta sin bloquear la respuesta, y
+     vuelve al panel con el origen visible;
+  3. cancelar en cualquier paso descarta la sesión del wizard sin escribir nada;
+  4. toda fecha/campo se conserva al volver atrás; errores con foco al primer campo inválido;
+  5. i18n es/en completo; estados con icono + texto + color;
+  6. e2e del flujo completo de 6 pasos (feliz + errores por paso) con dobles de puertos.
+- **No-objetivos:** editar orígenes ya creados (B40); pantallas nuevas ajenas al wizard;
+  fuentes reales en pruebas.
+- **Cómo probar:** `make test` (e2e nueva + P05 + P09 para los límites) + `make atlas-check`;
+  recorrido manual §8.2; entrada del wizard listo para B34.
+
+## Revisión
+
+<!-- Plantilla C (la rellena el Validador). Una ronda = un bloque; si hay CAMBIOS, la siguiente ronda AÑADE otro bloque
+     debajo (no se borra el anterior): así se mide el retrabajo. -->
+
+```text
+Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
+Verificación: make verificar test → verde | rojo
+Criterios de la tarjeta: cumplidos | falta X
+Checklist de lineamientos: ✓ 1-8 | hallazgo en N
+Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
+Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
+```
+
+## Cambios
+
+<!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
+     Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
+
+- Añadido: …
+- Impacto en comportamiento: …
+- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+
+## Notas
+
+<!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
