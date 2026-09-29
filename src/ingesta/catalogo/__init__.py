@@ -1,12 +1,38 @@
 """Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 
-También genera el bundle de exportación de configuración; publica el puerto del
-historial de rutas de extracción (INTF-catalogo-rutas-extraccion) que consume B09, el
-puerto de alta/listado de orígenes (INTF-catalogo-origenes) que consume B23, el puerto
-de consulta del historial de ejecuciones (INTF-catalogo-ejecuciones) que consume B24 y
-el puerto de carpetas (INTF-catalogo-carpetas) que consume B16 (y más tarde B15).
+Publica el puerto del historial de rutas de extracción (INTF-catalogo-rutas-extraccion)
+que consume B09, el puerto de alta/listado de orígenes (INTF-catalogo-origenes) que
+consume B23, el puerto de consulta del historial de ejecuciones (INTF-catalogo-ejecuciones)
+que consume B24, el puerto de carpetas (INTF-catalogo-carpetas) que consume B16 y, desde
+B15, el modelo y el puerto del bundle de exportación/importación de configuración.
 """
 
+from ._bundle_esquema import bundle_de_dict, bundle_de_texto
+from .bundle import (
+    CLAVES_CORTESIA,
+    DECISION_SIN_CONFLICTOS,
+    ENTIDADES_BUNDLE,
+    POLITICAS_VERSIONES_BUNDLE,
+    SCHEMA_VERSION,
+    TIPOS_DESTINO_BUNDLE,
+    TIPOS_ORIGEN_BUNDLE,
+    AltaPrevista,
+    BundleCampo,
+    BundleCarpeta,
+    BundleDatos,
+    BundleDestino,
+    BundleOrigen,
+    ConflictoBundle,
+    ErrorBundle,
+    PuertoBundle,
+    ResumenImportacion,
+    ReutilizacionPrevista,
+    VistaPreviaBundle,
+    bundle_a_dict,
+    cortesia_exportable,
+    exigir_url_sin_credenciales,
+    serializar_bundle,
+)
 from .carpetas import (
     CarpetaConsulta,
     ContenidoCarpeta,
@@ -50,35 +76,60 @@ from .rutas import (
 )
 
 __all__ = [
+    "AltaPrevista",
+    "BundleCampo",
+    "BundleCarpeta",
+    "BundleDatos",
+    "BundleDestino",
+    "BundleOrigen",
+    "CLAVES_CORTESIA",
     "CarpetaConsulta",
+    "ConflictoBundle",
     "ContenidoCarpeta",
+    "DECISION_SIN_CONFLICTOS",
+    "ENTIDADES_BUNDLE",
     "ESTADOS_ORIGEN",
-    "FILTRO_EN_CURSO",
-    "FILTROS_EJECUCION",
-    "NodoCarpeta",
-    "ORIGENES_CAMBIO",
-    "PuertoCarpetas",
-    "RESULTADOS_FILTRO",
-    "ResumenEliminacion",
-    "TIPOS_DESTINO_DISPONIBLES",
-    "TIPOS_ORIGEN_DISPONIBLES",
     "ErrorAltaOrigen",
+    "ErrorBundle",
     "ErrorCarpeta",
     "ErrorFiltroEjecucion",
     "EjecucionConsulta",
     "EventoRutaExtraccion",
+    "FILTRO_EN_CURSO",
+    "FILTROS_EJECUCION",
+    "NodoCarpeta",
+    "ORIGENES_CAMBIO",
+    "POLITICAS_VERSIONES_BUNDLE",
+    "PuertoBundle",
+    "PuertoCarpetas",
     "PuertoEjecuciones",
     "PuertoOrigenes",
     "PuertoRutasExtraccion",
+    "RESULTADOS_FILTRO",
+    "ResumenEliminacion",
+    "ResumenImportacion",
     "ResumenOrigen",
+    "ReutilizacionPrevista",
+    "SCHEMA_VERSION",
     "SolicitudAltaOrigen",
     "SolicitudDestino",
+    "TIPOS_DESTINO_BUNDLE",
+    "TIPOS_DESTINO_DISPONIBLES",
+    "TIPOS_ORIGEN_BUNDLE",
+    "TIPOS_ORIGEN_DISPONIBLES",
+    "VistaPreviaBundle",
     "buscar_nodo",
+    "bundle_a_dict",
+    "bundle_de_dict",
+    "bundle_de_texto",
     "calcular_estado_origen",
     "camino_hasta",
+    "cortesia_exportable",
     "construir_arbol",
+    "exigir_url_sin_credenciales",
     "forma_canonica_carpeta",
     "forma_ciclo",
+    "serializar_bundle",
     "validar_configuracion_extraccion",
     "validar_contexto_cambio",
     "validar_filtro_ejecucion",
