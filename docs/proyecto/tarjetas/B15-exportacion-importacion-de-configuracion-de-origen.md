@@ -1,6 +1,6 @@
 # B15 — Exportación/importación de configuración de orígenes
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 13
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-18
 INICIO: 2026-09-28
-CIERRE: —
+CIERRE: 2026-09-29
 RAMA: feat/B15-bundle-configuracion
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-29
 VERSION: —
 
 <!--
