@@ -1,6 +1,6 @@
 # B15 — Exportación/importación de configuración de orígenes
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 13
@@ -113,9 +113,27 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: exportación/importación de la configuración de orígenes como bundle JSON
+  versionado (B15). En `catalogo`: el modelo y puerto públicos (`PuertoBundle` con
+  `BundleDatos` y DTO congelados), la validación completa del esquema 1 y la
+  serialización determinista UTF-8 (`schema_version = 1`). En `almacenamiento`:
+  `RepositorioBundle` — exportar una selección (solo destinos referenciados, carpetas
+  con ancestros, orígenes y campos; el destino interno solo como tipo lógico; jamás
+  `credenciales_ref`, secretos, ejecuciones, versiones, salud ni fechas operativas;
+  autovalida la salida contra el mismo esquema del importador), vista previa de solo
+  lectura (altas, reutilizaciones compatibles y conflictos con las reglas canónicas del
+  catálogo, sin HTTP ni scheduler) e importación atómica (exige bundle validado y
+  `DECISION_SIN_CONFLICTOS`; remapea identificadores, reutiliza la SQLite interna y los
+  csv idénticos, conserva árbol, asignación y valores exportables, audita cada alta
+  inicial de ruta con `origen_cambio="importacion"` y revierte el lote completo ante
+  cualquier fallo).
+- Impacto en comportamiento: puramente aditivo — no cambia `Repositorio` ni ninguna
+  firma existente; el traslado queda listo para una futura interfaz (fuera de alcance
+  aquí). Módulos nuevos: `catalogo/bundle.py`, `catalogo/_bundle_esquema.py`,
+  `catalogo/_bundle_tipos.py`, `almacenamiento/puerto_bundle.py`,
+  `almacenamiento/_bundle_plan.py`.
+- Atlas actualizado: generado · subsistemas/catalogo.md · subsistemas/almacenamiento.md ·
+  INTERFACES INTF-catalogo-bundle · CONTRATOS CONTRACT-bundle-traslado-configuracion.
 
 ## Notas
 
@@ -132,3 +150,23 @@ Veredicto: pendiente
   datos, interfaces/contratos relacionados y puertos/modelos actuales · ⚠️ fricción: el
   brief original no fijaba semántica de colisiones, atomicidad, remapeo de identificadores
   ni el límite entre importar configuración y activar el scheduler
+- 2026-09-28 · Implementación completa en `feat/B15-bundle-configuracion` (los 8
+  criterios; 58 pruebas nuevas, 771 en total en verde con `make verificar test
+  secretos`). Decisiones: la importación NO envuelve `crear_campo`/`crear_origen`
+  (no anidan) — replica sus INSERTs dentro de UNA `transaccion()` propia y anexa a mano
+  el evento inicial con `origen_cambio="importacion"`; colisiones solo de orígenes
+  (normalización + reserva `__historico`, también intra-bundle): carpetas y destinos
+  compatibles se REUTILIZAN (forma canónica entre hermanas; destino interno siempre;
+  csv por carpeta idéntica), no hay fusiones; la exportación autovalida el bundle contra
+  el esquema del importador (URL con credenciales incluida); el orden canónico del JSON
+  es semántico (por nombre) para que la reexportación sea comparable entre
+  instalaciones; errores `ErrorBundle` con códigos `bundle_error_*` estables, sin
+  entradas i18n todavía (no hay interfaz que los muestre: quedan para su tarjeta).
+  Sigue: revisión del Validador. ⏱ proceso: 150 min · 📖 leídos: rol Desarrollador,
+  ESTADO, B15, SUB-catalogo/SUB-almacenamiento, API-almacenamiento-repositorio,
+  INTF-catalogo-origenes/rutas/carpetas, CONTRACT-historial-rutas-atomico /
+  esquema-versionado / carpetas-eliminacion-conserva, definicion-tecnica (D3, D7, D8,
+  regla del bundle), código de catalogo y almacenamiento · ⚠️ fricción: el límite de
+  400 líneas obligó a partir los módulos (`_bundle_esquema`, `_bundle_tipos`,
+  `_bundle_plan`); el orden canónico por id aleatorio rompía la equivalencia del
+  round-trip y hubo que hacerlo semántico

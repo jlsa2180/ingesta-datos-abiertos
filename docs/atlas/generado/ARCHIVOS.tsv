@@ -1,6 +1,7 @@
 ruta	subsistema	tipo	lineas	responsabilidad
 src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
-src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	58	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	61	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/_bundle_plan.py	almacenamiento	codigo	238	Plan de importación del bundle (B15): clasifica cada entidad del bundle contra el
 src/ingesta/almacenamiento/_carpetas.py	almacenamiento	codigo	35	Catálogo del plano de control: carpetas. Mitad de ``Repositorio``, extraída a este
 src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	382	Catálogo del plano de control: altas y consultas de destinos, orígenes y campos
 src/ingesta/almacenamiento/_versiones.py	almacenamiento	codigo	142	Versiones y estado de filas del plano de control: alta, consulta y compensación de publicaciones.
@@ -11,12 +12,16 @@ src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	40	Única pu
 src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	193	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
 src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	206	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	109	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
+src/ingesta/almacenamiento/puerto_bundle.py	almacenamiento	codigo	273	Implementación de PuertoBundle (B15) sobre Repositorio: exportación determinista de una
 src/ingesta/almacenamiento/puerto_carpetas.py	almacenamiento	codigo	177	Implementación de PuertoCarpetas (B16, INTF-catalogo-carpetas) sobre Repositorio: única
 src/ingesta/almacenamiento/puerto_ejecuciones.py	almacenamiento	codigo	62	Implementación de PuertoEjecuciones (B24, INTF-catalogo-ejecuciones) sobre Repositorio:
 src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	108	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	181	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	182	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
-src/ingesta/catalogo/__init__.py	catalogo	codigo	86	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/catalogo/__init__.py	catalogo	codigo	137	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/catalogo/_bundle_esquema.py	catalogo	codigo	365	Validación completa del esquema 1 del bundle (B15): estructura, tipos, valores
+src/ingesta/catalogo/_bundle_tipos.py	catalogo	codigo	66	Validadores escalares del esquema 1 del bundle (B15): cada campo, con su tipo exacto o
+src/ingesta/catalogo/bundle.py	catalogo	codigo	267	Modelo del bundle de exportación/importación de configuración (B15): tipos inmutables,
 src/ingesta/catalogo/carpetas.py	catalogo	codigo	216	Puerto de organización de orígenes en carpetas (B16, INTF-catalogo-carpetas): DTOs
 src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del historial de ejecuciones (B24, INTF-catalogo-ejecuciones): DTOs
 src/ingesta/catalogo/origenes.py	catalogo	codigo	140	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
@@ -93,6 +98,7 @@ tests/fixtures/worldbank/pagina_vacia.json	pruebas	prueba	4	sin-descripcion
 tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
 tests/integracion/test_archivo.py	pruebas	prueba	702	B13 / P11 (parte del conector): el conector archivo contra las fixtures versionadas
+tests/integracion/test_bundle.py	pruebas	prueba	561	Integración del bundle (B15) sobre SQLite real: exportación determinista y selectiva,
 tests/integracion/test_ckan.py	pruebas	prueba	708	B10 / P11 (parte del conector): el conector ckan contra las fixtures versionadas
 tests/integracion/test_composicion.py	pruebas	prueba	184	Composición real (B36, criterios 1-3): `construir_app` ensambla Repositorio,
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
@@ -106,6 +112,7 @@ tests/integracion/test_tabla_html.py	pruebas	prueba	668	B12: el conector tabla_h
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/integracion/test_web.py	pruebas	prueba	484	Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
 tests/integracion/test_web_carpetas.py	pruebas	prueba	349	Web de carpetas (B16): TestClient sobre `RepositorioCarpetas` y `RepositorioOrigenes`
+tests/unit/test_catalogo_bundle.py	pruebas	prueba	444	Reglas puras del bundle (B15): validación completa del esquema 1 y serialización
 tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto de carpetas (B16): nombres y colisiones canónicas, detección de
 tests/unit/test_catalogo_origenes.py	pruebas	prueba	84	Reglas puras del puerto de orígenes (B23): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
@@ -113,7 +120,7 @@ tests/unit/test_configuracion.py	pruebas	prueba	151	P09 (NFR6): los límites de 
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza
-tests/unit/test_fachada_repositorio.py	pruebas	prueba	64	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública (B29).
+tests/unit/test_fachada_repositorio.py	pruebas	prueba	80	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública
 tests/unit/test_hash.py	pruebas	prueba	126	P12: invariantes del hash con Hypothesis — determinismo, orden irrelevante y cambio de celda.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.
 tests/unit/test_i18n.py	pruebas	prueba	142	P05: es/en tienen exactamente las mismas claves, la resolución de idioma es determinista
