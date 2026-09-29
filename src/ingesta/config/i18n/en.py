@@ -93,4 +93,44 @@ TEXTOS: dict[str, str] = {
     "error_no_encontrado": "What you are looking for does not exist or belongs to another source.",
     "valor_no_aplica": "—",
     "unidad_milisegundos": "ms",
+    # -- folders and subfolders (B16): tree, forms and deletion confirmation
+    "carpetas_titulo": "Folders",
+    "carpetas_raiz": "Root",
+    "carpetas_subcarpetas": "Subfolders",
+    "carpetas_vacias": "No subfolders.",
+    "carpetas_origenes_carpeta": "Sources in this folder",
+    "carpetas_origenes_raiz": "Sources at the root",
+    "carpetas_crear_campo_nombre": "New folder name",
+    "carpetas_boton_crear": "Create folder",
+    "carpetas_accion_abrir": "Open",
+    "carpetas_accion_renombrar": "Rename",
+    "carpetas_accion_mover": "Move",
+    "carpetas_accion_eliminar": "Delete",
+    "carpetas_mover_hacia": "Move to:",
+    "carpetas_opcion_raiz": "Root (no folder)",
+    "carpetas_origenes_mover_boton": "Move source",
+    "carpetas_confirmar_titulo": "Delete folder “{nombre}”",
+    "carpetas_confirmar_aviso": (
+        "No source is deleted: its direct sources and its subfolders move to the "
+        "parent folder with all their contents."
+    ),
+    "carpetas_confirmar_afectados": (
+        "Direct sources affected: {origenes} · Subfolders affected: {subcarpetas}"
+    ),
+    "carpetas_confirmar_pregunta": "Do you confirm the deletion and the relocation?",
+    "carpetas_confirmar_boton": "Yes, delete it",
+    "carpetas_confirmar_cancelar": "Cancel",
+    # -- these error messages receive parameters from ErrorCarpeta
+    "carpetas_error_nombre_vacio": "The folder name is required.",
+    "carpetas_error_nombre_colisiona": (
+        "A folder named “{existente}” already exists in that same place: the name "
+        "“{nombre}” matches when case and spaces are ignored."
+    ),
+    "carpetas_error_movimiento_invalido": (
+        "“{nombre}” cannot be moved inside itself or into one of its subfolders."
+    ),
+    "carpetas_error_confirmacion": (
+        "Explicit confirmation is missing: tick the checkbox to delete the folder."
+    ),
+    "carpetas_error_interno": "An unexpected error occurred while operating on folders.",
 }

@@ -1,5 +1,5 @@
-# Factoría de la app FastAPI (B23 criterio 9, B24): recibe los puertos ya construidos por
-# la composición. Importar este módulo no abre la base, no arranca hilos ni hace HTTP:
+# Factoría de la app FastAPI (B23 criterio 9, B24, B16): recibe los puertos ya construidos
+# por la composición. Importar este módulo no abre la base, no arranca hilos ni hace HTTP:
 # todo lo real lo aporta quien llama a `crear_app`. Solo importa `ingesta.nucleo` e
 # `ingesta.catalogo` (regla de dependencias de `web`): nada de `almacenamiento`,
 # `fuentes`, `sqlite3` ni `httpx` aquí.
@@ -18,9 +18,13 @@ from ingesta.catalogo import (
     TIPOS_DESTINO_DISPONIBLES,
     TIPOS_ORIGEN_DISPONIBLES,
     ErrorAltaOrigen,
+    ErrorCarpeta,
     ErrorFiltroEjecucion,
+    PuertoCarpetas,
     PuertoEjecuciones,
     PuertoOrigenes,
+    buscar_nodo,
+    camino_hasta,
     validar_filtro_ejecucion,
 )
 from ingesta.config import IDIOMAS_DISPONIBLES, resolver_idioma, texto
@@ -31,19 +35,21 @@ from .formularios import ValoresFormularioOrigen, construir_solicitud
 _PLANTILLAS = Path(__file__).parent / "plantillas"
 
 
-def _mensaje_de_error(error: ValueError, idioma: str) -> str:
+def _mensaje_de_error(
+    error: ValueError, idioma: str, codigo_interno: str = "alta_error_interno"
+) -> str:
     """El texto final del error, en el idioma de la sesión (criterio 8 de B23).
 
-    `ErrorAltaOrigen` y `ErrorFiltroEjecucion` llegan con código estable y parámetros: la
-    plantilla del catálogo del idioma aporta el texto visible y los parámetros se
-    interpolan tal cual (la plantilla Jinja2 los escapará junto al resto del HTML).
-    Cualquier otro `ValueError` del repositorio —no previsto por el formulario— se
-    presenta como mensaje genérico traducido, sin filtrar detalles técnicos ni textos
-    ajenos al idioma elegido.
+    `ErrorAltaOrigen`, `ErrorFiltroEjecucion` y `ErrorCarpeta` llegan con código estable
+    y parámetros: la plantilla del catálogo del idioma aporta el texto visible y los
+    parámetros se interpolan tal cual (la plantilla Jinja2 los escapará junto al resto
+    del HTML). Cualquier otro `ValueError` del puerto —no previsto— se presenta como
+    mensaje genérico traducido (``codigo_interno``), sin filtrar detalles técnicos ni
+    textos ajenos al idioma elegido.
     """
-    if isinstance(error, (ErrorAltaOrigen, ErrorFiltroEjecucion)):
+    if isinstance(error, (ErrorAltaOrigen, ErrorCarpeta, ErrorFiltroEjecucion)):
         return texto(idioma, error.codigo).format(**error.parametros)
-    return texto(idioma, "alta_error_interno")
+    return texto(idioma, codigo_interno)
 
 
 def _nombre_de_origen(origenes: PuertoOrigenes, origen_id: str) -> str:
@@ -63,6 +69,7 @@ def crear_app(
     *,
     origenes: PuertoOrigenes,
     ejecuciones: PuertoEjecuciones,
+    carpetas: PuertoCarpetas,
     despachador: PuertoDespacho,
     al_iniciar: Callable[[], None] | None = None,
     al_apagar: Callable[[], None] | None = None,
@@ -71,7 +78,9 @@ def crear_app(
 
     ``al_iniciar``/``al_apagar`` son ganchos opcionales del ciclo de vida ASGI (p. ej.
     arrancar y cerrar el programador real): la composición los inyecta; construir la app
-    nunca los ejecuta por sí sola (criterio 9 de B23).
+    nunca los ejecuta por sí sola (criterio 9 de B23). B16 añadió ``carpetas``
+    (requerido): cambio de firma deliberado de la misma rama que actualizó a todos los
+    llamadores (estabilidad experimental, como `ejecuciones` en B24).
     """
 
     @asynccontextmanager
@@ -99,15 +108,210 @@ def crear_app(
     def _pagina_de_error(
         request: Request, contexto: dict, idioma: str, mensaje: str, estado: int
     ) -> HTMLResponse:
-        """Una página legible para los 400/404 del historial (criterios 2 y 3 de B24)."""
+        """Una página legible para los 400/404 del historial y de las carpetas."""
         contexto["mensaje"] = mensaje
         return plantillas.TemplateResponse(request, "error.html", contexto, status_code=estado)
 
+    def _error_404(request: Request, contexto: dict, idioma: str) -> HTMLResponse:
+        return _pagina_de_error(
+            request, contexto, idioma, texto(idioma, "error_no_encontrado"), 404
+        )
+
+    def _url_origenes(idioma: str, carpeta_id: str | None) -> str:
+        """La vista de una carpeta (o de la raíz) en el idioma de la sesión."""
+        url = f"/origenes?idioma={idioma}"
+        if carpeta_id:
+            url += f"&carpeta={carpeta_id}"
+        return url
+
     @app.get("/origenes", response_class=HTMLResponse)
-    async def listar_origenes(request: Request, idioma: str | None = None) -> HTMLResponse:
+    async def listar_origenes(
+        request: Request, idioma: str | None = None, carpeta: str | None = None
+    ) -> HTMLResponse:
+        """La vista de orígenes (B16 criterio 3): la raíz y el árbol navegable siempre
+        visibles, y en la carpeta pedida (la raíz si no se indica) sus subcarpetas y
+        sus orígenes directos."""
         contexto = _base(request, idioma)
-        contexto["origenes"] = origenes.listar()
+        try:
+            arbol = carpetas.arbol()
+            carpeta_actual = carpetas.carpeta(carpeta) if carpeta else None
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        id_carpeta = carpeta_actual.id if carpeta_actual else None
+        nodo_actual = buscar_nodo(arbol, id_carpeta) if id_carpeta else None
+        contexto.update(
+            arbol=arbol,
+            camino=camino_hasta(arbol, id_carpeta) if id_carpeta else (),
+            id_carpeta_actual=id_carpeta,
+            subcarpetas=nodo_actual.subcarpetas if nodo_actual else arbol,
+            origenes=[o for o in origenes.listar() if o.carpeta_id == id_carpeta],
+        )
         return plantillas.TemplateResponse(request, "origenes_lista.html", contexto)
+
+    @app.post("/carpetas", response_class=HTMLResponse)
+    async def crear_carpeta(
+        request: Request,
+        nombre: Annotated[str, Form()] = "",
+        carpeta_padre_id: Annotated[str, Form()] = "",
+        idioma: Annotated[str | None, Form()] = None,
+    ) -> HTMLResponse:
+        """Crea una subcarpeta en la carpeta pedida (o en la raíz); un padre inexistente
+        es 404 y un nombre vacío o en colisión es 400, sin crear nada (B16 criterio 5)."""
+        contexto = _base(request, idioma)
+        try:
+            nueva = carpetas.crear(nombre, carpeta_padre_id.strip() or None)
+        except ErrorCarpeta as error:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                _mensaje_de_error(error, contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        except ValueError:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                texto(contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        return RedirectResponse(
+            _url_origenes(contexto["idioma"], nueva.carpeta_padre_id), status_code=303
+        )
+
+    @app.post("/carpetas/{carpeta_id}/renombrar", response_class=HTMLResponse)
+    async def renombrar_carpeta(
+        request: Request,
+        carpeta_id: str,
+        nombre: Annotated[str, Form()] = "",
+        idioma: Annotated[str | None, Form()] = None,
+    ) -> HTMLResponse:
+        contexto = _base(request, idioma)
+        try:
+            renombrada = carpetas.renombrar(carpeta_id, nombre)
+        except ErrorCarpeta as error:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                _mensaje_de_error(error, contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        except ValueError:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                texto(contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        return RedirectResponse(_url_origenes(contexto["idioma"], renombrada.id), status_code=303)
+
+    @app.post("/carpetas/{carpeta_id}/mover", response_class=HTMLResponse)
+    async def mover_carpeta(
+        request: Request,
+        carpeta_id: str,
+        nuevo_padre_id: Annotated[str, Form()] = "",
+        idioma: Annotated[str | None, Form()] = None,
+    ) -> HTMLResponse:
+        contexto = _base(request, idioma)
+        try:
+            movida = carpetas.mover(carpeta_id, nuevo_padre_id.strip() or None)
+        except ErrorCarpeta as error:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                _mensaje_de_error(error, contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        except ValueError:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                texto(contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        return RedirectResponse(
+            _url_origenes(contexto["idioma"], movida.carpeta_padre_id), status_code=303
+        )
+
+    @app.get("/carpetas/{carpeta_id}/eliminar", response_class=HTMLResponse)
+    async def confirmar_eliminar_carpeta(
+        request: Request, carpeta_id: str, idioma: str | None = None
+    ) -> HTMLResponse:
+        """La confirmación previa (B16 criterio 4): informa cuántos orígenes directos y
+        subcarpetas se verán afectados antes de que nadie elimine nada."""
+        contexto = _base(request, idioma)
+        try:
+            carpeta_datos = carpetas.carpeta(carpeta_id)
+            contenido = carpetas.contenido(carpeta_id)
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        contexto.update(carpeta=carpeta_datos, contenido=contenido)
+        return plantillas.TemplateResponse(request, "carpeta_eliminar.html", contexto)
+
+    @app.post("/carpetas/{carpeta_id}/eliminar", response_class=HTMLResponse)
+    async def eliminar_carpeta(
+        request: Request,
+        carpeta_id: str,
+        confirmar: Annotated[str, Form()] = "",
+        idioma: Annotated[str | None, Form()] = None,
+    ) -> HTMLResponse:
+        """Elimina reubicando (nunca borrando) orígenes y subcarpetas en el padre, en
+        una operación atómica. Exige confirmación explícita: sin ella, 400 (B16
+        criterios 4 y 5); carpeta inexistente, 404."""
+        contexto = _base(request, idioma)
+        try:
+            carpetas.carpeta(carpeta_id)  # el recurso ausente es 404 aunque no se confirme
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        if confirmar != "si":
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                texto(contexto["idioma"], "carpetas_error_confirmacion"),
+                400,
+            )
+        try:
+            resumen = carpetas.eliminar(carpeta_id)
+        except ValueError:
+            return _pagina_de_error(
+                request,
+                contexto,
+                contexto["idioma"],
+                texto(contexto["idioma"], "carpetas_error_interno"),
+                400,
+            )
+        return RedirectResponse(
+            _url_origenes(contexto["idioma"], resumen.carpeta_padre_id), status_code=303
+        )
+
+    @app.post("/origenes/{origen_id}/mover", response_class=HTMLResponse)
+    async def mover_origen(
+        request: Request,
+        origen_id: str,
+        carpeta_id: Annotated[str, Form()] = "",
+        idioma: Annotated[str | None, Form()] = None,
+    ) -> HTMLResponse:
+        """Mueve un origen a una carpeta o a la raíz (destino vacío), sin tocar sus
+        datos; origen o carpeta inexistente, 404 (B16 criterio 1)."""
+        contexto = _base(request, idioma)
+        destino = carpeta_id.strip() or None
+        try:
+            carpetas.mover_origen(origen_id, destino)
+        except KeyError:
+            return _error_404(request, contexto, contexto["idioma"])
+        return RedirectResponse(_url_origenes(contexto["idioma"], destino), status_code=303)
 
     @app.get("/origenes/nuevo", response_class=HTMLResponse)
     async def formulario_nuevo(request: Request, idioma: str | None = None) -> HTMLResponse:

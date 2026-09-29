@@ -66,15 +66,17 @@ def test_resolver_idioma_desconocido_o_ausente_cae_al_por_defecto():
     assert resolver_idioma("fr") == IDIOMA_POR_DEFECTO
 
 
-# Módulos que lanzan errores con un código estable (criterio 8 de B23; B24): el código es
-# una clave de catálogo, así que si alguno falta aquí la web fallaría con 500.
+# Módulos que lanzan errores con un código estable (criterio 8 de B23; B24; B16): el
+# código es una clave de catálogo, así que si alguno falta aquí la web fallaría con 500.
 _FUENTES_DE_CODIGOS_DE_ERROR = [
     Path(__file__).parents[2] / "src" / "ingesta" / "catalogo" / "origenes.py",
     Path(__file__).parents[2] / "src" / "ingesta" / "catalogo" / "ejecuciones.py",
+    Path(__file__).parents[2] / "src" / "ingesta" / "catalogo" / "carpetas.py",
     Path(__file__).parents[2] / "src" / "ingesta" / "almacenamiento" / "puerto_origenes.py",
+    Path(__file__).parents[2] / "src" / "ingesta" / "almacenamiento" / "puerto_carpetas.py",
     Path(__file__).parents[2] / "src" / "ingesta" / "web" / "formularios.py",
 ]
-_CODIGO_ERROR = re.compile(r'Error(?:AltaOrigen|FiltroEjecucion)\(\s*"([a-z0-9_]+)"')
+_CODIGO_ERROR = re.compile(r'Error(?:AltaOrigen|FiltroEjecucion|Carpeta)\(\s*"([a-z0-9_]+)"')
 
 
 def test_todos_los_codigos_de_error_existen_en_ambos_catalogos():

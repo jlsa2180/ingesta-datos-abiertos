@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("carpetas_confirmar_titulo").format(nombre=carpeta.nombre) }}</h2>
+<p>{{ t("carpetas_confirmar_aviso") }}</p>
+<p><strong>{{ t("carpetas_confirmar_afectados").format(origenes=contenido.origenes_directos, subcarpetas=contenido.subcarpetas) }}</strong></p>
+<form method="post" action="/carpetas/{{ carpeta.id }}/eliminar">
+  <label><input type="checkbox" name="confirmar" value="si" required /> {{ t("carpetas_confirmar_pregunta") }}</label>
+  <input type="hidden" name="idioma" value="{{ idioma }}" />
+  <button type="submit">{{ t("carpetas_confirmar_boton") }}</button>
+</form>
+<p><a href="/origenes?carpeta={{ carpeta.id }}&amp;idioma={{ idioma }}">{{ t("carpetas_confirmar_cancelar") }}</a></p>
+{% endblock %}
