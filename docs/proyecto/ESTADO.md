@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B16** — Organización de orígenes en carpetas y subcarpetas · ronda 1
+- —
 
 ## Bloqueadas
 
@@ -23,19 +23,20 @@
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
 - **B24** — Historial de ejecuciones consultable
+- **B16** — Organización de orígenes en carpetas y subcarpetas
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 76 % / 12 % |
-| Semáforo (SPI) | 🟢 6.40 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-04 (-31 d) |
+| Avance F01 (trabajo / tiempo) | 81 % / 12 % |
+| Semáforo (SPI) | 🟢 6.80 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-03 (-32 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 38 % |
+| Retrabajo (tarjetas con >1 ronda) | 36 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
@@ -46,6 +47,7 @@
 ## Avisos
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
+- ⚠️ 10 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
