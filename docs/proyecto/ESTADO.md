@@ -19,6 +19,7 @@
 ## Siguientes en Listo
 
 - **B37** — Validar P11 con fuentes reales durante una semana · prioridad 13
+- **B25** — Seguridad local: credenciales cifradas y sin telemetría · prioridad 15
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -47,7 +48,6 @@
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
 - ⚠️ diario 2026-09-28: día abierto sin `make fin-dia`
-- ⚠️ 11 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
