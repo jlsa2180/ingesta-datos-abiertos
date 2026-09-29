@@ -26,6 +26,7 @@ SUPERFICIE_PUBLICA = {
     "destinos",
     "estado_fila",
     "ejecucion",
+    "ejecuciones_de",
     "historial_rutas_extraccion",
     "iniciar_ejecucion",
     "origen",

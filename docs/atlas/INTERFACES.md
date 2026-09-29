@@ -22,6 +22,13 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
 | INTF-nucleo-fuente | `Fuente` | interfaz (implementable) | nucleo | experimental | [↓](#intf-nucleo-fuente) |
 | INTF-nucleo-trabajos | `PuertoTrabajos` | interfaz (implementable) | nucleo | experimental | [↓](#intf-nucleo-trabajos) |
+| INTF-catalogo-origenes | `PuertoOrigenes` | protocolo | catalogo | experimental | [↓](#intf-catalogo-origenes) |
+| INTF-nucleo-despacho | `PuertoDespacho` | protocolo | nucleo | experimental | [↓](#intf-nucleo-despacho) |
+| API-config-i18n | `texto`/`catalogo`/`resolver_idioma` | funcion (módulo) | config | experimental | [↓](#api-config-i18n) |
+| API-web-crear-app | `crear_app` | funcion | web | experimental | [↓](#api-web-crear-app) |
+| API-web-rutas-origenes | `GET/POST /origenes`, `GET /origenes/nuevo` | endpoints | web | experimental | [↓](#api-web-rutas-origenes) |
+| INTF-catalogo-ejecuciones | `PuertoEjecuciones` | protocolo | catalogo | experimental | [↓](#intf-catalogo-ejecuciones) |
+| API-web-rutas-ejecuciones | `GET /origenes/{id}/ejecuciones…` | endpoints | web | experimental | [↓](#api-web-rutas-ejecuciones) |
 
 ## Fichas
 
@@ -30,7 +37,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ID: API-almacenamiento-repositorio
 - RUTA: src/ingesta/almacenamiento/repositorio.py:16
 - ESTADO: produccion
-- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo` con contexto del evento inicial, `cambiar_ruta_extraccion`, `historial_rutas_extraccion`, `origenes`, `cambiar_programacion`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
+- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo` con contexto del evento inicial, `cambiar_ruta_extraccion`, `historial_rutas_extraccion`, `origenes`, `cambiar_programacion`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`, `ejecuciones_de` de B24), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
 - PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion. Internamente la clase se compone de los módulos privados `_catalogo.py` (destinos, carpetas, orígenes, campos e historial de rutas) y `_versiones.py` (`VersionDatos`/`EstadoFila`); esa partición no es API y puede cambiar sin aviso.
 - ENTRADAS / SALIDAS: ruta de fichero SQLite y reloj inyectable; registros de `modelos.py` como salida (nunca filas crudas).
 - PRECONDICIONES: una instancia por proceso (edición monousuario); llamar `transaccion()` para escrituras coordinadas con el destino `sqlite_interna`.
@@ -258,35 +265,72 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### API-web-crear-app
 
 - ID: API-web-crear-app
-- RUTA: src/ingesta/web/app.py:29
+- RUTA: src/ingesta/web/app.py:62
 - ESTADO: experimental
-- FIRMA: `crear_app(*, origenes: PuertoOrigenes, despachador: PuertoDespacho, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI`
-- PROPOSITO: montar la aplicación FastAPI de B23 con inyección de dependencias total: ni la factoría ni importar el módulo abren la base, arrancan hilos o hacen HTTP (criterio 9 de B23).
+- FIRMA: `crear_app(*, origenes: PuertoOrigenes, ejecuciones: PuertoEjecuciones, despachador: PuertoDespacho, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI` (B24 añadió `ejecuciones`, requerido)
+- PROPOSITO: montar la aplicación FastAPI de B23/B24 con inyección de dependencias total: ni la factoría ni importar el módulo abren la base, arrancan hilos o hacen HTTP (criterio 9 de B23).
 - ENTRADAS / SALIDAS: los puertos ya construidos y, opcionalmente, ganchos de ciclo de vida ASGI; devuelve la `FastAPI` lista para montar con uvicorn o `TestClient`.
-- ERRORES: ninguno propio; los de las rutas se documentan en API-web-rutas-origenes.
+- ERRORES: ninguno propio; los de las rutas se documentan en API-web-rutas-origenes y API-web-rutas-ejecuciones.
 - EFECTOS: ninguno al llamarla (solo registra rutas y plantillas); los ganchos `al_iniciar`/`al_apagar` se ejecutan cuando el ASGI arranca/para (lifespan), nunca al construir la app.
-- USADO-POR: `ingesta.composicion` (real: inyecta `RepositorioOrigenes`, `Despachador` y los ganchos de `Programador`/cierre); tests (dobles de `PuertoOrigenes`/`PuertoDespacho`).
-- PROBADO-POR: tests/integracion/test_web.py, tests/e2e/test_web_origenes.py, tests/unit/test_importacion_web.py (sonda de importación).
+- USADO-POR: `ingesta.composicion` (real: inyecta `RepositorioOrigenes`, `RepositorioEjecuciones`, `Despachador` y los ganchos de `Programador`/cierre); tests (dobles de `PuertoOrigenes`/`PuertoEjecuciones`/`PuertoDespacho`).
+- PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py, tests/unit/test_importacion_web.py (sonda de importación).
 - CONTRATOS: FLOW-web-alta-origen
-- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama.
+- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama. B24 añadió `ejecuciones` requerido: es un cambio de firma deliberado de la misma rama que actualizó a todos los llamadores (estabilidad experimental).
 - NO-DEBE: construir sus propias dependencias reales; importar `almacenamiento`, `fuentes`, `sqlite3` ni `httpx`.
 - RIESGO: medio
-- VERIFICADO: 2026-09-27
+- VERIFICADO: 2026-09-28
 
 ### API-web-rutas-origenes
 
 - ID: API-web-rutas-origenes
-- RUTA: src/ingesta/web/app.py:41
+- RUTA: src/ingesta/web/app.py:106
 - ESTADO: experimental
 - FIRMA: `GET /origenes?idioma=` → HTML (listado); `GET /origenes/nuevo?idioma=` → HTML (formulario vacío); `POST /origenes` (form: `nombre`, `descripcion`, `tipo`, `url`, `configuracion_extraccion`, `clave`, `politica_versiones`, `destino_tipo`, `destino_carpeta`, `idioma`) → `303 See Other` a `/origenes` en alta válida, `400` con el formulario repoblado en alta inválida.
 - PROPOSITO: las tres rutas de B23 (criterios 1 y 2): listar, mostrar el formulario y procesar el alta.
 - ENTRADAS / SALIDAS: ver FIRMA; el listado usa `PuertoOrigenes.listar()`, el alta `PuertoOrigenes.dar_de_alta()` + `PuertoDespacho.despachar()`.
 - ERRORES: cualquier `ValueError` de `dar_de_alta` (incluido `ErrorAltaOrigen`) vuelve a renderizar el formulario con los valores tecleados, el idioma elegido y `400`; el texto del alert se resuelve aquí con `t()` a partir del código y los parámetros del error (criterio 8), y un `ValueError` no previsto sale como mensaje genérico traducido (`alta_error_interno`); nunca deja un origen a medias.
-- EFECTOS: una alta válida crea el origen (y, si hace falta, un destino csv) y despacha su primera ingesta antes de redirigir.
+- EFECTOS: una alta válida crea el origen (y, si hace falta, un destino csv) y despacha su primera ingesta antes de redirigir. Desde B24, cada fila del listado enlaza a su historial (`GET /origenes/{id}/ejecuciones`, API-web-rutas-ejecuciones).
 - USADO-POR: navegador o cualquier cliente HTTP local (uso previsto: uso personal, sin autenticación — F01 no la exige).
 - PROBADO-POR: tests/integracion/test_web.py, tests/e2e/test_web_origenes.py.
 - CONTRATOS: FLOW-web-alta-origen
 - COMPATIBILIDAD: es la primera versión; cambiar los nombres de campo del formulario rompe a cualquier cliente ya integrado.
 - NO-DEBE: bloquear la respuesta esperando la extracción; mostrar `bd_externa` como destino; dejar texto en duro (usa `config.i18n`).
 - RIESGO: medio
-- VERIFICADO: 2026-09-27
+- VERIFICADO: 2026-09-28
+
+### INTF-catalogo-ejecuciones
+
+- ID: INTF-catalogo-ejecuciones
+- RUTA: src/ingesta/catalogo/ejecuciones.py:59
+- ESTADO: experimental
+- FIRMA: `PuertoEjecuciones` (Protocol, runtime-checkable): `listar(origen_id, filtro=None) -> list[EjecucionConsulta]`, `detalle(origen_id, ejecucion_id) -> EjecucionConsulta`; DTO congelado `EjecucionConsulta` (id, tipo, iniciada, terminada, duracion_ms, resultado, detalle_error, filas_nuevas/cambiadas/eliminadas); `ErrorFiltroEjecucion(ValueError)` con `codigo` (clave estable i18n) y `parametros`; función pura `validar_filtro_ejecucion(filtro) -> str | None`; constantes `FILTROS_EJECUCION = ("ok","ok_sin_cambios","ok_con_cambios","error","en_curso")`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`
+- PROPOSITO: permitir que `web` consulte el historial de ejecuciones de un origen (B24) sin conocer SQL ni los tipos de `almacenamiento` (misma regla de dependencias que INTF-catalogo-origenes).
+- IMPLEMENTACION: `RepositorioEjecuciones` (almacenamiento, `puerto_ejecuciones.py`) sobre `Repositorio.ejecuciones_de`; conexión nueva por llamada (`repositorio_fabrica` inyectada), igual que `RepositorioOrigenes`.
+- ENTRADAS / SALIDAS: el id del origen (y el de la ejecución en el detalle) y un filtro opcional; salen DTO congelados con exactamente lo que el ejecutor (B20) escribió en `Ejecucion` — sin recalcular conteos ni resultados, y sin inventar fin, duración ni conteos para una ejecución abierta (`resultado` nulo).
+- ERRORES: `ErrorFiltroEjecucion` para un filtro fuera del conjunto cerrado (la web responde 400); `KeyError` uniforme para origen inexistente, ejecución inexistente o ejecución de otro origen (la web responde 404 y no puede distinguir los tres casos: la consulta no revela ejecuciones ajenas).
+- EFECTOS: ninguno: el puerto es de solo lectura y el historial no se puede modificar a través de él.
+- USADO-POR: web (B24, único consumidor); implementado por almacenamiento (`puerto_ejecuciones.py`).
+- PROBADO-POR: tests/integracion/test_puerto_ejecuciones.py (conservación exacta, orden y desempate, filtros cerrados, filtro hostil sin llegar a SQL, aislamiento con KeyError uniforme, inmutabilidad), tests/integracion/test_web.py, tests/e2e/test_historial.py (P10).
+- CONTRATOS: CONTRACT-cambios-por-hash (consume sus estados finales exactos)
+- COMPATIBILIDAD: DTO nuevos en B24; añadir campos opcionales no rompe, quitar uno sí.
+- NO-DEBE: aceptar ni devolver tipos de `almacenamiento` (`EjecucionRegistro`); convertir el filtro en SQL libre; recalcular o maquillar resultados y conteos; permitir distinguir (o ver) ejecuciones de otro origen.
+- RIESGO: medio
+- VERIFICADO: 2026-09-28
+
+### API-web-rutas-ejecuciones
+
+- ID: API-web-rutas-ejecuciones
+- RUTA: src/ingesta/web/app.py:168
+- ESTADO: experimental
+- FIRMA: `GET /origenes/{origen_id}/ejecuciones?filtro=&idioma=` → HTML (historial); `GET /origenes/{origen_id}/ejecuciones/{ejecucion_id}?idioma=` → HTML (detalle)
+- PROPOSITO: las dos rutas de B24 (criterios 1-3): el listado completo del origen —en curso incluido, de más reciente a más antigua, con tipo, inicio, fin o «en curso», duración y resultado— y el detalle con inicio, fin, duración, tipo, resultado, conteos y `detalle_error`.
+- ENTRADAS / SALIDAS: ver FIRMA; el historial consume `PuertoEjecuciones.listar()` y el detalle `PuertoEjecuciones.detalle()`; el nombre visible del origen sale de `PuertoOrigenes.listar()`.
+- ERRORES: filtro fuera del conjunto cerrado → `400` legible (`ejecuciones_error_filtro` interpolado en el idioma de la sesión); origen inexistente, ejecución inexistente o de otro origen → el mismo `404` legible (`error_no_encontrado`), sin revelar datos de ningún otro origen.
+- EFECTOS: ninguno: solo lectura, sin estado en memoria entre peticiones.
+- USADO-POR: navegador o cualquier cliente HTTP local (uso personal, sin autenticación — F01 no la exige).
+- PROBADO-POR: tests/integracion/test_web.py (vacío, en curso, orden, filtro, 400/404, detalle con conteos), tests/e2e/test_historial.py (P10 completo, es/en).
+- CONTRATOS: FLOW-web-alta-origen (navegación desde su listado)
+- COMPATIBILIDAD: primera versión (B24); los valores del filtro son los literales de `resultado` de la tabla `ejecucion` más `en_curso`.
+- NO-DEBE: importar `almacenamiento`, `sqlite3` ni `httpx`; paginar, buscar, exportar o borrar; mostrar textos en duro (usa `config.i18n`); maquillar lo que B20 persistió (una abierta no tiene fin ni conteos).
+- RIESGO: medio
+- VERIFICADO: 2026-09-28

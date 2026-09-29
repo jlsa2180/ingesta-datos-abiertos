@@ -1,7 +1,9 @@
-# Web (B23): TestClient sobre RepositorioOrigenes real (SQLite) con un despachador falso;
+# Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
+# RepositorioOrigenes/RepositorioEjecuciones reales (SQLite) con un despachador falso;
 # sin red y sin depender de la composición completa (`ingesta.composicion`, que además
 # monta el programador real — fuera de alcance de estas pruebas). Cubre altas válidas e
-# inválidas, ambos destinos, idioma, catálogo persistente y la regla de imports de `web`.
+# inválidas, ambos destinos, idioma, catálogo persistente, la regla de imports de `web`
+# y los 200/400/404 del historial de ejecuciones.
 
 import ast
 from pathlib import Path
@@ -9,7 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from ingesta.almacenamiento import Repositorio, RepositorioOrigenes
+from ingesta.almacenamiento import Repositorio, RepositorioEjecuciones, RepositorioOrigenes
 from ingesta.web import crear_app
 
 RUTA_WEB = Path(__file__).parents[2] / "src" / "ingesta" / "web"
@@ -59,7 +61,8 @@ def ruta_bd(tmp_path, reloj) -> Path:
 @pytest.fixture
 def cliente(ruta_bd, reloj, despachador):
     origenes = RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
-    app = crear_app(origenes=origenes, despachador=despachador)
+    ejecuciones = RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
+    app = crear_app(origenes=origenes, ejecuciones=ejecuciones, despachador=despachador)
     with TestClient(app) as client:
         yield client, origenes, despachador
 
@@ -300,3 +303,172 @@ def test_ningun_modulo_de_web_importa_almacenamiento_fuentes_sqlite3_ni_httpx():
     for ruta in ficheros:
         prohibidos = _modulos_importados(ruta) & set(MODULOS_PROHIBIDOS)
         assert not prohibidos, f"{ruta.name} importa módulos prohibidos: {prohibidos}"
+
+
+# ------------------------------------------------------------- historial (B24)
+
+
+def _dar_de_alta(cliente, nombre="Indicadores"):
+    client, origenes, _ = cliente
+    respuesta = client.post(
+        "/origenes", data=DATOS_VALIDOS | {"nombre": nombre}, follow_redirects=False
+    )
+    assert respuesta.status_code == 303
+    (origen,) = [o for o in origenes.listar() if o.nombre == nombre]
+    return origen.id
+
+
+def _sembrar_ejecucion(
+    ruta_bd, reloj, origen_id, *, tipo="manual", resultado=None, detalle_error=None, **conteos
+):
+    """Escribe una ejecución por la misma puerta que usa el ejecutor (B20) y avanza el
+    reloj, para que la siguiente siembre empiece más tarde (orden determinista)."""
+    from datetime import timedelta
+
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        ejecucion = repo.iniciar_ejecucion(origen_id, tipo)
+        reloj.avanzar(timedelta(seconds=5))
+        if resultado is not None:
+            return repo.cerrar_ejecucion(
+                ejecucion.id, resultado, detalle_error=detalle_error, **conteos
+            )
+        return ejecucion
+
+
+def test_el_listado_de_origenes_enlaza_al_historial(cliente):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    r = client.get("/origenes")
+    assert r.status_code == 200
+    assert f"/origenes/{origen_id}/ejecuciones" in r.text
+
+
+def test_historial_vacio_se_muestra_como_tal_en_ambos_idiomas(cliente):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    r_es = client.get(f"/origenes/{origen_id}/ejecuciones")
+    r_en = client.get(f"/origenes/{origen_id}/ejecuciones?idioma=en")
+    assert r_es.status_code == r_en.status_code == 200
+    assert "Este origen todavía no tiene ejecuciones." in r_es.text
+    assert "This source has no executions yet." in r_en.text
+
+
+def test_historial_en_orden_reciente_primero_e_incluye_en_curso(cliente, ruta_bd, reloj):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    con_cambios = _sembrar_ejecucion(ruta_bd, reloj, origen_id, resultado="ok_con_cambios")
+    sin_cambios = _sembrar_ejecucion(ruta_bd, reloj, origen_id, resultado="ok_sin_cambios")
+    en_curso = _sembrar_ejecucion(ruta_bd, reloj, origen_id, tipo="programada")
+
+    r = client.get(f"/origenes/{origen_id}/ejecuciones")
+    assert r.status_code == 200
+    orden = [e.id for e in (en_curso, sin_cambios, con_cambios)]
+    posiciones = [r.text.index(id_ejecucion) for id_ejecucion in orden]
+    assert posiciones == sorted(posiciones), "el más reciente debe salir primero"
+    assert "En curso" in r.text
+    assert "Programada" in r.text
+    r_en = client.get(f"/origenes/{origen_id}/ejecuciones?idioma=en")
+    assert "In progress" in r_en.text
+    assert "Scheduled" in r_en.text
+    assert "OK (no changes)" in r_en.text
+
+
+def test_filtro_por_resultado_muestra_solo_las_que_casan(cliente, ruta_bd, reloj):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    con_cambios = _sembrar_ejecucion(ruta_bd, reloj, origen_id, resultado="ok_con_cambios")
+    en_curso = _sembrar_ejecucion(ruta_bd, reloj, origen_id)
+
+    r = client.get(f"/origenes/{origen_id}/ejecuciones?filtro=ok_con_cambios")
+    assert r.status_code == 200
+    assert con_cambios.id in r.text
+    assert en_curso.id not in r.text
+    r_curso = client.get(f"/origenes/{origen_id}/ejecuciones?filtro=en_curso")
+    assert en_curso.id in r_curso.text
+    assert con_cambios.id not in r_curso.text
+    r_todas = client.get(f"/origenes/{origen_id}/ejecuciones?filtro=")
+    assert con_cambios.id in r_todas.text and en_curso.id in r_todas.text
+
+
+def test_filtro_desconocido_responde_400_legible_en_el_idioma(cliente):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    r_es = client.get(f"/origenes/{origen_id}/ejecuciones", params={"filtro": "resultado IS NULL"})
+    r_en = client.get(
+        f"/origenes/{origen_id}/ejecuciones", params={"filtro": "todo", "idioma": "en"}
+    )
+    assert r_es.status_code == r_en.status_code == 400
+    assert "Filtro desconocido: «resultado IS NULL»." in r_es.text
+    assert "Unknown filter: “todo”." in r_en.text
+
+
+def test_origen_inexistente_responde_404_legible(cliente):
+    client, _, _ = cliente
+    r = client.get("/origenes/no-existe/ejecuciones")
+    assert r.status_code == 404
+    assert "pertenece a otro origen" in r.text
+
+
+def test_ejecucion_inexistente_y_de_otro_origen_responden_404_sin_revelar_datos(
+    cliente, ruta_bd, reloj
+):
+    client, _, _ = cliente
+    origen_a = _dar_de_alta(cliente, "Uno")
+    origen_b = _dar_de_alta(cliente, "Dos")
+    ajena = _sembrar_ejecucion(
+        ruta_bd, reloj, origen_a, resultado="error", detalle_error="RuntimeError: boom"
+    )
+
+    r_inexistente = client.get(f"/origenes/{origen_a}/ejecuciones/no-existe")
+    assert r_inexistente.status_code == 404
+    r_ajena = client.get(f"/origenes/{origen_b}/ejecuciones/{ajena.id}")
+    assert r_ajena.status_code == 404
+    # la ejecución existe, pero bajo el origen equivocado: ni su error ni su id se revelan
+    assert "RuntimeError" not in r_ajena.text
+    assert ajena.id not in r_ajena.text
+
+
+def test_el_detalle_muestra_los_conteos_persistidos_y_el_error_en_el_idioma(
+    cliente, ruta_bd, reloj
+):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    con_cambios = _sembrar_ejecucion(
+        ruta_bd,
+        reloj,
+        origen_id,
+        resultado="ok_con_cambios",
+        filas_nuevas=2,
+        filas_cambiadas=1,
+        filas_eliminadas=3,
+    )
+    en_error = _sembrar_ejecucion(
+        ruta_bd, reloj, origen_id, resultado="error", detalle_error="RuntimeError: boom"
+    )
+
+    r = client.get(f"/origenes/{origen_id}/ejecuciones/{con_cambios.id}")
+    assert r.status_code == 200
+    assert "OK (con cambios)" in r.text
+    assert "<dd>2</dd>" in r.text  # filas nuevas
+    assert "<dd>1</dd>" in r.text  # filas cambiadas
+    assert "<dd>3</dd>" in r.text  # filas eliminadas
+    assert "<dd>—</dd>" in r.text  # sin detalle de error
+
+    r_en = client.get(f"/origenes/{origen_id}/ejecuciones/{en_error.id}?idioma=en")
+    assert r_en.status_code == 200
+    assert ">Error<" in r_en.text
+    assert "RuntimeError: boom" in r_en.text
+    assert r_en.text.count("<dd>—</dd>") == 3  # los conteos que un error no registra
+
+
+def test_el_detalle_de_una_ejecucion_en_curso_no_inventa_fin_ni_conteos(cliente, ruta_bd, reloj):
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente)
+    en_curso = _sembrar_ejecucion(ruta_bd, reloj, origen_id, tipo="programada")
+
+    r = client.get(f"/origenes/{origen_id}/ejecuciones/{en_curso.id}")
+    assert r.status_code == 200
+    assert "En curso" in r.text
+    assert "Programada" in r.text
+    # fin, duración, tres conteos y detalle de error: nada inventado para una abierta
+    assert r.text.count("<dd>—</dd>") == 6

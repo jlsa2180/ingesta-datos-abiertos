@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("ejecucion_titulo") }}</h2>
+<p>{{ t("ejecuciones_de_origen").format(nombre=origen_nombre) }}</p>
+<dl>
+  <dt>{{ t("ejecuciones_columna_tipo") }}</dt>
+  <dd>{{ t("tipo_" + ejecucion.tipo) }}</dd>
+  <dt>{{ t("ejecuciones_columna_inicio") }}</dt>
+  <dd>{{ ejecucion.iniciada }}</dd>
+  <dt>{{ t("ejecuciones_columna_fin") }}</dt>
+  <dd>{% if ejecucion.terminada %}{{ ejecucion.terminada }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+  <dt>{{ t("ejecuciones_columna_duracion") }}</dt>
+  <dd>{% if ejecucion.duracion_ms is not none %}{{ ejecucion.duracion_ms }} {{ t("unidad_milisegundos") }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+  <dt>{{ t("ejecuciones_columna_resultado") }}</dt>
+  <dd>{% if ejecucion.resultado %}{{ t("estado_" + ejecucion.resultado) }}{% else %}{{ t("estado_en_curso") }}{% endif %}</dd>
+  <dt>{{ t("ejecucion_filas_nuevas") }}</dt>
+  <dd>{% if ejecucion.filas_nuevas is not none %}{{ ejecucion.filas_nuevas }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+  <dt>{{ t("ejecucion_filas_cambiadas") }}</dt>
+  <dd>{% if ejecucion.filas_cambiadas is not none %}{{ ejecucion.filas_cambiadas }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+  <dt>{{ t("ejecucion_filas_eliminadas") }}</dt>
+  <dd>{% if ejecucion.filas_eliminadas is not none %}{{ ejecucion.filas_eliminadas }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+  <dt>{{ t("ejecucion_detalle_error") }}</dt>
+  <dd>{% if ejecucion.detalle_error %}{{ ejecucion.detalle_error }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+</dl>
+<p><a href="/origenes/{{ origen_id }}/ejecuciones?idioma={{ idioma }}">{{ t("ejecucion_volver_historial") }}</a></p>
+{% endblock %}

@@ -10,6 +10,7 @@
       <th>{{ t("origenes_columna_tipo") }}</th>
       <th>{{ t("origenes_columna_destino") }}</th>
       <th>{{ t("origenes_columna_estado") }}</th>
+      <th>{{ t("origenes_columna_historial") }}</th>
     </tr>
   </thead>
   <tbody>
@@ -19,6 +20,7 @@
       <td>{{ t("tipo_" + origen.tipo) }}</td>
       <td>{{ t("destino_" + origen.destino_tipo) }}</td>
       <td>{{ t("estado_" + origen.estado) }}</td>
+      <td><a href="/origenes/{{ origen.id }}/ejecuciones?idioma={{ idioma }}">{{ t("origenes_enlace_historial") }}</a></td>
     </tr>
     {% endfor %}
   </tbody>

@@ -26,8 +26,8 @@ La regla: lo que se puede deducir del código lo genera la máquina; lo que exig
 | fuentes | [subsistemas/fuentes.md](subsistemas/fuentes.md) | conectores: json_api (B09); interfaz `Fuente`; ckan, socrata, archivo y tabla_html pendientes | alto |
 | nucleo | [subsistemas/nucleo.md](subsistemas/nucleo.md) | ejecutor, scheduler por origen (B22), detección de cambios por hash, salud | alto |
 | almacenamiento | [subsistemas/almacenamiento.md](subsistemas/almacenamiento.md) | interfaz `Repositorio` + SQLite (WAL) + export CSV; único que toca SQL | alto |
-| catalogo | [subsistemas/catalogo.md](subsistemas/catalogo.md) | puertos y tipos públicos del catálogo: historial de rutas de extracción (B30); bundle de exportación pendiente | medio |
-| web | [subsistemas/web.md](subsistemas/web.md) | FastAPI + Jinja2: alta y listado de orígenes en es/en, primera ingesta no bloqueante (B23) | medio |
+| catalogo | [subsistemas/catalogo.md](subsistemas/catalogo.md) | puertos y tipos públicos del catálogo: historial de rutas de extracción (B30), alta/listado de orígenes (B23) y consulta de ejecuciones (B24); bundle de exportación pendiente | medio |
+| web | [subsistemas/web.md](subsistemas/web.md) | FastAPI + Jinja2: alta y listado de orígenes en es/en, primera ingesta no bloqueante (B23), historial y detalle de ejecuciones (B24) | medio |
 | config | [subsistemas/config.md](subsistemas/config.md) | límites y umbrales de `Configuracion` validados (NFR6, B22); i18n (NFR2) pendiente | medio |
 
 Fichas nuevas: desde [_plantilla.md](subsistemas/_plantilla.md), en la tarjeta que crea el subsistema.

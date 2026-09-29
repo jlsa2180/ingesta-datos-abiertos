@@ -1,0 +1,6 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("error_titulo") }}</h2>
+<p>{{ mensaje }}</p>
+<p><a href="/origenes?idioma={{ idioma }}">{{ t("nav_origenes") }}</a></p>
+{% endblock %}

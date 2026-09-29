@@ -1,19 +1,19 @@
 # B24 — Historial de ejecuciones consultable
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 11
 CUBRE: O3, NFR7
 PRUEBAS: P10
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-09-28
+CIERRE: 2026-09-28
+RAMA: feat/B24-historial-ejecuciones
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-09-28
 VERSION: —
 
 <!--
@@ -90,12 +90,29 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5   Modo: completa   Commit/rama revisada: ddb70ed · feat/B24-historial-ejecuciones
+Verificación: make verificar test secretos → verde (617 aprobadas, cobertura 98 %, sin secretos;
+  único aviso no bloqueante: diario 2026-09-27 abierto). pytest tests/e2e/test_historial.py y
+  tests/integracion/test_web.py → verdes de forma independiente.
+Criterios de la tarjeta: cumplidos 1-8. Verificado en código y con pruebas dirigidas:
+  navegación desde GET /origenes al historial; listado con en-curso incluidas, orden reciente→
+  antigua con desempate estable por rowid; historial vacío representado; nunca mezcla orígenes
+  (test_puerto_ejecuciones + test_historial); filtro cerrado con 400 legible y sin SQL libre
+  (probado con cadenas hostiles, incluida inyección SQL, en
+  test_un_filtro_fuera_del_conjunto_cerrado_no_llega_a_sql); 404 uniforme para origen,
+  ejecución o combinación inexistente sin revelar datos ajenos; detalle conserva exactamente lo
+  escrito por B20 (conteos, resultado, detalle_error) sin recalcular ni inventar fin/duración en
+  ejecución abierta; web solo importa catalogo/nucleo/config (test_ningun_modulo_de_web_...);
+  consulta SQLite parametrizada (repositorio.py `ejecuciones_de`); DTO `EjecucionConsulta`
+  congelado (FrozenInstanceError probado); textos es/en completos (test_i18n con paridad de
+  claves); crear_app actualizado en composicion.py y en todos los tests consumidores, sin
+  regresiones.
+Checklist de lineamientos: ✓ 1-8.
+Hallazgos: Ninguno bloqueante. Nota para BXX (no bloquea B24): docs/atlas/INTERFACES.md alcanza
+  336 líneas, por encima del umbral de ~250 que marca su propio encabezado; el Desarrollador ya
+  lo señaló y propone partirlo por subsistema en una tarjeta de atlas propia — deuda de
+  mantenimiento independiente de esta entrega.
+Veredicto: VISTO BUENO
 ```
 
 ## Cambios
@@ -103,9 +120,25 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: historial de ejecuciones consultable desde la web: `GET
+  /origenes/{id}/ejecuciones` lista todas las ejecuciones del origen (en curso incluidas),
+  de la más reciente a la más antigua, con tipo, inicio, fin, duración y resultado, con
+  filtro cerrado por resultado (`ok`, `ok_sin_cambios`, `ok_con_cambios`, `error`) y por
+  en curso; `GET /origenes/{id}/ejecuciones/{ejecucion_id}` muestra el detalle con inicio,
+  fin, duración, tipo, resultado, filas nuevas/cambiadas/eliminadas y el error tal como lo
+  escribió la ejecución. El listado de orígenes enlaza al historial; todo en español e
+  inglés.
+- Impacto en comportamiento: filtro desconocido responde 400 legible; origen, ejecución o
+  combinación origen/ejecución inexistente responde 404 sin revelar ejecuciones de otro
+  origen; la consulta es de solo lectura (DTO inmutables vía el nuevo puerto
+  `PuertoEjecuciones` de `catalogo`, implementado por `RepositorioEjecuciones` de
+  `almacenamiento` con consulta SQLite parametrizada). `crear_app` exige ahora el
+  parámetro `ejecuciones` (actualizados todos los llamadores). P10 implementado en
+  `tests/e2e/test_historial.py` con repositorio real.
+- Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/almacenamiento.md,
+  subsistemas/web.md · INTERFACES API-web-rutas-ejecuciones, INTF-catalogo-ejecuciones,
+  API-web-crear-app, API-almacenamiento-repositorio, API-web-rutas-origenes · ninguno
+  (CONTRATOS sin cambios: la consulta no añade invariantes de persistencia)
 
 ## Notas
 
@@ -115,3 +148,7 @@ Veredicto: pendiente
 - 2026-09-28 · Coordinador · brief completado tras B23/B36; dependencias satisfechas y tarjeta en
   Listo como siguiente prioridad de F01. Se mantiene fuera la recuperación de ejecuciones huérfanas
   anotada en B20, porque exige decidir una política distinta de la consulta P10.
+- 2026-09-28 · Desarrollador (GLM 5.3 Flash) · puerto, adaptador, rutas web y P10 completados;
+  `make verificar test secretos` en verde. Nota para el Coordinador: `docs/atlas/INTERFACES.md`
+  superaba ya las ~250 líneas antes de B24 (293); ahora 358. Propongo partirlo por subsistema
+  (`interfaces/<subsistema>.md`) en una tarjeta de atlas propia, como prevé su encabezado.
