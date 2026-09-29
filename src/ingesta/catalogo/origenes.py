@@ -71,13 +71,17 @@ class SolicitudAltaOrigen:
 
 @dataclass(frozen=True)
 class ResumenOrigen:
-    """Un origen listo para presentar: nada de tipos de almacenamiento ni filas SQL."""
+    """Un origen listo para presentar: nada de tipos de almacenamiento ni filas SQL.
+
+    ``carpeta_id`` (B16) dice en qué carpeta está organizado; ``None`` es la raíz.
+    """
 
     id: str
     nombre: str
     tipo: str
     destino_tipo: str
     estado: str
+    carpeta_id: str | None = None
 
 
 @runtime_checkable

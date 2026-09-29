@@ -90,6 +90,16 @@ class MixinCatalogo:
     def carpeta(self, carpeta_id: str) -> CarpetaRegistro:
         return CarpetaRegistro.desde_fila(self._fila("carpeta", carpeta_id))
 
+    def carpetas(self) -> list[CarpetaRegistro]:
+        """Todas las carpetas registradas, sin orden de consulta impuesto.
+
+        La consume el puerto de carpetas (B16), que las devuelve ordenadas de forma
+        determinista; aquí el orden SQL no interfiere con ese contrato.
+        """
+        return [
+            self.carpeta(fila["id"]) for fila in self._conexion.execute("SELECT id FROM carpeta")
+        ]
+
     def crear_origen(
         self,
         nombre: str,

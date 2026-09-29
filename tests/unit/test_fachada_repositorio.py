@@ -13,6 +13,7 @@ SUPERFICIE_PUBLICA = {
     "cambiar_programacion",
     "cambiar_ruta_extraccion",
     "carpeta",
+    "carpetas",
     "cerrar_ejecucion",
     "close",
     "conexion",

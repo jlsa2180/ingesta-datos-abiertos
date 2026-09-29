@@ -24,6 +24,7 @@ from .modelos import (
     VersionRegistro,
 )
 from .publicar import publicar_version
+from .puerto_carpetas import RepositorioCarpetas
 from .puerto_ejecuciones import RepositorioEjecuciones
 from .puerto_origenes import RepositorioOrigenes
 from .repositorio import Repositorio
@@ -43,6 +44,7 @@ __all__ = [
     "MIGRACIONES",
     "OrigenRegistro",
     "Repositorio",
+    "RepositorioCarpetas",
     "RepositorioEjecuciones",
     "RepositorioOrigenes",
     "SUFIJO_HISTORICO",
