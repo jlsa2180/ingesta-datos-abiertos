@@ -1,11 +1,11 @@
 # B18 — Plan de la interfaz final
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: docs
 FASE: F01
 PRIORIDAD: 14
 CUBRE: O2, NFR2
-PRUEBAS: —
+PRUEBAS: P03, P05
 RESPONSABLE: PO + Desarrollador
 MODELO: —
 CREADA: 2026-09-18
@@ -30,16 +30,63 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Plan de diseño e implementación de la interfaz real (FastAPI + Jinja2) a partir del esqueleto estático y del recorrido del PO
-- **Contexto:** prompt-esqueleto-ui.md · D4 · B08
-- **Ficheros:** docs/proyecto/plan-interfaz.md
+- **Objetivo:** convertir el boceto de B08 y la web real ya entregada en un plan ejecutable de la
+  interfaz final, con cortes pequeños de implementación que conduzcan a P03 sin adelantar el wizard
+  dentro de F01.
+- **Contexto:** B08 y `prompt-esqueleto-ui.md` (flujo objetivo de seis pasos y cuatro pantallas) ·
+  web real entregada por B23, B24 y B16 · bundle de B15 · SUB-web y SUB-config · D4 (FastAPI +
+  Jinja2, sin build), D7 y D8 · API-web-crear-app, API-web-rutas-origenes,
+  API-web-rutas-ejecuciones y API-web-rutas-carpetas · API-config-i18n · O2, NFR2 y P03/P05 ·
+  B34 ejecutará la aceptación P03 en F04. B37 puede continuar en paralelo: esta tarjeta no toca su
+  instalación, proceso, configuración ni evidencia.
+- **Ficheros:** `docs/proyecto/plan-interfaz.md`; tarjetas de implementación creadas con
+  `make tarjeta` y regenerados del tablero mediante el kit.
 - **Criterios de aceptación:**
-  1. inventario de componentes reutilizables y sistema visual básico
-  2. mapeo pantalla → plantillas Jinja2 + endpoints, con estados de carga, vacío y error
-  3. i18n, accesibilidad y responsive verificados por pantalla
-  4. orden de implementación integrado en el tablero
-- **No-objetivos:** no implementar pantallas
-- **Cómo probar:** revisión del plan; prerrequisito: esqueleto generado y recorrido por el PO
+  1. El plan parte de un inventario verificable de la interfaz existente: rutas, plantillas,
+     componentes y estados ya cubiertos por B16/B23/B24, y los contrasta con cada pantalla y paso
+     del flujo objetivo de B08. Distingue explícitamente `existente`, `adaptar`, `nuevo` y `fuera de
+     alcance`; no presenta como disponible ninguna capacidad que el código actual no tenga.
+  2. Define un sistema visual básico reutilizable para Jinja2/HTML/CSS sin build: estructura de
+     página, navegación, tipografía, espaciado, colores/tokens, formularios, tablas, tarjetas,
+     indicadores de estado, mensajes y confirmaciones. Cada componente incluye sus variantes y
+     estados (`normal`, foco, deshabilitado, error y vacío cuando proceda), y el estado nunca se
+     comunica solo mediante color.
+  3. Incluye una matriz completa pantalla → objetivo del usuario → plantilla Jinja2 → endpoint →
+     puerto público necesario → componente → estados de carga/espera, vacío, éxito y error. La
+     matriz cubre panel, wizard de seis pasos, detalle de origen y configuración; separa lo ya
+     existente de las ampliaciones futuras y conserva que `web` solo dependa de `catalogo`,
+     `nucleo` y `config`, nunca de SQL, almacenamiento ni conectores.
+  4. Para cada pantalla documenta criterios verificables de i18n, accesibilidad y responsive:
+     claves equivalentes es/en sin texto visible en duro, etiquetas y errores asociados a campos,
+     orden de tabulación y foco tras error/cambio de paso, navegación por teclado, encabezados y
+     tablas semánticos, contraste y texto alternativo al color, y comportamiento concreto en
+     escritorio, portátil y ancho estrecho. Señala qué puede automatizar P05 y qué exige revisión
+     manual.
+  5. El plan incorpora los hallazgos de un recorrido del flujo por el PO sobre un prototipo o sobre
+     la interfaz real disponible. Registra fecha, recorrido, fricciones y decisiones. Si no existe
+     el esqueleto externo de B08, se usa la web real más el boceto como baseline y se deja explícita
+     esa limitación; no se inventa una validación con persona no técnica ni se marca P03 como pasa.
+  6. Define un protocolo futuro de aceptación alineado con P03/CE3: perfil de participante no
+     técnico, tarea y fuente de prueba, inicio/fin del cronómetro, ayudas permitidas, abandono,
+     errores observables y evidencia sin datos personales. Enlaza B34 como responsable de ejecutar
+     la prueba, sin sustituirla ni adelantar su veredicto.
+  7. Descompone la implementación en tarjetas pequeñas, ordenadas por dependencias y valor, con
+     alcance, criterio de salida, subsistemas/puertos afectados y prueba mínima. Las tarjetas se
+     crean con los IDs libres que entregue el kit, quedan en Backlog y aparecen en el tablero; el
+     plan diferencia claramente qué corresponde a F04 y qué deuda o preparación puede resolverse
+     antes. No inicia ninguna tarjeta ni rebasa el WIP.
+  8. Incluye una tabla de decisiones pendientes para el PO (alternativas, impacto y recomendación),
+     y una matriz de trazabilidad B08/O2/NFR2/P03/P05 → sección del plan → futura tarjeta. La
+     revisión puede comprobar que no se introducen SPA, framework frontend, build, llamadas de red
+     desde la presentación ni cambios funcionales en la web.
+- **No-objetivos:** implementar o rediseñar pantallas; modificar HTML/CSS/Jinja2, rutas, puertos,
+  i18n o código de producto; ejecutar o aprobar P03; probar con una persona externa; generar una
+  SPA, adoptar un framework/build frontend; adelantar el wizard de F04; tocar B37 o preparar
+  B25/B26.
+- **Cómo probar:** revisión documental contra B08, la web/atlas actuales, O2/NFR2 y P03/P05;
+  comprobar enlaces y trazabilidad; verificar que las tarjetas hijas usan IDs del kit, tienen
+  dependencias explícitas y permanecen en Backlog; `make tablero verificar` en verde. No requiere
+  red ni cambios en la instalación de aceptación de B37.
 
 ## Revisión
 
@@ -67,3 +114,11 @@ Veredicto: pendiente
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-09-29 · DoR completado para ejecutarse en paralelo con B37: la baseline será el código real
+  de B16/B23/B24 más el boceto B08; el prototipo externo no está versionado y su ausencia debe
+  declararse, no suplirse con evidencia inventada. Prioridad 14 propuesta: B37 sigue siendo camino
+  crítico; B18 adelanta planificación sin competir por la instalación real. B25 y B26 continúan
+  después (prioridades 15 y 16) y son necesarias para P08 y P04 antes de cerrar F01. La prioridad
+  final y la autorización corresponden al PO.
+  ⏱ proceso: 25 min · 📖 leídos: ESTADO, panel, B18/B08/B37, roadmap F01/F04, P03/P04/P05/P08/P11, charter O2/CE3/NFR2, riesgos, D4/D7/D8 y atlas web/config · ⚠️ fricción: el esqueleto estático de B08 vive fuera del repositorio y no hay evidencia versionada de su recorrido; B18 deberá usar la web real y declarar esa limitación
