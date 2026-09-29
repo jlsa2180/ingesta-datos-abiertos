@@ -11,15 +11,16 @@
 
 —
 
-## Listo (0/5)
-
-—
-
-## Backlog (11)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B15](tarjetas/B15-exportacion-importacion-de-configuracion-de-origen.md) | Exportación/importación de configuración de orígenes | funcionalidad | F01 | O2 | — | — | 2026-09-18 | — | — |  |
+
+## Backlog (10)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | — | — | 2026-09-18 | — | — |  |
 | [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | — | 2026-09-21 | — | — |  |
 | [B26](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md) | Portabilidad: verificación en macOS, Windows y Linux | tecnica | F01 | NFR1 | P04 | — | 2026-09-21 | — | — |  |

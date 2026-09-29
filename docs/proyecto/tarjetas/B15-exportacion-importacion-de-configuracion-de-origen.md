@@ -1,6 +1,6 @@
 # B15 — Exportación/importación de configuración de orígenes
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 13
@@ -30,16 +30,69 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Exportar e importar la configuración de orígenes para migrar entre instalaciones/ediciones sin recrear nada
-- **Contexto:** SUB-catalogo · definicion-tecnica.md §Modelo de datos (Reglas: bundle)
-- **Ficheros:** src/ingesta/catalogo/bundle.py, tests/integracion/test_bundle.py
+- **Objetivo:** Exportar orígenes elegidos a un bundle JSON versionado e importarlo de
+  forma previsualizable y atómica en otra instalación, sin trasladar credenciales ni
+  datos ingeridos.
+- **Contexto:** F01 · SUB-catalogo, con implementación del puerto en SUB-almacenamiento ·
+  fila «Nuevo puerto o tipo público» del CHANGE-MAP de catálogo ·
+  API-almacenamiento-repositorio, INTF-catalogo-origenes,
+  INTF-catalogo-rutas-extraccion e INTF-catalogo-carpetas ·
+  CONTRACT-historial-rutas-atomico, CONTRACT-esquema-versionado y
+  CONTRACT-carpetas-eliminacion-conserva · `definicion-tecnica.md` §Modelo de datos
+  (regla del bundle) · charter §Dentro del producto · D3, D7 y D8. B16 ya aporta la
+  jerarquía de carpetas y B22 la programación; B25 no bloquea porque toda referencia o
+  material de credenciales se excluye. La importación usa `origen_cambio="importacion"`
+  al registrar las rutas de extracción y no puede envolver las operaciones auditadas en
+  una transacción anidada.
+- **Ficheros:** `src/ingesta/catalogo/bundle.py`, `src/ingesta/catalogo/__init__.py`,
+  `src/ingesta/almacenamiento/puerto_bundle.py`,
+  `src/ingesta/almacenamiento/__init__.py`,
+  `tests/unit/test_catalogo_bundle.py`, `tests/integracion/test_bundle.py`,
+  `tests/unit/test_fachada_repositorio.py`, `docs/atlas/subsistemas/catalogo.md`,
+  `docs/atlas/subsistemas/almacenamiento.md`, `docs/atlas/INTERFACES.md` y
+  `docs/atlas/CONTRATOS.md`.
 - **Criterios de aceptación:**
-  1. exportar: orígenes elegidos → bundle JSON con schema_version, destinos (sin credenciales), carpetas, orígenes, campos, programación, política de versiones y cortesía; sin datos ingeridos
-  2. importar: vista previa con detección de duplicados → confirmar
-  3. la estructura de carpetas se conserva
-  4. probado exportando de una instalación e importando en otra limpia
-- **No-objetivos:** XML queda opcional (no en esta tarjeta)
-- **Cómo probar:** make test
+  1. exportar una selección existente produce JSON UTF-8 determinista con
+     `schema_version = 1` y solo los destinos referenciados, las carpetas necesarias
+     (incluidos sus ancestros), los orígenes seleccionados y sus campos; conserva
+     configuración de extracción, clave, programación, política de versiones, cortesía,
+     destino y organización, pero no incluye ejecuciones, versiones de datos,
+     `EstadoFila`, errores de salud ni fechas operativas
+  2. el bundle no contiene `credenciales_ref`, claves, secretos ni cadenas de conexión;
+     solo admite destinos `sqlite_interna` y `csv`, y para el destino interno representa
+     el tipo lógico sin copiar rutas locales ni identificadores propios de la instalación
+  3. antes de escribir, el importador valida por completo estructura, tipos, referencias,
+     versión de esquema y valores cerrados; JSON malformado, una versión no soportada,
+     referencias colgantes o un tipo no disponible producen un error de catálogo estable
+     y dejan la instalación intacta
+  4. la vista previa es de solo lectura y enumera, como mínimo, altas de carpetas,
+     destinos, orígenes y campos, reutilizaciones compatibles y conflictos; detecta
+     colisiones con carpetas/orígenes/destinos existentes usando las mismas reglas
+     canónicas del catálogo y no realiza HTTP ni programa trabajos
+  5. confirmar exige el bundle ya validado y una decisión explícita sin conflictos; crea
+     todo en una única operación atómica, remapea los identificadores del bundle a los de
+     destino, reutiliza el destino SQLite interno y destinos CSV de configuración idéntica,
+     y conserva el árbol completo y la asignación de cada origen
+  6. cada origen importado conserva todos los valores exportables y cada campo conserva
+     nombre técnico/visible, descripción, tipo, inclusión y ruta de extracción; el alta
+     inicial de cada ruta queda auditada con actor no vacío, motivación y
+     `origen_cambio="importacion"`, sin reescribir el historial del sistema origen
+  7. si cualquier escritura de la confirmación falla —incluido un campo o una rama
+     profunda del árbol— se revierte el lote completo: no quedan destinos, carpetas,
+     orígenes, campos ni eventos parciales
+  8. exportar en una base con al menos dos orígenes que comparten destino y carpetas
+     anidadas, e importar el resultado en otra base limpia, produce la misma configuración
+     observable salvo identificadores y fechas locales; reexportarla da un bundle
+     semánticamente equivalente y ninguna operación toca la red
+- **No-objetivos:** interfaz web o CLI para descargar/subir el bundle; XML; fusionar o
+  sobrescribir conflictos; trasladar credenciales, datos ingeridos, ejecuciones,
+  versiones o historial previo; admitir `bd_externa`; arrancar el scheduler de la
+  instalación receptora (la composición lo reconciliará al iniciar).
+- **Cómo probar:** `uv run pytest tests/unit/test_catalogo_bundle.py
+  tests/integracion/test_bundle.py tests/unit/test_fachada_repositorio.py` y después
+  `make verificar test`; incluir sondas de bundle con secretos señuelo ausentes del JSON,
+  vista previa sin cambios, referencias/versión inválidas, colisiones, rollback con fallo
+  inyectado y round-trip entre dos SQLite temporales sin red.
 
 ## Revisión
 
@@ -67,3 +120,15 @@ Veredicto: pendiente
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-09-28 · DoR completado y prioridad 13 propuesta como siguiente trabajo de F01:
+  B09/B10/B12/B13 cubren las tres vías, B22 la programación y B16 la jerarquía que el
+  bundle debe conservar. B15 completa una capacidad explícita del alcance y deja después
+  B18, B25 y B26; no sustituye el guion manual P11 ni los casos obligatorios aún
+  pendientes del cierre de fase. WIP tras el cambio: Listo 1, En curso 0, En revisión 0.
+  Sigue: decisión del PO sobre prioridad y autorización; no se ha iniciado implementación.
+  ⏱ proceso: 25 min · 📖 leídos: AGENTS/AGENTS.proyecto, rol Coordinador, marco de
+  trabajo, ESTADO, roadmap F01, plan de pruebas, riesgos, B15, SUB-catalogo, modelo de
+  datos, interfaces/contratos relacionados y puertos/modelos actuales · ⚠️ fricción: el
+  brief original no fijaba semántica de colisiones, atomicidad, remapeo de identificadores
+  ni el límite entre importar configuración y activar el scheduler
