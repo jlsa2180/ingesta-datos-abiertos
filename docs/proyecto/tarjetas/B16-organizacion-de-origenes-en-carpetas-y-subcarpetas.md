@@ -1,6 +1,6 @@
 # B16 — Organización de orígenes en carpetas y subcarpetas
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 12
@@ -98,9 +98,27 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: carpetas y subcarpetas para organizar orígenes desde la web local, con
+  profundidad ilimitada y orden determinista. La vista de orígenes muestra la raíz y el
+  árbol navegable con su ruta de navegación, y permite crear, renombrar y mover carpetas,
+  mover orígenes entre cualquier carpeta y la raíz, y eliminar carpetas con confirmación:
+  al eliminar, los orígenes directos y las subcarpetas pasan a la carpeta padre (o a la
+  raíz) conservando identificadores y subárbol — ningún origen se elimina nunca, y la
+  operación es atómica.Errores legibles en el idioma de la sesión: 404 para recursos
+  ausentes y 400 para operaciones inválidas (nombre vacío, colisión de nombres que
+  coincidan ignorando mayúsculas y espacios, o mover una carpeta dentro de sí misma o de
+  una subcarpeta). Todo el texto visible existe en español e inglés.
+- Impacto en comportamiento: `GET /origenes` muestra ahora la carpeta pedida (raíz por
+  defecto) en lugar de todos los orígenes; el árbol lateral permite navegar. `crear_app`
+  exige el nuevo puerto `carpetas` (cambio de firma deliberado, llamadores actualizados:
+  composición y pruebas). El `ResumenOrigen` de `PuertoOrigenes` incorpora `carpeta_id`
+  (opcional, compatible). B16 entrega el contrato estable `PuertoCarpetas` (DTO
+  congelados, árbol determinista, semántica de eliminación) que B15 serializará en el
+  bundle; B16 NO implementa exportación/importación.
+- Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/almacenamiento.md,
+  subsistemas/web.md, subsistemas/config.md e INDEX.md · INTERFACES API-web-crear-app,
+  API-web-rutas-carpetas (nueva), API-web-rutas-origenes e INTF-catalogo-carpetas (nueva)
+  · CONTRATOS CONTRACT-carpetas-eliminacion-conserva (nuevo).
 
 ## Notas
 
@@ -109,3 +127,15 @@ Veredicto: pendiente
 - 2026-09-28 · DoR completada tras B24. Se rompe la dependencia circular del brief inicial:
   B16 entrega la jerarquía y su contrato; B15 la consume después y será responsable de conservarla
   en el bundle. Prioridad 12 propuesta por valor visible y por desbloquear B15.
+- 2026-09-28 · Implementación completa (Veredicto del Validador pendiente). Decisiones:
+  colisión de hermanas por forma canónica (espacios colapsados + casefold), no por
+  identificador SQL (las carpetas no derivan tablas); orden del árbol sin diacríticos +
+  casefold + nombre exacto de desempate, construido de forma iterativa para que la
+  profundidad ilimitada no dependa del límite de recursión; renombrar solo mayúsculas/
+  espacios de sí misma no colisiona; mover al mismo padre es no-op; `eliminar` reubica
+  primero (FK inmediatas) y borra después, en una transacción. `crear_app` exige
+  `carpetas` (mismo criterio que `ejecuciones` en B24); el árbol se ofrece también como
+  contrato estable para el bundle de B15. Los avisos de tamaño (>400 líneas) que la
+  propia tarjeta provocó en `_catalogo.py` y `app.py` se resolvieron partiendo: mixins
+  `_carpetas.py` y módulos web `rutas_carpetas.py`/`ayudas.py`. Qué sigue: revisión del
+  Validador; P05 sigue en verde.
