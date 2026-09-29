@@ -128,6 +128,23 @@ Sin bloqueantes: ningún hallazgo impide entender el plan ni cambia una decisió
 Veredicto: CAMBIOS
 ```
 
+```text
+Ronda 3 · Revisor: Validador · Claude (Validador)   Modo: ligera (docs)   Commit/rama revisada: 77422e1 · docs/B18-ejecutar-plan-interfaz (correcciones c942700..77422e1; coherencia contra el diff completo main...77422e1)
+Verificación: reproducido en /Users/joseluis/Proyectos/ingesta-b18: `make tablero` sin diff; `CI=1 make verificar` → 0 errores, 2 avisos preexistentes (diarios 27 y 28/09), ATLAS OK. Coinciden con lo comunicado. El diff completo toca solo 13 ficheros de docs/ (backlog, plan, B18, B38–B47): cero cambios en src/, tests, plantillas, CSS, endpoints ni i18n; B25, B26, B34 y B37 no aparecen en el diff. No se ha operado sobre el checkout principal de B37.
+Cierre de la ronda 2:
+1. CERRADO. Plan:115 deja en B44 solo «exportar su configuración (JSON)» y aclara que «ejecutar ahora» únicamente se enlaza o reutiliza desde B46; B44 No-objetivos (B44:55-56) repite lo mismo; B46 es la única con ejecutar/pausar/reanudar (plan:202, :227, :384) y B47 la única con editar/eliminar (plan:203, :228-229, :386). B40 se titula «Panel ampliado: resumen, filtros, búsqueda y columnas» (B40:1) y backlog.md:39 lo refleja tras `make tablero` (sin diff); B40 no tiene acciones por fila en el alcance (solo la nota histórica de B40:37 y No-objetivos B40:63 que las remiten a B46/B47). El nombre de fichero histórico de B40 no genera contradicción funcional.
+2. CERRADO. §5.1 fila 11 «Ficha o detalle del origen · PuertoOrigenes · detalle(origen_id) · propuesto · catalogo · almacenamiento · B44» (plan:230); la tabla pasa a 15 filas contiguas (1-15) y las referencias se actualizan: B41→12, B42→13, B44→11 y 15, B45→14 (verificadas). La matriz (plan:208), §5.1, §5.2 y B44 usan el mismo `PuertoOrigenes.detalle`, sin segundo puerto para la misma lectura; web solo consume el puerto público. Las menciones «14 capacidades» que quedan están únicamente en los apuntes históricos de rondas anteriores de esta tarjeta.
+3. CERRADO. B43 (Objetivo y criterio 1) ya no ofrece opciones avanzadas; el plan (§3.1 fila 5, matriz Wizard 5–6, §9 fila 5) elimina el `details`/avanzado. No inventa claves ni persistencia; rate, timeout y reintentos quedan asignados a B45 (plan:118, :137, :388; B45:48-49). B43 depende solo de B42 y usa contratos existentes (límites de `Configuracion`, `PuertoOrigenes.dar_de_alta`, `PuertoDespacho`), por lo que es implementable sin B45.
+4. CERRADO. Fila O2 (plan:428) cubre B39–B47 con desglose bajo la tabla (plan:436-445) que explica la contribución de cada una; B34 sigue ejecutando P03 y B41–B43 figuran como precondición funcional; NFR2 y P05 siguen trazadas a B38–B47; B38 no declara O2 y el desglose lo dice expresamente. Todas las tarjetas con `CUBRE: O2` (B39–B47) aparecen justificadas.
+Revisión transversal: los nueve hallazgos de la ronda 1 siguen cerrados (sin regresiones: puerto público por capacidad, B40 dividida en B40/B46/B47, PI-D*, ruta del CSS, `ok_sin_cambios`, espera nativa, §6 por pantalla, CLI y recorrido sin tocar B37). B38–B47 permanecen en Backlog, con INICIO/RAMA/APROBADO en «—» y prioridades y dependencias sin cambios (B43←B42, B44←B39, B47←B43, B46←B39 con F03, B40←B46 solo por la columna). P03 sigue «pendiente» (plan-pruebas.md:41). B18 permanece En revisión (ni Hecho ni APROBADO). No aparecen contradicciones nuevas entre plan y tarjetas.
+Criterios de la tarjeta: 1-8 cumplidos
+Checklist de lineamientos: ✓ 1-8
+Hallazgos: ninguno bloqueante ni menor.
+Observación (no bloqueante, sin acción requerida en B18): el título de B44 y la fila 9 de plan §9 conservan «…y acciones» aunque la única acción es exportar; el alcance está claramente acotado en el cuerpo, en No-objetivos y en plan:115. Puede afinarse al preparar el DoR de B44.
+Nota para B34: su «Depende de» aún no nombra B41–B43; se enlazará al preparar su DoR (no se ha modificado B34).
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
