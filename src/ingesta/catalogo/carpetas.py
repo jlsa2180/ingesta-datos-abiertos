@@ -8,6 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, runtime_checkable
+from unicodedata import combining, normalize
 
 
 class ErrorCarpeta(ValueError):
@@ -130,9 +131,16 @@ def forma_ciclo(
     return False
 
 
-def _clave_orden(carpeta: CarpetaConsulta) -> tuple[str, str]:
-    """Orden determinista de hermanas: casefold primero, nombre exacto de desempate."""
-    return (carpeta.nombre.casefold(), carpeta.nombre)
+def _clave_orden(carpeta: CarpetaConsulta) -> tuple[str, str, str]:
+    """Orden determinista de hermanas: sin diacríticos y casefold, nombre exacto al final.
+
+    «áurea» se ordena como «aurea» (leyéndola, va entre «alfa» y «beta»); a igual forma,
+    desempatan el casefold y después el nombre exacto, siempre igual en cualquier máquina.
+    """
+    sin_diacriticos = "".join(
+        c for c in normalize("NFKD", carpeta.nombre) if not combining(c)
+    )
+    return (sin_diacriticos.casefold(), carpeta.nombre.casefold(), carpeta.nombre)
 
 
 def construir_arbol(carpetas: Iterable[CarpetaConsulta]) -> tuple[NodoCarpeta, ...]:
