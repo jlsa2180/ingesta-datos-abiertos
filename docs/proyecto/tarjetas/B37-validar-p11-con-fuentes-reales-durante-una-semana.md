@@ -1,17 +1,17 @@
 # B37 — Validar P11 con fuentes reales durante una semana
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 13
 CUBRE: O1, CE2
 PRUEBAS: P11
 RESPONSABLE: PO + Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-29
-INICIO: —
+INICIO: 2026-09-29
 CIERRE: —
-RAMA: —
+RAMA: test/B37-p11-fuentes-reales
 BLOQUEO: —
 APROBADO: —
 VERSION: —

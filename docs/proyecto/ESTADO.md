@@ -6,7 +6,7 @@
 
 ## Tarea autorizada actual (En curso)
 
-- —
+- **B37** — Validar P11 con fuentes reales durante una semana · GLM 5.3 Flash · desde 2026-09-29 · [tarjeta](tarjetas/B37-validar-p11-con-fuentes-reales-durante-una-semana.md)
 
 ## En revisión
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B37** — Validar P11 con fuentes reales durante una semana · prioridad 13
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
