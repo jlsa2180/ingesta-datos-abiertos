@@ -29,6 +29,8 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | API-web-rutas-origenes | `GET/POST /origenes`, `GET /origenes/nuevo` | endpoints | web | experimental | [↓](#api-web-rutas-origenes) |
 | INTF-catalogo-ejecuciones | `PuertoEjecuciones` | protocolo | catalogo | experimental | [↓](#intf-catalogo-ejecuciones) |
 | API-web-rutas-ejecuciones | `GET /origenes/{id}/ejecuciones…` | endpoints | web | experimental | [↓](#api-web-rutas-ejecuciones) |
+| INTF-catalogo-carpetas | `PuertoCarpetas` | protocolo | catalogo | experimental | [↓](#intf-catalogo-carpetas) |
+| API-web-rutas-carpetas | `POST /carpetas…`, `GET/POST /carpetas/{id}/eliminar`, `POST /origenes/{id}/mover` (B16) | endpoints | web | experimental | [↓](#api-web-rutas-carpetas) |
 
 ## Fichas
 
@@ -209,12 +211,12 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### INTF-catalogo-origenes
 
 - ID: INTF-catalogo-origenes
-- RUTA: src/ingesta/catalogo/origenes.py:73
+- RUTA: src/ingesta/catalogo/origenes.py:86
 - ESTADO: experimental
 - FIRMA: `PuertoOrigenes` (Protocol, runtime-checkable): `listar() -> list[ResumenOrigen]`, `dar_de_alta(solicitud: SolicitudAltaOrigen) -> ResumenOrigen`; DTO congelados `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`; `ErrorAltaOrigen(ValueError)` con `codigo` (clave estable de los catálogos es/en) y `parametros` para interpolar — sin texto visible por idioma; funciones puras `validar_configuracion_extraccion(texto) -> dict` y `calcular_estado_origen(*, programacion_activa, frecuencia, resultado_ultima_ejecucion) -> str`; constantes `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`.
 - PROPOSITO: permitir que `web` liste y dé de alta orígenes sin conocer SQL ni los tipos de `almacenamiento` (regla de dependencias de B23: `web` solo importa `nucleo` y `catalogo`).
 - IMPLEMENTACION: `RepositorioOrigenes` (almacenamiento) sobre `Repositorio`; abre una conexión nueva por llamada (`repositorio_fabrica` inyectada) para no compartir la conexión del hilo que atiende la petición ASGI.
-- ENTRADAS / SALIDAS: `SolicitudAltaOrigen` (nombre, tipo, url, configuración de extracción como texto JSON, clave, política de versiones, destino); `ResumenOrigen` (id, nombre, tipo, tipo de destino, estado) apto para presentación.
+- ENTRADAS / SALIDAS: `SolicitudAltaOrigen` (nombre, tipo, url, configuración de extracción como texto JSON, clave, política de versiones, destino); `ResumenOrigen` (id, nombre, tipo, tipo de destino, estado y, desde B16, `carpeta_id`: la carpeta que lo organiza o `None` si está en la raíz) apto para presentación.
 - ERRORES: `ErrorAltaOrigen` (subclase de `ValueError`) con código estructurado antes de escribir nada: campos obligatorios, tipo de conector desconocido, JSON de configuración inválido o no-objeto, destino no soportado, csv sin carpeta, nombre que no deriva identificador y nombre en colisión (`ErrorNombreColisiona` de `almacenamiento.modelos`, reconvertida por `RepositorioOrigenes`); la plantilla del texto vive en `config.i18n` (códigos `alta_error_*`), no en este módulo.
 - EFECTOS: el alta válida registra el origen (y, si hace falta, un destino csv nuevo o reutilizado) en una operación del catálogo; `listar` siempre relee el catálogo persistido, nunca un estado en memoria.
 - USADO-POR: web (B23, único consumidor); implementado por almacenamiento (`puerto_origenes.py`).
@@ -265,17 +267,17 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### API-web-crear-app
 
 - ID: API-web-crear-app
-- RUTA: src/ingesta/web/app.py:62
+- RUTA: src/ingesta/web/app.py:59
 - ESTADO: experimental
-- FIRMA: `crear_app(*, origenes: PuertoOrigenes, ejecuciones: PuertoEjecuciones, despachador: PuertoDespacho, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI` (B24 añadió `ejecuciones`, requerido)
-- PROPOSITO: montar la aplicación FastAPI de B23/B24 con inyección de dependencias total: ni la factoría ni importar el módulo abren la base, arrancan hilos o hacen HTTP (criterio 9 de B23).
+- FIRMA: `crear_app(*, origenes: PuertoOrigenes, ejecuciones: PuertoEjecuciones, carpetas: PuertoCarpetas, despachador: PuertoDespacho, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI` (B24 añadió `ejecuciones` y B16 añadió `carpetas`, ambos requeridos)
+- PROPOSITO: montar la aplicación FastAPI de B23/B24/B16 con inyección de dependencias total: ni la factoría ni importar el módulo abren la base, arrancan hilos o hacen HTTP (criterio 9 de B23).
 - ENTRADAS / SALIDAS: los puertos ya construidos y, opcionalmente, ganchos de ciclo de vida ASGI; devuelve la `FastAPI` lista para montar con uvicorn o `TestClient`.
-- ERRORES: ninguno propio; los de las rutas se documentan en API-web-rutas-origenes y API-web-rutas-ejecuciones.
+- ERRORES: ninguno propio; los de las rutas se documentan en API-web-rutas-origenes, API-web-rutas-ejecuciones y API-web-rutas-carpetas.
 - EFECTOS: ninguno al llamarla (solo registra rutas y plantillas); los ganchos `al_iniciar`/`al_apagar` se ejecutan cuando el ASGI arranca/para (lifespan), nunca al construir la app.
-- USADO-POR: `ingesta.composicion` (real: inyecta `RepositorioOrigenes`, `RepositorioEjecuciones`, `Despachador` y los ganchos de `Programador`/cierre); tests (dobles de `PuertoOrigenes`/`PuertoEjecuciones`/`PuertoDespacho`).
-- PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py, tests/unit/test_importacion_web.py (sonda de importación).
+- USADO-POR: `ingesta.composicion` (real: inyecta `RepositorioOrigenes`, `RepositorioEjecuciones`, `RepositorioCarpetas`, `Despachador` y los ganchos de `Programador`/cierre); tests (dobles de los puertos).
+- PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_web_carpetas.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py, tests/e2e/test_carpetas.py, tests/unit/test_importacion_web.py (sonda de importación).
 - CONTRATOS: FLOW-web-alta-origen
-- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama. B24 añadió `ejecuciones` requerido: es un cambio de firma deliberado de la misma rama que actualizó a todos los llamadores (estabilidad experimental).
+- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama. B24 añadió `ejecuciones` y B16 añadió `carpetas` requeridos: cambios de firma deliberados de la misma rama que actualizó a todos los llamadores (estabilidad experimental).
 - NO-DEBE: construir sus propias dependencias reales; importar `almacenamiento`, `fuentes`, `sqlite3` ni `httpx`.
 - RIESGO: medio
 - VERIFICADO: 2026-09-28
@@ -332,5 +334,42 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - CONTRATOS: FLOW-web-alta-origen (navegación desde su listado)
 - COMPATIBILIDAD: primera versión (B24); los valores del filtro son los literales de `resultado` de la tabla `ejecucion` más `en_curso`.
 - NO-DEBE: importar `almacenamiento`, `sqlite3` ni `httpx`; paginar, buscar, exportar o borrar; mostrar textos en duro (usa `config.i18n`); maquillar lo que B20 persistió (una abierta no tiene fin ni conteos).
+- RIESGO: medio
+- VERIFICADO: 2026-09-28
+
+### INTF-catalogo-carpetas
+
+- ID: INTF-catalogo-carpetas
+- RUTA: src/ingesta/catalogo/carpetas.py:70
+- ESTADO: experimental
+- FIRMA: `PuertoCarpetas` (Protocol, runtime-checkable): `arbol() -> tuple[NodoCarpeta, ...]`, `carpeta(id) -> CarpetaConsulta`, `contenido(id) -> ContenidoCarpeta`, `crear(nombre, carpeta_padre_id=None)`, `renombrar(id, nombre_nuevo)`, `mover(id, nuevo_padre_id)`, `eliminar(id) -> ResumenEliminacion`, `mover_origen(origen_id, carpeta_id)`; DTO congelados `CarpetaConsulta`, `NodoCarpeta` (subárbol anidado), `ContenidoCarpeta`, `ResumenEliminacion`; `ErrorCarpeta(ValueError)` con `codigo` i18n estable y `parametros`; funciones puras `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`.
+- PROPOSITO: que `web` organice orígenes en carpetas y subcarpetas (B16) sin conocer SQL ni tipos de `almacenamiento`, y que B15 serialice después esta jerarquía en el bundle con un contrato estable (B16 NO implementa exportación/importación).
+- IMPLEMENTACION: `RepositorioCarpetas` (almacenamiento, `puerto_carpetas.py`) sobre `Repositorio`; conexión nueva por llamada (`repositorio_fabrica`), igual que los puertos de B23/B24.
+- ENTRADAS / SALIDAS: ids de carpeta/origen y nombres de texto libre; salen DTO congelados. El árbol es completo y determinista: hermanas ordenadas sin diacríticos + casefold + nombre exacto de desempate, profundidad ilimitada (construcción iterativa, sin recursión).
+- ERRORES: `KeyError` uniforme para carpeta, origen o padre inexistente (la web responde 404); `ErrorCarpeta` para nombre vacío, colisión normalizada entre hermanas (espacios colapsados + casefold, excluyéndose a sí misma) y ciclos al mover (a sí misma o a un descendiente) — siempre antes de escribir nada.
+- EFECTOS: cada operación válida se confirma completa en una transacción; `eliminar` reubica los orígenes directos y las subcarpetas hijas en el padre (o la raíz) conservando identificadores y subárbol, y NUNCA borra orígenes (CONTRACT-carpetas-eliminacion-conserva).
+- USADO-POR: web (B16, único consumidor hoy); B15 lo serializará; implementado por almacenamiento.
+- PROBADO-POR: tests/unit/test_catalogo_carpetas.py (reglas puras), tests/integracion/test_puerto_carpetas.py (SQLite real), tests/integracion/test_web_carpetas.py, tests/e2e/test_carpetas.py.
+- CONTRATOS: CONTRACT-carpetas-eliminacion-conserva
+- COMPATIBILIDAD: DTO nuevos en B16; añadir campos opcionales no rompe, quitar uno sí. El orden del árbol es parte del contrato.
+- NO-DEBE: aceptar ni devolver tipos de `almacenamiento` (`CarpetaRegistro`); dejar mutaciones parciales; borrar orígenes al eliminar carpetas; serializar el bundle (B15).
+- RIESGO: medio
+- VERIFICADO: 2026-09-28
+
+### API-web-rutas-carpetas
+
+- ID: API-web-rutas-carpetas
+- RUTA: src/ingesta/web/rutas_carpetas.py:19
+- ESTADO: experimental
+- FIRMA: `GET /origenes?idioma=&carpeta=` → HTML con árbol navegable, camino de navegación, subcarpetas y orígenes directos de la carpeta pedida (raíz por defecto); `POST /carpetas` (form: `nombre`, `carpeta_padre_id`, `idioma`) crea; `POST /carpetas/{id}/renombrar` (`nombre`); `POST /carpetas/{id}/mover` (`nuevo_padre_id` vacío = raíz); `GET /carpetas/{id}/eliminar` → página de confirmación con afectados directos; `POST /carpetas/{id}/eliminar` (`confirmar=si` obligatorio); `POST /origenes/{origen_id}/mover` (`carpeta_id` vacío = raíz). Toda operación válida responde `303` y el estado persistido se ve al recargar.
+- PROPOSITO: las rutas de B16 (criterios 3-5): organizar y reorganizar la jerarquía desde la web, con eliminación confirmada que nunca pierde orígenes.
+- ENTRADAS / SALIDAS: ver FIRMA; todo por `PuertoCarpetas` (INYECTADO en `crear_app`), nunca SQL ni `almacenamiento`.
+- ERRORES: recurso ausente (carpeta, origen o padre) → `404` legible (`error_no_encontrado`); operación inválida (nombre vacío, colisión normalizada, ciclo) → `400` con el texto del código i18n en el idioma de la sesión; eliminar sin `confirmar=si` → `400` (`carpetas_error_confirmacion`); un `ValueError` no previsto → mensaje genérico traducido (`carpetas_error_interno`), sin filtrar detalles técnicos.
+- EFECTOS: solo las operaciones nombradas; ninguna mutación parcial (el puerto es transaccional).
+- USADO-POR: navegador local (uso personal, sin autenticación — F01 no la exige).
+- PROBADO-POR: tests/integracion/test_web_carpetas.py, tests/e2e/test_carpetas.py.
+- CONTRATOS: CONTRACT-carpetas-eliminacion-conserva
+- COMPATIBILIDAD: primera versión (B16); `GET /origenes` cambia de listar todos a listar los de la carpeta pedida (raíz por defecto).
+- NO-DEBE: importar `almacenamiento`, `sqlite3` ni `httpx`; eliminar orígenes; borrar carpetas sin confirmación; texto en duro (usa `config.i18n`).
 - RIESGO: medio
 - VERIFICADO: 2026-09-28

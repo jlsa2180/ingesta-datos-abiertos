@@ -9,20 +9,21 @@ from pathlib import Path
 
 from ingesta.catalogo import FILTRO_EN_CURSO
 
+from ._carpetas import MixinCarpetas
 from ._catalogo import MixinCatalogo, _nuevo_id
 from ._versiones import MixinVersiones
 from .migraciones import aplicar_migraciones, transaccion
 from .modelos import RESULTADOS_EJECUCION, TIPOS_EJECUCION, EjecucionRegistro
 
 
-class Repositorio(MixinCatalogo, MixinVersiones):
+class Repositorio(MixinCatalogo, MixinCarpetas, MixinVersiones):
     """Única puerta al plano de control SQLite; abre en WAL y aplica migraciones al crear.
 
     ``reloj`` inyecta el tiempo (pruebas deterministas). El destino ``sqlite_interna``
     comparte esta conexión: sus escrituras participan de ``transaccion()``. El catálogo
-    (destinos, carpetas, orígenes y campos) se separó en ``_catalogo`` y las versiones y
-    el estado de filas en ``_versiones``: son mixins privados de esta misma clase, así que
-    los métodos públicos, sus firmas y su frontera transaccional no cambian.
+    se reparte en mixins privados de esta misma clase — `_catalogo` (destinos, orígenes,
+    campos), `_carpetas` (carpetas, B16) y `_versiones` (versiones y estado de filas) —,
+    así que los métodos públicos, sus firmas y su frontera transaccional no cambian.
     """
 
     def __init__(self, ruta: str | Path, *, reloj: Callable[[], datetime] | None = None) -> None:
