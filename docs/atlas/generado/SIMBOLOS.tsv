@@ -18,9 +18,9 @@ buscar_nodo	funcion	src/ingesta/catalogo/carpetas.py	190	catalogo
 cabecera_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	55	fuentes
 calcular_estado_origen	funcion	src/ingesta/catalogo/origenes.py	124	catalogo
 camino_hasta	funcion	src/ingesta/catalogo/carpetas.py	201	catalogo
-campo_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	228	almacenamiento
+campo_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	250	almacenamiento
 CampoRegistro	clase	src/ingesta/almacenamiento/modelos.py	127	almacenamiento
-carpeta_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	202	almacenamiento
+carpeta_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	224	almacenamiento
 CarpetaConsulta	clase	src/ingesta/catalogo/carpetas.py	31	catalogo
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	63	almacenamiento
 catalogo	funcion	src/ingesta/config/i18n/__init__.py	19	config
@@ -48,7 +48,7 @@ dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	66	nucleo
 DependenciasEjecucion	clase	src/ingesta/nucleo/programador.py	45	nucleo
 Despachador	clase	src/ingesta/nucleo/despachador.py	35	nucleo
 Destino	clase	src/ingesta/almacenamiento/destino.py	142	almacenamiento
-destino_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	192	almacenamiento
+destino_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	214	almacenamiento
 DestinoCsv	clase	src/ingesta/almacenamiento/destino_csv.py	76	almacenamiento
 DestinoRegistro	clase	src/ingesta/almacenamiento/modelos.py	40	almacenamiento
 DestinoSqliteInterna	clase	src/ingesta/almacenamiento/destino_sqlite.py	96	almacenamiento
@@ -110,7 +110,7 @@ NodoCarpeta	clase	src/ingesta/catalogo/carpetas.py	41	catalogo
 normalizado	funcion	src/ingesta/fuentes/_tabla_sencilla.py	142	fuentes
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
 objeto_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	36	catalogo
-origen_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	208	almacenamiento
+origen_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	230	almacenamiento
 OrigenArchivo	clase	src/ingesta/fuentes/_config_archivo.py	47	fuentes
 OrigenCkan	clase	src/ingesta/fuentes/_config_ckan.py	69	fuentes
 OrigenJsonApi	clase	src/ingesta/fuentes/_config.py	87	fuentes

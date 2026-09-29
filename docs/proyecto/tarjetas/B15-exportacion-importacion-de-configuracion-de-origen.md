@@ -172,3 +172,27 @@ Veredicto: CAMBIOS
   400 líneas obligó a partir los módulos (`_bundle_esquema`, `_bundle_tipos`,
   `_bundle_plan`); el orden canónico por id aleatorio rompía la equivalencia del
   round-trip y hubo que hacerlo semántico
+- 2026-09-29 · Corrección de la ronda 1, los dos BLOQUEANTES, misma rama (decisión
+  aplicada del hallazgo 2: NO se renombra automáticamente). Hallazgo 1: `planificar`
+  distingue ya «raíz auténtica del bundle» de «hijo cuyo padre es un alta del propio
+  bundle» —en el segundo caso el hijo es también alta bajo ese padre lógico y nunca se
+  busca contra raíces locales, sin el None ambiguo— y `_ejecutar` resuelve el padre de
+  cada alta solo desde carpetas ya locales (reutilizada o alta previa). Hallazgo 2: un
+  destino del bundle cuyo nombre ya exista aquí con otra configuración registra ahora
+  `ConflictoBundle("destino", …)` en la vista previa y la confirmación aborta con
+  `bundle_error_conflictos` antes de escribir: ningún `sqlite3.IntegrityError` expuesto
+  y la instalación intacta; mismo nombre con configuración idéntica sigue
+  reutilizándose y el csv con carpeta idéntica y nombre distinto conserva la regla de
+  reutilización de B23. Pruebas de regresión nuevas (5; 776 en total en verde con
+  `make verificar test secretos`): A/B con «B» raíz preexistente (la vista previa
+  anuncia A y B bajo A, la importación deja A/B, la raíz queda separada, el origen
+  dentro de A/B y la reexportación conserva la estructura), variante de profundidad
+  A/B/C con «C» raíz preexistente, raíz auténtica compatible que SÍ se reutiliza, csv
+  homónimo con configuración idéntica reutilizable y csv homónimo con otra
+  configuración bloqueado sin escrituras. Atlas: reglas del plan actualizadas en
+  SUB-almacenamiento y CONTRACT-bundle-traslado-configuracion. Sigue: revisión ronda 2.
+  ⏱ proceso: 60 min · 📖 leídos: rol Desarrollador, B15 con la ronda 1,
+  SUB-almacenamiento, CONTRACT-bundle-traslado-configuracion, `_bundle_plan.py`,
+  `puerto_bundle.py`, `_bundle_esquema.py` y `test_bundle.py` · ⚠️ fricción: el
+  hallazgo 2 dejaba abierta la alternativa de renombrar y hubo que esperar la decisión
+  funcional (sin renombrar) para cerrarlo

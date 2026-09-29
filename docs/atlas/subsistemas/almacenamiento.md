@@ -189,7 +189,10 @@ importan fuera del subsistema.
   canónicas: reutiliza el destino interno local y todo csv con la misma carpeta como el
   alta de B23, reutiliza carpetas por forma canónica entre hermanas como B16, y
   conflicta orígenes por `normalizar_identificador` con la reserva `__historico` de
-  `crear_origen`, también entre orígenes del propio bundle). La importación exige la
+  `crear_origen`, también entre orígenes del propio bundle, y destinos cuyo nombre ya
+  exista con otra configuración —el UNIQUE de destino.nombre; sin renombrar—; un hijo
+  de una carpeta que sea alta es siempre alta bajo ese padre lógico: jamás se
+  reutiliza contra una carpeta raíz local homónima). La importación exige la
   decisión `DECISION_SIN_CONFLICTOS`, rehace el plan DENTRO del `BEGIN IMMEDIATE` y
   escribe TODO el lote con SQL directo en UNA transacción — NO llama a
   `crear_campo`/`crear_origen` (abren transacción propia y no anida): replica sus
