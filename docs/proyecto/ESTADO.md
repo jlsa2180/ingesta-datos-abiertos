@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- —
+- **B16** — Organización de orígenes en carpetas y subcarpetas · prioridad 12
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -46,7 +46,6 @@
 ## Avisos
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
-- ⚠️ 10 commit(s) de main sin respaldar en 'origin': `make respaldo`
 
 ## Siguientes IDs libres
 
