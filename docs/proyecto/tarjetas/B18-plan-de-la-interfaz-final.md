@@ -1,6 +1,6 @@
 # B18 — Plan de la interfaz final
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: docs
 FASE: F01
 PRIORIDAD: 14
@@ -107,9 +107,17 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: `docs/proyecto/plan-interfaz.md` — plan de la interfaz final: inventario verificable
+  de la web de B16/B23/B24, contraste con B08 (existente/adaptar/nuevo/fuera de alcance),
+  sistema visual sin build (§4), matriz pantalla→plantilla→endpoint→puerto→componente→estados
+  (§5), criterios verificables por pantalla con separación P05/revisión manual (§6-7), protocolo
+  P03/CE3 enlazado a B34 (§8), recorrido del PO preparado con la limitación declarada (§2),
+  decisiones pendientes (§10) y trazabilidad (§11).
+- Añadido: tarjetas hijas B38–B45 en Backlog con DoR completo (B38–B39 deuda/preparación de F01;
+  B40–B45 trabajo de F04; ninguna iniciada ni autorizada).
+- Impacto en comportamiento: ninguno (tarjeta exclusivamente documental; sin cambios en código,
+  plantillas, CSS, rutas, puertos ni catálogos i18n; B37 y su instalación P11 intactos).
+- Atlas actualizado: ninguno (no hay cambios de código que inventariar).
 
 ## Notas
 
@@ -122,3 +130,13 @@ Veredicto: pendiente
   después (prioridades 15 y 16) y son necesarias para P08 y P04 antes de cerrar F01. La prioridad
   final y la autorización corresponden al PO.
   ⏱ proceso: 25 min · 📖 leídos: ESTADO, panel, B18/B08/B37, roadmap F01/F04, P03/P04/P05/P08/P11, charter O2/CE3/NFR2, riesgos, D4/D7/D8 y atlas web/config · ⚠️ fricción: el esqueleto estático de B08 vive fuera del repositorio y no hay evidencia versionada de su recorrido; B18 deberá usar la web real y declarar esa limitación
+- 2026-09-29 · Ejecutada en worktree separado (`/Users/joseluis/Proyectos/ingesta-b18`,
+  `origin/main` `ec34019`, rama `docs/B18-ejecutar-plan-interfaz`); B37 y el checkout principal
+  intactos. Baseline verificada en código: 11 endpoints, 7 plantillas, 103 claves i18n por
+  idioma, cero CSS/JS/StaticFiles. El plan declara la limitación de §2: ni prototipo externo ni
+  recorrido previo del PO con hallazgos; nada inventado; P03 sigue pendiente y es de B34. El
+  recorrido del PO queda con guion (§8.2) y dos momentos propuestos (§10-D5), sin tocar la
+  instalación P11. Decisiones para el PO: D1 (StaticFiles vs inline), D2 (traslado web/CLI),
+  D3 (puerto de programación), D4 (límite del plan), D5 (momento del recorrido). Siguiente:
+  Validador → PO (aprobación) → B38/B39 cuando el PO las autorice.
+  ⏱ proceso: 95 min · 📖 leídos: AGENTS/AGENTS.proyecto, rol Desarrollador, ESTADO, B18/B08/B34/B37, prompt-esqueleto-ui, roadmap F01/F04, charter O2/CE3/NFR2, plan-pruebas P03/P05/P09/P10, D4/D7/D8, SUB-web/SUB-config, INTERFACES (API-web-*, API-config-i18n), código de web/config/catalogo · ⚠️ fricción: el gancho pre-commit exige el tablero regenerado dentro del mismo commit de las tarjetas nuevas (resuelto añadiendo backlog.md al commit)
