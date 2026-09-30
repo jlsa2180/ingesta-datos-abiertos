@@ -167,6 +167,83 @@ sin autenticación, UI, rotación, KMS, cifrado global, destinos, cambios de con
 Veredicto: CAMBIOS
 ```
 
+```
+Ronda 2 · Revisor: Validador · Claude Sonnet 5.5 (distinto del Desarrollador)   Modo: completa (seguridad)
+Commit/rama revisada: 16100ee en feat/B25-seguridad-local (correcciones 2c37300..16100ee; coherencia con el diff completo 8b287a6..16100ee)
+Verificación (reproducida de forma independiente): test_seguridad + test_bundle → 69 aprobadas; CI=1 make verificar test secretos →
+  0 errores y los 2 avisos preexistentes (diarios 27 y 28/09), ATLAS OK, 820 pruebas, cobertura 98 % (secretos.py 98 %, líneas 144-146
+  sin cubrir: el ValueError de json.loads), gitleaks v8.21.2 sin fugas en 279 commits. Cifras del Desarrollador reproducidas.
+  El diff no toca migraciones, conectores (fuentes/), fixtures ni nada de B37/P11; ESTADO/backlog solo reflejan el tablero de B25.
+  No se accedió a ningún recurso de B37. Sondas propias fuera del repo y solo contra 127.0.0.1/localhost (ya eliminadas); una
+  primera tanda contra una dirección TEST-NET sin cerco se colgó y se abortó: las sondas no bloqueadas se repitieron solo en loopback.
+Cierre de los seis hallazgos de la ronda 1:
+  1 Cerco de red — CERRADO. Fixture autouse en todo el módulo; las sondas que pasaron inadvertidas en la ronda 1 (UDP sendto, getnameinfo,
+    gethostbyname_ex, gethostbyaddr) ahora fallan con «P08» y quedan registradas (1 intento cada una), y también sendto con flags,
+    connect/send sobre UDP, UDP IPv6, sendmsg, DNS, ssl, http.client, urllib.request, httpx (síncrono y asíncrono) y
+    asyncio.open_connection/create_datagram_endpoint. Precisión del límite: ver hallazgo 3 (menor).
+  2 Inventario — CERRADO. Lee [project].dependencies (lista cerrada, sin denylist, contrastada con DEPENDENCIAS.md); resuelve
+    from X import Y como X.Y y compara por prefijo; detecta from urllib import request, from http import client, httpx.submodulo,
+    requests/urllib3/aiohttp/httpcore/websockets…, sentry_sdk, opentelemetry, xmlrpc; sus pruebas negativas pasan. Límites no
+    documentados: ver hallazgo 5 (menor).
+  3 Representación — CERRADO. repr/str de OrigenRegistro y DestinoRegistro no contienen credenciales_ref (comprobado también con el
+    valor inyectado en el destino); los mensajes de aserción usan huella SHA-256 de 12 hex, no el canario ni el volcado.
+  4 Conectores — CERRADO. La prueba nueva (ejecutar_ingesta, archivo_csv, respx_mock + cerco) afirma llamadas == [url configurada] y
+    cero intentos de red; respx_mock rechaza rutas no simuladas; el contrato cita test_json_api/archivo/ckan/tabla_html (robots.txt
+    de tabla_html en el mismo origen, sin ninguna prueba con cliente real). No usa Internet ni DNS. El resto de conectores sigue
+    avalado por sus pruebas propias (aceptado, ya declarado por el Desarrollador).
+  5 Tipos — CERRADO. Solo None, {} , MappingProxyType({}) y defaultdict vacío eliminan; [], "", 0, False, (), set(), "texto", 42 y
+    frozenset() → ErrorCredencial(credencial_formato) sin alterar la referencia previa (comprobado). Al eliminar, la clave None,
+    str, memoryview, de 31 o 33 bytes → ErrorClaveCifrados sin escribir. Excepción: hallazgo 2 (leer, menor).
+  6 Formato — PARCIALMENTE CERRADO. allow_nan=False, claves no-str a cualquier profundidad, tipo dict tras descifrar y validate=True
+    funcionan; pero el base64 NO es estricto (hallazgo 1, BLOQUEANTE) y descifrar admite NaN/Infinity (hallazgo 4, menor).
+Criterios de la tarjeta: 1 ✓ · 2 ✓ · 3 ✓ · 4 ✓ · 5 ✓ · 6 ✓ (con hallazgos 3 y 5, menores) · 7 ✓ · 8 ✗ por la afirmación de CONTRATOS/INTERFACES
+  «base64url estricto» (hallazgo 1)
+Checklist de lineamientos: ✓ 1-8 salvo lo ligado al hallazgo 1
+Hallazgos:
+1. (BLOQUEANTE) src/ingesta/config/secretos.py:118 — el base64 no es estricto y CONTRATOS/INTERFACES/ficha config lo afirman («base64url
+   estricto», «caracteres ajenos al alfabeto»). Criterio 8 (el atlas documenta con exactitud) y cierre del hallazgo 6c de la ronda 1.
+   Reproducción (claves canarias efímeras): con b64decode(..., altchars=b"-_", validate=True) los caracteres «+» y «/» del alfabeto
+   ESTÁNDAR siguen siendo válidos (solo se traduce «-»→«+», «_»→«/»). Tomar un valor opaco que contenga «-» o «_» y sustituirlos por «+»
+   y «/» produce una cadena DISTINTA que descifra al mismo diccionario (alias_distinto=True, descifra=True): el mismo sobre sigue
+   teniendo varias representaciones válidas, que era justo el defecto 6c. La prueba nueva solo usa «*», por eso no lo detecta.
+   Corrección requerida: exigir la forma canónica tras decodificar — p. ej. `if base64.urlsafe_b64encode(sobre).decode("ascii") != cuerpo`
+   → ErrorCredencial("credencial_formato") — lo que además rechaza padding no canónico; añadir una prueba con «+» y «/» sustituidos (y otra
+   con relleno alterado) y que la afirmación del atlas siga siendo cierta.
+2. (menor) src/ingesta/almacenamiento/repositorio.py:230-243 — leer_credenciales no valida la clave si el origen no tiene credenciales:
+   con `clave=b"corta"` o `clave=None` y credenciales_ref NULL devuelve None sin error (reproducido), mientras CONTRACT-credenciales-locales
+   dice que «la clave se exige y valida en todas las operaciones». Corrección: validar la clave al principio de leer (mismo cierre que
+   guardar), con su prueba; o acotar la frase a guardar/eliminar.
+3. (menor) docs/atlas/CONTRATOS.md (CONTRACT-sin-texto-claro-ni-telemetria) y docstring de cerco_red — el límite declarado («sockets
+   fabricados por la vía interna _socket.socket») se queda corto y a la vez la lista dice «resolución DNS completa». Reproducido bajo el
+   cerco activo, sin bloquear ni registrar: `_socket.getaddrinfo(...)`, `_socket.gethostbyname(...)` (resolución directa desde la extensión C)
+   y `socket.SocketType.sendto(sock, ...)` (método de la clase base sin parchear). Es aceptable para el criterio 6 (ningún SDK real usa estas
+   vías, todas privadas o de bajo nivel y el límite ya se admite), pero debe describirse con exactitud: añadir «funciones DNS de _socket y
+   métodos de la clase base _socket.socket invocados sin pasar por socket.socket» y no afirmar «completa». Tampoco cubre procesos hijo.
+4. (menor) src/ingesta/config/secretos.py:143 y 173 — (a) json.loads acepta NaN/Infinity/claves duplicadas en un sobre autenticado fabricado con
+   la misma clave y AAD (reproducido: devuelve dict con nan); el cifrado los rechaza pero el descifrado no es simétrico; corrección: `parse_constant`
+   que lance ValueError. (b) Una anidación muy profunda o circular al cifrar, o un JSON profundo autenticado al descifrar, levanta RecursionError
+   (sin material secreto en el mensaje) en lugar de ErrorCredencial estable; corrección: capturar RecursionError junto a TypeError/ValueError.
+   Ninguna es explotable sin la clave ni por la UI (que no existe aún).
+5. (menor) tests/integracion/test_seguridad.py:~700-720 — el contraste con DEPENDENCIAS.md es una búsqueda de subcadena sobre todo el fichero
+   (`nombre not in documentadas`), así que basta mencionar el nombre en cualquier lugar; y el inventario AST no ve imports dinámicos
+   (`importlib.import_module("requests")`, `__import__`) ni `from http import *`. Corrección: exigir el ID `DEP-<nombre>` y documentar los
+   límites del inventario en el contrato. (El cierre por lista cerrada de pyproject compensa la mayor parte del riesgo.)
+Aspectos revisados sin hallazgo: alcance de B25 (sin ampliar: sin UI, rotación, KMS, cifrado global, destinos ni cambios de conectores); esquema y
+migración 1 intactos; API pública del repositorio ampliada de forma consciente (test_fachada_repositorio); errores de tipo y de clave constantes y
+sin material secreto (excepto el nombre de la variable); nonce de os.urandom por cifrado; prefijo+byte de versión+AAD; historial de la rama sin
+sobres ni claves (gitleaks); huella SHA-256 12 hex no reversible en los mensajes de aserción; dataclasses.asdict devuelve el opaco (esperado: repr=False
+solo afecta a la representación); ninguna instalación, base ni configuración de B37 utilizada.
+Veredicto: CAMBIOS
+Relevo para el Desarrollador: corregir el hallazgo 1 (BLOQUEANTE, base64 canónico) con su prueba y el atlas exacto; los menores 2-5 conviene cerrarlos en la
+  misma pasada (1-2 líneas cada uno) o, si prefiere aplazar alguno, anotarlo en la tarjeta para el PO. Después, CI=1 make verificar test secretos y ronda 3
+  limitada al diff de 16100ee en adelante (bastan las sondas de base64, leer con clave inválida, RecursionError/NaN y el texto del límite del cerco).
+  Nada más pendiente de B25: no escribir APROBADO, no mover a Hecho y no fusionar (decide el PO).
+⏱ proceso: 55 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, ficha del Validador, tarjeta B25 (ronda 1 y notas), diff 8b287a6..16100ee de secretos.py,
+  repositorio.py, modelos.py, composicion.py, pyproject, test_seguridad.py y test_bundle.py completos, CONTRATOS/INTERFACES/DEPENDENCIAS/fichas config y
+  almacenamiento (solo lo añadido) · ⚠️ fricción: macOS sin `timeout` (usé perl alarm); una sonda sin cerco contra TEST-NET se colgó y hubo que repetirla en
+  loopback; el agente no debe sondear vías sin cerco fuera de 127.0.0.1
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
