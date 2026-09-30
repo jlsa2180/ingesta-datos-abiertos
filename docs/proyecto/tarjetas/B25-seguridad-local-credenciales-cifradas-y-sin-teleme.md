@@ -102,12 +102,69 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente
+Ronda 1 · Revisor: Validador · Claude Sonnet 5.5 (distinto del Desarrollador)   Modo: completa (seguridad)
+Commit/rama revisada: 7f5c5f6 en feat/B25-seguridad-local (diff 8b287a6..7f5c5f6)
+Verificación: CI=1 make verificar test secretos → verde (0 errores, 2 avisos preexistentes de los diarios 27 y 28/09;
+  ATLAS OK; gitleaks v8.21.2 sin fugas en 274 commits; 796 pruebas, cobertura 98 %, secretos.py 96 %, composicion.py 100 %);
+  test_seguridad + test_bundle: 45 aprobadas. Cifras del Desarrollador reproducidas.
+Criterios de la tarjeta: 1 ✓ · 2 ✓ (con hallazgo 3) · 3 ✓ · 4 ✓ · 5 ✓ · 6 ✗ (hallazgos 1 y 2) · 7 ~ (hallazgo 4) · 8 ✓
+Checklist de lineamientos: ✓ 1-8 salvo lo ligado a los hallazgos
+Pruebas adversariales (sin exponer secretos; claves y credenciales canarias generadas en el momento):
+  cripto: bytearray de 32 bytes, Unicode, anidados, vacío, sobre truncado, prefijo válido con base64 inválido, versión/nonce/
+  cifrado/etiqueta alterados (falla cerrado con código estable), clave corta, opaco no-str/bytes; sin nonce inyectable (os.urandom
+  interno); escritura que falla (trigger) conserva el valor anterior; JSON no serializable y str como credenciales no
+  escriben nada; el diff no toca migraciones, conectores ni B37; el historial de la rama no contiene sobres ni claves.
+  Sonda temporal del Validador contra el cerco (fuera del repo, ya eliminada): IPv4/IPv6 connect, create_connection,
+  httpx y asyncio.open_connection → bloqueados; UDP sendto, getnameinfo, gethostbyname_ex, gethostbyaddr y
+  _socket.socket.connect → NO bloqueados.
+Hallazgos:
+1. (BLOQUEANTE) tests/integracion/test_seguridad.py:385-415 — el cerco no bloquea «cualquier salida». Criterio 6 incumplido.
+   Evidencia: con la fixture `cerco_red` activa, `socket.socket(AF_INET, SOCK_DGRAM).sendto(b"x", ("192.0.2.1", 53))`,
+   `socket.getnameinfo(...)`, `socket.gethostbyname_ex(...)` y `socket.gethostbyaddr(...)` no lanzan el AssertionError ni
+   quedan en `cerco_red.intentos` (5 registrados de 10 sondas). La telemetría por UDP (p. ej. statsd, que la propia denylist
+   lista) o una resolución indirecta pasa inadvertida, y el atlas (CONTRACT-sin-texto-claro-ni-telemetria, ENUNCIADO/
+   SE-HACE-CUMPLIR-EN) afirma «cualquier intento saliente». Además el cerco es una fixture opt-in usada solo por 2 pruebas.
+   Corrección: bloquear también `socket.socket.sendto`/`sendmsg`/`send*` sobre sockets no conectados, `gethostbyname_ex`,
+   `gethostbyaddr`, `getnameinfo` (y `getaddrinfo` ya cubierto), registrando cada intento; ampliar la prueba de regresión con
+   UDP y esas resoluciones; hacer el cerco autouse en test_seguridad.py (independiente del orden y de olvidos) o, si se
+   mantiene opt-in, acotar la afirmación del atlas a lo que cubre.
+2. (BLOQUEANTE) tests/integracion/test_seguridad.py:439-492 — el inventario no cubre «dependencias» y se elude con
+   facilidad. Criterio 6 («inventariará los imports y dependencias de producción»). Evidencia: `pyproject.toml` no se lee en
+   ninguna prueba (un SDK de telemetría añadido a `dependencies` sin importarse pasa); `from urllib import request` y
+   `from http import client` no se detectan (el módulo capturado es `urllib`/`http`, ausentes de MODULOS_RED_PROHIBIDOS);
+   `requests`, `urllib3`, `aiohttp`, `httpcore`, `websockets` no figuran ni como SDK ni como cliente HTTP y por tanto pueden
+   importarse fuera de `fuentes`; `import httpx.x` no se compara (solo `== "httpx"`).
+   Corrección: añadir prueba sobre `[project].dependencies` de pyproject.toml (lista permitida o denylist ampliada, y
+   coherencia con DEPENDENCIAS.md); resolver `from X import Y` como `X.Y` y comparar por prefijo de módulo; ampliar los
+   clientes HTTP prohibidos fuera de `fuentes`; y una prueba negativa que demuestre que cada elusión anterior se detecta.
+3. (menor) src/ingesta/almacenamiento/modelos.py:79-100 — el `repr`/`str` de `OrigenRegistro` (dataclass) incluye
+   `credenciales_ref` completo. Verificado: `repr(repo.guardar_credenciales(...))` contiene el valor opaco entero, así que
+   un log, traceback con locales o mensaje de aserción de pytest que muestre el registro lo filtra (criterio 2 habla de
+   representación completa del valor cifrado). Hoy nada lo registra. Corrección: `field(repr=False)` en `credenciales_ref`
+   (origen y destino) y una prueba de repr. Relacionado: test_seguridad.py:228-231, 261-265 y test_bundle.py:723-727
+   asertan sin mensaje de huella; al fallar, pytest imprimiría el canario y el volcado completos.
+4. (menor) Criterio 7 sin respaldo propio de B25: ninguna prueba nueva demuestra que cada conector solo contacta la URL
+   configurada (y `robots.txt` del mismo origen). Lo cubren pruebas preexistentes con `respx_mock` (que rechaza rutas no
+   simuladas), pero CONTRACT-sin-texto-claro-ni-telemetria (PROBADO-POR) no las cita y el ciclo de vida bajo cerco
+   (test_seguridad.py:332-357) no ejecuta ninguna ingestión. Corrección: citar esas pruebas en el atlas o añadir una
+   prueba bajo cerco que ejecute una ingestión con respx y afirme host = origen configurado.
+5. (menor) src/ingesta/almacenamiento/repositorio.py:209 — `if credenciales` trata cualquier valor falsy como «eliminar»
+   (`[]`, `""`, `0`) en lugar de rechazar el tipo, y no valida la clave al eliminar; CONTRATOS dice solo «None o mapeo sin
+   entradas». Corrección: `credenciales is None or (isinstance(Mapping) and not credenciales)`; el resto, ErrorCredencial.
+6. (menor) src/ingesta/config/secretos.py:140-150 — (a) `json.loads` puede devolver un tipo no-dict (lista, str, número,
+   None) si el sobre autenticado se fabricó con la misma clave y AAD, contra la firma `-> dict`; (b) `json.dumps` admite
+   NaN/Infinity y claves no-str (un `{1: "x"}` vuelve como `{"1": "x"}`), lo que rompe la «serialización canónica» y el
+   round-trip; (c) `urlsafe_b64decode` sin `validate=True` ignora caracteres ajenos al alfabeto (opacos distintos del mismo
+   sobre; sigue autenticado). Corrección: `allow_nan=False`, exigir claves str, comprobar `isinstance(dict)` tras
+   descifrar y decodificar con `validate=True`.
+Aspectos revisados sin hallazgo: AES-256-GCM de PyCA sin criptografía propia; clave de 32 bytes exactos; nonce de 96 bits por
+cifrado de `os.urandom`; AAD y byte de versión validados; formato con prefijo `credencial.v1:`; errores constantes sin material
+secreto; INGESTA_CLAVE_CIFRADO solo bajo demanda, sin valor por defecto, ni persistencia ni registro; `.env.example` sin clave;
+cifrado antes de la transacción, KeyError previo, actualización atómica, vacío elimina; esquema y migración 1 intactos;
+bundle sin `credenciales_ref` en export/import; `cryptography>=44` en pyproject, 50.0.1 fijada en uv.lock (Apache-2.0 OR
+BSD-3-Clause en DEPENDENCIAS, única primitiva criptográfica); regla almacenamiento→config validada por `make atlas-check`;
+sin autenticación, UI, rotación, KMS, cifrado global, destinos, cambios de conectores ni contacto con B37.
+Veredicto: CAMBIOS
 ```
 
 ## Cambios
