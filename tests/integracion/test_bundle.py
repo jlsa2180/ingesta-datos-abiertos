@@ -13,6 +13,7 @@ import secrets
 from pathlib import Path
 
 import pytest
+from ayudas import huella_opaca
 
 from ingesta.almacenamiento import Repositorio, RepositorioBundle
 from ingesta.catalogo import DECISION_SIN_CONFLICTOS, ErrorBundle
@@ -699,7 +700,9 @@ def test_un_origen_con_credenciales_reales_se_traslada_sin_ningun_secreto(repo, 
             "con-credenciales", "json_api", url="https://api.ejemplo.test/v1", clave=["codigo"]
         )
         sobre = repo.guardar_credenciales(origen.id, credenciales, clave=clave).credenciales_ref
-        assert sobre and sobre.startswith("credencial.v1:")  # precondición: van cifradas
+        assert sobre and sobre.startswith("credencial.v1:"), (
+            f"prefijo ausente; opaco {huella_opaca(sobre)}"
+        )  # precondición: van cifradas
         texto = _puerto(tmp_path / "control.sqlite").exportar([origen.id])
 
         datos = json.loads(texto.decode("utf-8"))
@@ -724,7 +727,9 @@ def test_un_origen_con_credenciales_reales_se_traslada_sin_ningun_secreto(repo, 
         VARIABLE_CLAVE_CIFRADO,
     ):
         for superficie in superficies:
-            assert secreto not in superficie
+            assert secreto not in superficie, (
+                f"secreto canario visible en una superficie: {huella_opaca(secreto)}"
+            )
 
 
 def test_round_trip_entre_dos_bases_y_reexportacion_equivalente(repo, tmp_path):
