@@ -1,17 +1,17 @@
 # B25 — Seguridad local: credenciales cifradas y sin telemetría
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 15
 CUBRE: NFR5
 PRUEBAS: P08
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
+INICIO: 2026-09-29
 CIERRE: —
-RAMA: —
+RAMA: feat/B25-seguridad-local
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -115,9 +115,30 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: `config.secretos` (B25, NFR5): credenciales de cada origen cifradas en local
+  con AES-256-GCM (dependencia `cryptography` de PyCA, sin criptografía propia), sobre
+  versionado `credencial.v1:` con nonce aleatorio — dos cifrados del mismo valor son
+  distintos — y clave local `INGESTA_CLAVE_CIFRADO` (AES-256 en hexadecimal, exigida
+  solo al guardar o leer credenciales; la app arranca sin ella).
+- Añadido: `Repositorio.guardar_credenciales`/`leer_credenciales`: cifrar antes de
+  escribir, solo el valor opaco en `origen.credenciales_ref` (sin migración nueva),
+  lectura únicamente bajo petición explícita con la clave, actualización atómica y
+  eliminación al guardar un valor vacío; origen inexistente con el `KeyError` estable
+  de siempre.
+- Seguridad: ausencia de texto claro demostrada por P08 (`tests/integracion/test_seguridad.py`)
+  sobre la SQLite temporal, su volcado y sus bytes, los logs, los mensajes y repr de
+  errores y el bundle exportado/importado (regresión añadida a `test_bundle.py`); cerco
+  de red real en el proceso de pruebas (socket, DNS y transporte no simulado) con cero
+  intentos salientes en el ciclo de vida completo; inventario AST mantenible: sin SDK
+  de telemetría/analítica y sin cliente HTTP fuera de SUB-fuentes; ninguna prueba de
+  B25 toca Internet, fuentes reales ni DNS; sin acceso a la instalación de B37/P11.
+- Impacto en comportamiento: ninguno visible salvo la nueva variable
+  `INGESTA_CLAVE_CIFRADO` (documentada en `.env.example` y definicion-tecnica §Configuración,
+  que ya la anunciaba); los conectores, el esquema y el contrato del bundle no cambian.
+- Atlas actualizado: generado · subsistemas/config · subsistemas/almacenamiento ·
+  INTERFACES API-config-secretos + API-almacenamiento-repositorio · CONTRATOS
+  CONTRACT-credenciales-locales + CONTRACT-sin-texto-claro-ni-telemetria ·
+  DEPENDENCIAS DEP-cryptography
 
 ## Notas
 
@@ -133,3 +154,23 @@ Veredicto: pendiente
   INTERFACES/CONTRATOS/DEPENDENCIAS y código/pruebas de composición, catálogo, bundle y red ·
   ⚠️ fricción: `credenciales_ref` existe pero aún no tiene API ni semántica de cifrado; el
   DoR la fija sin ampliar B25 a credenciales de destinos o a una política de red de producción
+- 2026-09-29 · Implementada en worktree aislado (`/Users/joseluis/Proyectos/ingesta-b25`,
+  desde origin/main @ 8b287a6) sin tocar la rama, la base ni la evidencia de B37/P11.
+  Diseño: AES-256-GCM con AAD que ata la versión; sobre `credencial.v1:<base64url>` con
+  byte de versión y nonce de 96 bits; serialización canónica JSON (claves ordenadas,
+  separadores compactos); clave AES-256 hex de 64 caracteres validada de forma cerrada,
+  sin derivación de contraseñas ni valor por defecto. `guardar_credenciales` cifra antes
+  de abrir la transacción: una clave inválida no escribe. Nota de interpretación para el
+  Validador: el criterio 2 se cumple entendiendo que el opaco vive ÚNICAMENTE en su
+  columna `credenciales_ref` (por diseño, criterio 1) y que volcados, logs, errores,
+  repr, salida y bundle no contienen texto claro, claves, tokens ni el cifrado completo —
+  así lo demuestran las pruebas (conteo de apariciones del opaco = 1 en base y volcado).
+  La huella abreviada (SHA-256, 12 hex) solo se usa en mensajes de fallo de aserción.
+  Pendiente para el Validador: la superficie pública de `Repositorio` creció
+  deliberadamente (`guardar_credenciales`, `leer_credenciales`; test_fachada_repositorio
+  actualizado). ⏱ proceso: 95 min · 📖 leídos: AGENTS/AGENTS.proyecto, rol Desarrollador,
+  ESTADO, B25 completa, atlas config/almacenamiento, INTERFACES, CONTRATOS, DEPENDENCIAS,
+  NFR5, P08, definicion-tecnica §Configuración, código de migraciones/modelos/_catalogo/
+  repositorio/composicion/config y pruebas de bundle/composición/fachada/red ·
+  ⚠️ fricción: gitleaks fija v8.21.2 y el binario del sistema era otro (se descargó el
+  fijado a `.cache/`); el resto sin fricción

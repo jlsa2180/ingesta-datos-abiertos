@@ -3,11 +3,11 @@
 ID: SUB-config
 RUTA: src/ingesta/config/
 ESTADO: produccion
-RESPONSABILIDAD: límites y umbrales de producto leídos y validados de la entidad Configuracion (NFR6), sin valores en duro; catálogos i18n es/en y resolución de idioma (NFR2, B23)
-DEPENDE-DE: ninguno (stdlib; el lector de claves de `Configuracion` se inyecta)
-USADO-POR: nucleo (programador B22), fuentes (el límite `tamano_maximo_fuente` llega inyectado a sus conectores, B13), almacenamiento lo consulta para `versiones_max`, web (B23 consume `i18n.texto`/`resolver_idioma` para toda cadena visible; nunca `almacenamiento`)
-PROBADO-POR: tests/unit/test_configuracion.py (P09), tests/unit/test_i18n.py (P05)
-DOCS: definicion-tecnica.md §Modelo de datos (Configuracion) y §Configuración, NFR2, NFR6, plan-pruebas.md (P05, P09)
+RESPONSABILIDAD: límites y umbrales de producto leídos y validados de la entidad Configuracion (NFR6), sin valores en duro; catálogos i18n es/en y resolución de idioma (NFR2, B23); desde B25, credenciales locales cifradas de forma autenticada (NFR5): serialización canónica, sobre versionado y clave explícita de INGESTA_CLAVE_CIFRADO
+DEPENDE-DE: ninguno (stdlib; el lector de claves de `Configuracion` se inyecta), DEP-cryptography (solo `secretos.py`: AES-256-GCM de PyCA)
+USADO-POR: nucleo (programador B22), fuentes (el límite `tamano_maximo_fuente` llega inyectado a sus conectores, B13), almacenamiento lo consulta para `versiones_max` y usa `secretos` al guardar/leer credenciales (B25), composición (`clave_cifrados` lee la variable del entorno, B25), web (B23 consume `i18n.texto`/`resolver_idioma` para toda cadena visible; nunca `almacenamiento`)
+PROBADO-POR: tests/unit/test_configuracion.py (P09), tests/unit/test_i18n.py (P05), tests/integracion/test_seguridad.py (P08, B25)
+DOCS: definicion-tecnica.md §Modelo de datos (Configuracion) y §Configuración, NFR2, NFR5, NFR6, plan-pruebas.md (P05, P08, P09)
 RIESGO: medio
 VERIFICADO: 2026-09-28
 
@@ -25,11 +25,22 @@ resuelve un texto y `i18n.resolver_idioma(solicitado)` aplica la regla determini
 idioma pedido si está soportado, si no `IDIOMA_POR_DEFECTO` = `"es"`) — nunca lanza por un
 idioma desconocido o ausente.
 
+Desde B25 también posee el **servicio de credenciales cifradas** (NFR5): `secretos.py`
+serializa credenciales de forma canónica (JSON con claves ordenadas y separadores
+compactos) y las cifra de forma autenticada (AES-256-GCM) en un sobre con versión de
+formato y nonce aleatorio; la clave llega SIEMPRE explícita (`leer_clave_cifrados` la
+valida desde el entorno dado: 64 caracteres hexadecimales) y el descifrado falla cerrado
+ante clave ausente o mal formada, clave distinta, valor alterado o formato/versión
+desconocidos, con errores estables que no incluyen material secreto. No hay derivación
+desde contraseñas, ni valor por defecto, ni rotación/recuperación.
+
 **No hace:** SQL (recibe un lector de claves, p. ej. `Repositorio.configuracion`: quien la usa
 inyecta el puerto); valores por defecto de negocio (una clave de `Configuracion` ausente es un
 error que la nombra); negociación de idioma por cabecera HTTP (la regla es explícita por
 parámetro, no `Accept-Language`); preferencias de usuario persistidas (`tema`, etc.: fuera de
-alcance de F01).
+alcance de F01); HTTP ni lectura del entorno por su cuenta en `secretos` (la composición le
+pasa `os.environ` o el entorno que quiera); llavero del sistema, KMS ni cifrado de la SQLite
+completa (no-objetivos de B25).
 
 ## Ficheros por papel
 
@@ -40,6 +51,7 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
 | Fachada (`__all__`) | `__init__.py` |
 | Tipos, lectura y validación de límites | `limites.py` (`ErrorConfiguracion`, `LimitesFrecuencia`, `entero_positivo`, `frecuencia_canonica`, `leer_*`, `validar_intervalo_frecuencia`) |
 | Catálogos i18n (B23) | `i18n/es.py`, `i18n/en.py` (`TEXTOS`), `i18n/__init__.py` (`texto`, `catalogo`, `resolver_idioma`, `ErrorTextoNoTraducido`, `IDIOMA_POR_DEFECTO`, `IDIOMAS_DISPONIBLES`) |
+| Credenciales cifradas (B25) | `secretos.py` (`VARIABLE_CLAVE_CIFRADO`, `VERSION_FORMATO`, `ErrorSecretos`, `ErrorClaveCifrados`, `ErrorCredencial`, `generar_clave`, `leer_clave_cifrados`, `cifrar_credenciales`, `descifrar_credenciales`) |
 
 ## Interfaces que expone
 
@@ -47,6 +59,7 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
 |---|---|---|
 | API-config-limites | lectura y validación de límites | [INTERFACES.md](../INTERFACES.md) |
 | API-config-i18n | catálogos y resolución de idioma | [INTERFACES.md](../INTERFACES.md) |
+| API-config-secretos | credenciales cifradas locales | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
@@ -56,6 +69,7 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
 | Cambiar la forma canónica del intervalo | `limites.py` (`entero_positivo`, `frecuencia_canonica`) | test_configuracion + test_programador | CONTRACT-programacion-persistente | frecuencias ya guardadas dejan de cuadrar |
 | Añadir un límite con unidades distintas | `limites.py` | test_configuracion | NFR6 | reutilizar `entero_positivo` con otro semántica sin nombrar la unidad |
 | Texto de UI nuevo o cambiado | `i18n/es.py` + `i18n/en.py` (misma clave en ambos) | test_i18n (P05) | P05 | clave solo en un idioma, plantilla con texto en duro |
+| Gestión de credenciales de un origen (B25) | `secretos.py` + `__init__.py` (fachada) + `composicion.py` (`clave_cifrados`) + `almacenamiento/repositorio.py` (guardar/leer) | test_seguridad (P08) | CONTRACT-credenciales-locales, CONTRACT-sin-texto-claro-ni-telemetria | subir VERSION_FORMATO sin soportar la anterior, filtrar material en un mensaje, clave por defecto o derivada, cifrado propio |
 
 ## Reglas locales
 
@@ -85,6 +99,17 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
   nunca lanza; un idioma ausente o no soportado cae siempre a `IDIOMA_POR_DEFECTO`
   (`"es"`). CONFIRMADO EN CÓDIGO (`i18n/__init__.py`), CONFIRMADO POR PRUEBA
   (`test_i18n.py::test_resolver_idioma_desconocido_o_ausente_cae_al_por_defecto`).
+- **Credenciales: clave explícita y cifrado autenticado versionado (B25):** `secretos`
+  no lee entorno por su cuenta (recibe el mapeo o nada) ni toca SQL/HTTP; la clave es
+  AES-256 en hexadecimal exacto (64 caracteres) o `ErrorClaveCifrados` — sin valor por
+  defecto ni derivación desde contraseñas; el sobre es `credencial.v1:<base64url>`
+  con byte de versión + nonce de 96 bits + GCM (dos cifrados del mismo valor difieren);
+  descifrar falla cerrado (`ErrorCredencial` con código estable: `credencial_formato`,
+  `credencial_version`, `credencial_autenticacion`) ante formato/versión desconocidos,
+  clave distinta o valor alterado, y ningún mensaje incluye clave, credencial, token o
+  cifrado completo. CONFIRMADO EN CÓDIGO (`secretos.py`), CONFIRMADO POR PRUEBA
+  (test_seguridad.py: redondeo, dos cifrados distintos, clave ausente/mal formada/
+  equivocada, valor alterado, formato y versión, errores sin material).
 
 ## Limitaciones conocidas
 

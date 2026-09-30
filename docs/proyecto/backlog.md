@@ -7,16 +7,17 @@
 
 —
 
-## En revisión (0/2)
+## En revisión (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | GLM 5.3 Flash | 2026-09-21 | 2026-09-29 | — |  |
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B37](tarjetas/B37-validar-p11-con-fuentes-reales-durante-una-semana.md) | Validar P11 con fuentes reales durante una semana | funcionalidad | F01 | O1, CE2 | P11 | — | 2026-09-29 | — | — |  |
-| [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | — | 2026-09-21 | — | — |  |
 
 ## Backlog (18)
 

@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B25** — Seguridad local: credenciales cifradas y sin telemetría · ronda 1
 
 ## Bloqueadas
 
@@ -19,7 +19,6 @@
 ## Siguientes en Listo
 
 - **B37** — Validar P11 con fuentes reales durante una semana · prioridad 13
-- **B25** — Seguridad local: credenciales cifradas y sin telemetría · prioridad 15
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 

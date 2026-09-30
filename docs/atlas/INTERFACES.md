@@ -25,6 +25,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | INTF-catalogo-origenes | `PuertoOrigenes` | protocolo | catalogo | experimental | [↓](#intf-catalogo-origenes) |
 | INTF-nucleo-despacho | `PuertoDespacho` | protocolo | nucleo | experimental | [↓](#intf-nucleo-despacho) |
 | API-config-i18n | `texto`/`catalogo`/`resolver_idioma` | funcion (módulo) | config | experimental | [↓](#api-config-i18n) |
+| API-config-secretos | credenciales cifradas locales (B25) | funcion (módulo) | config | experimental | [↓](#api-config-secretos) |
 | API-web-crear-app | `crear_app` | funcion | web | experimental | [↓](#api-web-crear-app) |
 | API-web-rutas-origenes | `GET/POST /origenes`, `GET /origenes/nuevo` | endpoints | web | experimental | [↓](#api-web-rutas-origenes) |
 | INTF-catalogo-ejecuciones | `PuertoEjecuciones` | protocolo | catalogo | experimental | [↓](#intf-catalogo-ejecuciones) |
@@ -40,20 +41,20 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ID: API-almacenamiento-repositorio
 - RUTA: src/ingesta/almacenamiento/repositorio.py:16
 - ESTADO: produccion
-- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo` con contexto del evento inicial, `cambiar_ruta_extraccion`, `historial_rutas_extraccion`, `origenes`, `cambiar_programacion`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`, `ejecuciones_de` de B24), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`) y `transaccion()`
-- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila y Configuracion. Internamente la clase se compone de los módulos privados `_catalogo.py` (destinos, carpetas, orígenes, campos e historial de rutas) y `_versiones.py` (`VersionDatos`/`EstadoFila`); esa partición no es API y puede cambiar sin aviso.
+- FIRMA: `Repositorio(ruta, *, reloj=None)` · métodos de catálogo (`crear_destino`, `crear_carpeta`, `crear_origen`, `crear_campo` con contexto del evento inicial, `cambiar_ruta_extraccion`, `historial_rutas_extraccion`, `origenes`, `cambiar_programacion`), ejecuciones (`iniciar_ejecucion`, `cerrar_ejecucion`, `ejecuciones_de` de B24), versiones y estado (`registrar_version`, `reemplazar_estado_fila`, `estado_fila`, `versiones`, `version_vigente`), configuración (`poner_configuracion`, `configuracion`, `versiones_max_de`), credenciales (`guardar_credenciales`, `leer_credenciales` de B25) y `transaccion()`
+- PROPOSITO: única puerta al plano de control SQLite (WAL): catálogo, ejecuciones, versiones, EstadoFila, Configuracion y credenciales cifradas de cada origen. Internamente la clase se compone de los módulos privados `_catalogo.py` (destinos, carpetas, orígenes, campos e historial de rutas) y `_versiones.py` (`VersionDatos`/`EstadoFila`); esa partición no es API y puede cambiar sin aviso.
 - ENTRADAS / SALIDAS: ruta de fichero SQLite y reloj inyectable; registros de `modelos.py` como salida (nunca filas crudas).
 - PRECONDICIONES: una instancia por proceso (edición monousuario); llamar `transaccion()` para escrituras coordinadas con el destino `sqlite_interna`.
-- ERRORES: `ValueError` en valores fuera de catálogo (p. ej. política de versiones) o límite sin configurar; `KeyError` si no existe la entidad.
-- EFECTOS: crea el fichero y aplica migraciones al instanciarse; escribe en SQLite en modo WAL.
+- ERRORES: `ValueError` en valores fuera de catálogo (p. ej. política de versiones) o límite sin configurar; `KeyError` si no existe la entidad; `ErrorClaveCifrados`/`ErrorCredencial` (config.secretos, códigos estables sin material secreto) al guardar o leer credenciales con una clave ausente, mal formada o distinta, o un valor opaco alterado.
+- EFECTOS: crea el fichero y aplica migraciones al instanciarse; escribe en SQLite en modo WAL; guardar credenciales cifra ANTES de escribir y persiste solo el valor opaco en `origen.credenciales_ref` (CONTRACT-credenciales-locales).
 - CONCURRENCIA: no segura entre procesos (monousuario); una conexión por instancia.
-- USADO-POR: nucleo (el ejecutor, vía `publicar_version` y consultas de estado; el programador B22 con `origenes`, `cambiar_programacion` y `configuracion`), web/B23; implementa INTF-catalogo-rutas-extraccion.
-- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py, test_historial_rutas.py, test_programador_persistente.py; tests/unit/test_fachada_repositorio.py fija la superficie pública
-- CONTRATOS: CONTRACT-esquema-versionado, CONTRACT-identificadores-sql
+- USADO-POR: nucleo (el ejecutor, vía `publicar_version` y consultas de estado; el programador B22 con `origenes`, `cambiar_programacion` y `configuracion`), web/B23; implementa INTF-catalogo-rutas-extraccion; B25 añade credenciales consumidas por quien las use (la composición aporta la clave de `INGESTA_CLAVE_CIFRADO`).
+- PROBADO-POR: tests/integracion/test_repositorio.py, test_transaccion.py, test_destinos.py, test_historial_rutas.py, test_programador_persistente.py, test_seguridad.py (credenciales, P08); tests/unit/test_fachada_repositorio.py fija la superficie pública
+- CONTRATOS: CONTRACT-esquema-versionado, CONTRACT-identificadores-sql, CONTRACT-credenciales-locales
 - COMPATIBILIDAD: el esquema solo evoluciona con migraciones; los registros de `modelos.py` son públicos pero añadiremos, no cambiaremos, campos.
 - NO-DEBE: exponerse SQL crudo fuera de `almacenamiento`; `nucleo` y `web` no importan `sqlite3`.
 - RIESGO: alto
-- VERIFICADO: 2026-09-24
+- VERIFICADO: 2026-09-29
 
 ### INTF-catalogo-rutas-extraccion
 
@@ -392,3 +393,22 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: incluir `credenciales_ref`, secretos, cadenas de conexión, `bd_externa`, ejecuciones, versiones, salud ni fechas operativas; hacer HTTP; programar trabajos; fusionar o sobrescribir conflictos; reescribir el historial de la instalación origen.
 - RIESGO: medio
 - VERIFICADO: 2026-09-28
+
+### API-config-secretos
+
+- ID: API-config-secretos
+- RUTA: src/ingesta/config/secretos.py:62
+- ESTADO: experimental
+- FIRMA: `generar_clave() -> str` (64 caracteres hexadecimales, aleatoriedad del sistema), `leer_clave_cifrados(entorno: Mapping[str,str] | None = None) -> bytes`, `cifrar_credenciales(credenciales: Mapping[str, Any], clave: bytes) -> str` (valor opaco `credencial.v1:<base64url>`), `descifrar_credenciales(valor_opaco: str, clave: bytes) -> dict` · errores `ErrorSecretos(ValueError)` con `codigo` estable, `ErrorClaveCifrados` (`clave_ausente`, `clave_mal_formada`) y `ErrorCredencial` (`credencial_formato`, `credencial_version`, `credencial_autenticacion`) · constantes `VARIABLE_CLAVE_CIFRADO = "INGESTA_CLAVE_CIFRADO"`, `VERSION_FORMATO = 1`
+- PROPOSITO: credenciales locales cifradas en reposo (NFR5, B25): serialización canónica (JSON compacto con claves ordenadas), cifrado autenticado AES-256-GCM con sobre versionado y nonce aleatorio, y descifrado que falla cerrado ante cualquier anomalía. Sin criptografía propia: la aporta DEP-cryptography (PyCA).
+- ENTRADAS / SALIDAS: credenciales como mapeo clave-valor JSON-serializable y la clave SIEMPRE explícita (bytes de 32); sale el valor opaco para `origen.credenciales_ref` o el mapeo descifrado. `leer_clave_cifrados` acepta el entorno a consultar (por defecto `os.environ`); `ingesta.composicion.clave_cifrados` es su punto de uso en la app.
+- PRECONDICIONES: la clave es AES-256 (32 bytes; desde el entorno, 64 caracteres hexadecimales exactos). No hay valor por defecto ni derivación desde contraseñas; la variable SOLO se exige al guardar o leer credenciales — la aplicación arranca sin ella (comprobado en P08).
+- ERRORES: `ErrorClaveCifrados` para clave ausente, no hexadecimal o de longitud equivocada; `ErrorCredencial` para mapeo no-JSON, formato/base64 inválido, versión de formato desconocida y autenticación fallida (clave distinta o valor alterado: indistinguibles por diseño). Los mensajes son constantes: nunca incluyen clave, credencial, token ni el cifrado completo.
+- EFECTOS: ninguno (funciones puras; el nonce aleatorio de cada cifrado garantiza que dos cifrados del mismo valor difieran).
+- USADO-POR: almacenamiento (`Repositorio.guardar_credenciales`/`leer_credenciales`, CONTRACT-credenciales-locales); composición (`clave_cifrados` lee `INGESTA_CLAVE_CIFRADO` perezosamente).
+- PROBADO-POR: tests/integracion/test_seguridad.py (P08: redondeo, cifrados distintos del mismo valor, clave ausente/mal formada/equivocada, valor alterado, formato y versión desconocidos, errores sin material secreto).
+- CONTRATOS: CONTRACT-credenciales-locales, CONTRACT-sin-texto-claro-ni-telemetria
+- COMPATIBILIDAD: el prefijo `credencial.v1:` y el byte de versión permiten añadir formatos futuros; subir `VERSION_FORMATO` exige seguir descifrando la v1 o migrar los datos (CONTRACT-credenciales-locales).
+- NO-DEBE: conocer SQL ni hacer HTTP; leer el entorno por su cuenta (quien la usa aporta `os.environ` u otro mapeo); derivar claves de contraseñas; implementar primitivas criptográficas propias; incluir material secreto en un mensaje de error.
+- RIESGO: alto
+- VERIFICADO: 2026-09-29
