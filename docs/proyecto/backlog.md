@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | GLM 5.3 Flash | 2026-09-21 | 2026-09-29 | — |  |
+—
 
 ## Listo (1/5)
 
@@ -42,7 +40,7 @@
 | [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (19)
+## Hecho (20)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -65,6 +63,7 @@
 | [B36](tarjetas/B36-robustecer-composicion-y-cierre-del-programador.md) | Robustecer composición y cierre del programador | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-09-27 | 2026-09-28 | 2026-09-28 | ✓ |
 | [B15](tarjetas/B15-exportacion-importacion-de-configuracion-de-origen.md) | Exportación/importación de configuración de orígenes | funcionalidad | F01 | O2 | — | GLM 5.3 Flash | 2026-09-18 | 2026-09-28 | 2026-09-29 | ✓ |
 | [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | P03, P05 | GLM 5.3 Flash | 2026-09-18 | 2026-09-29 | 2026-09-29 | ✓ |
+| [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | GLM 5.3 Flash | 2026-09-21 | 2026-09-29 | 2026-09-29 | ✓ |
 
 ## Histórico
 
