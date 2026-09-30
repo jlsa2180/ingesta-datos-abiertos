@@ -16,7 +16,7 @@ src/ingesta/almacenamiento/puerto_bundle.py	almacenamiento	codigo	276	Implementa
 src/ingesta/almacenamiento/puerto_carpetas.py	almacenamiento	codigo	177	Implementación de PuertoCarpetas (B16, INTF-catalogo-carpetas) sobre Repositorio: única
 src/ingesta/almacenamiento/puerto_ejecuciones.py	almacenamiento	codigo	62	Implementación de PuertoEjecuciones (B24, INTF-catalogo-ejecuciones) sobre Repositorio:
 src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	108	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
-src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	243	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
+src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	247	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	182	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
 src/ingesta/catalogo/__init__.py	catalogo	codigo	137	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/catalogo/_bundle_esquema.py	catalogo	codigo	365	Validación completa del esquema 1 del bundle (B15): estructura, tipos, valores
@@ -27,12 +27,12 @@ src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del hi
 src/ingesta/catalogo/origenes.py	catalogo	codigo	140	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
 src/ingesta/composicion.py	paquete	codigo	202	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
-src/ingesta/config/__init__.py	config	codigo	70	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
+src/ingesta/config/__init__.py	config	codigo	72	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
 src/ingesta/config/i18n/__init__.py	config	codigo	56	Catálogos i18n (NFR2): español e inglés con exactamente las mismas claves. Este paquete
 src/ingesta/config/i18n/en.py	config	codigo	136	English catalog of visible texts (NFR2). Any new key must also be added to `es.py`:
 src/ingesta/config/i18n/es.py	config	codigo	136	Catálogo de textos visibles en español (NFR2). Toda clave nueva debe añadirse también
 src/ingesta/config/limites.py	config	codigo	106	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
-src/ingesta/config/secretos.py	config	codigo	209	Credenciales cifradas en local (NFR5, B25): un servicio pequeño que serializa
+src/ingesta/config/secretos.py	config	codigo	261	Credenciales cifradas en local (NFR5, B25): un servicio pequeño que serializa
 src/ingesta/fuentes/__init__.py	fuentes	codigo	70	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	55	Helpers de celdas y del temporal del conector archivo: lo que CSV y XLSX
 src/ingesta/fuentes/_config.py	fuentes	codigo	298	Configuración declarativa del conector json_api: errores, protocolos y la validación
@@ -109,7 +109,7 @@ tests/integracion/test_programador_persistente.py	pruebas	prueba	342	Integració
 tests/integracion/test_puerto_carpetas.py	pruebas	prueba	281	Puerto de carpetas (B16) sobre SQLite real: profundidad mayor que dos, orden
 tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
-tests/integracion/test_seguridad.py	pruebas	prueba	880	Seguridad local (B25, P08): credenciales cifradas en reposo y ninguna petición
+tests/integracion/test_seguridad.py	pruebas	prueba	996	Seguridad local (B25, P08): credenciales cifradas en reposo y ninguna petición
 tests/integracion/test_tabla_html.py	pruebas	prueba	668	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/integracion/test_web.py	pruebas	prueba	484	Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre

@@ -27,12 +27,15 @@ idioma desconocido o ausente.
 
 Desde B25 también posee el **servicio de credenciales cifradas** (NFR5): `secretos.py`
 serializa credenciales de forma canónica y estricta (JSON con claves ordenadas y separadores
-compactos; claves de texto a cualquier profundidad, sin NaN/Infinity) y las cifra de forma
-autenticada (AES-256-GCM) en un sobre con versión de formato y nonce aleatorio; la clave
+compactos; claves de texto y únicas a cualquier profundidad, sin NaN/Infinity, sin estructuras
+circulares o demasiado profundas) y las cifra de forma autenticada (AES-256-GCM) en un sobre
+con versión de formato y nonce aleatorio; la clave
 llega SIEMPRE explícita (`leer_clave_cifrados` la valida desde el entorno dado: 64 caracteres
 hexadecimales) y el descifrado falla cerrado ante clave ausente o mal formada, clave distinta,
-valor alterado, base64 con caracteres ajenos al alfabeto, formato/versión desconocidos o un
-contenido autenticado que no es un objeto, con errores estables que no incluyen material
+valor alterado, un opaco que no es la forma canónica exacta de base64url (caracteres ajenos al
+alfabeto, alias con «+»/«/» o relleno alterado), formato/versión desconocidos, NaN/Infinity,
+claves repetidas o anidación extrema en el contenido autenticado, o un contenido autenticado
+que no es un objeto JSON canónico, con errores estables que no incluyen material
 secreto. No hay derivación desde contraseñas, ni valor por defecto, ni rotación/recuperación.
 
 **No hace:** SQL (recibe un lector de claves, p. ej. `Repositorio.configuracion`: quien la usa
@@ -103,14 +106,18 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
 - **Credenciales: clave explícita y cifrado autenticado versionado (B25):** `secretos`
   no lee entorno por su cuenta (recibe el mapeo o nada) ni toca SQL/HTTP; la clave es
   AES-256 en hexadecimal exacto (64 caracteres) o `ErrorClaveCifrados` — sin valor por
-  defecto ni derivación desde contraseñas; el sobre es `credencial.v1:<base64url>`
+  defecto ni derivación desde contraseñas; el sobre es `credencial.v1:<base64url>` en
+  su forma canónica exacta (recodificar el cuerpo debe devolverlo: se rechazan alias
+  «+»/«/» y rellenos no canónicos)
   con byte de versión + nonce de 96 bits + GCM (dos cifrados del mismo valor difieren);
   descifrar falla cerrado (`ErrorCredencial` con código estable: `credencial_formato`,
   `credencial_version`, `credencial_autenticacion`) ante formato/versión desconocidos,
-  clave distinta o valor alterado, y ningún mensaje incluye clave, credencial, token o
-  cifrado completo. CONFIRMADO EN CÓDIGO (`secretos.py`), CONFIRMADO POR PRUEBA
+  clave distinta o valor alterado, NaN/Infinity, claves repetidas o JSON demasiado
+  profundo en el contenido autenticado, y ningún mensaje incluye clave, credencial,
+  token o cifrado completo. CONFIRMADO EN CÓDIGO (`secretos.py`), CONFIRMADO POR PRUEBA
   (test_seguridad.py: redondeo, dos cifrados distintos, clave ausente/mal formada/
-  equivocada, valor alterado, formato y versión, errores sin material).
+  equivocada, valor alterado, forma canónica, NaN/claves repetidas/profundidad,
+  formato y versión, errores sin material).
 
 ## Limitaciones conocidas
 

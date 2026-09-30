@@ -260,19 +260,30 @@ Relevo para el Desarrollador: corregir el hallazgo 1 (BLOQUEANTE, base64 canóni
   eliminación solo con `None` o un mapeo vacío — los falsy de otro tipo (`[]`, `""`,
   `0`) se rechazan sin alterar lo guardado —; origen inexistente con el `KeyError`
   estable de siempre.
-- Seguridad: formato de credenciales estricto (base64url con alfabeto validado,
-  claves de texto a cualquier profundidad, sin NaN/Infinity, descifrado que exige un
-  objeto) y clave validada también al eliminar; `repr`/`str` de `OrigenRegistro` y
+- Seguridad: formato de credenciales estricto y CANÓNICO (el sobre solo vale en su
+  forma exacta de base64url: se rechazan los alias del alfabeto estándar —«+»/«/»— y
+  los rellenos no canónicos; claves de texto y únicas a cualquier profundidad, sin
+  NaN/Infinity ni estructuras circulares o demasiado profundas; descifrado simétrico
+  que exige un objeto JSON canónico y rechaza también NaN/Infinity, claves repetidas
+  y JSON demasiado profundo en un sobre autenticado) y clave validada en TODAS las
+  operaciones —también al eliminar y al leer orígenes sin credenciales (con clave
+  válida, esa lectura sigue devolviendo `None`)—; `repr`/`str` de `OrigenRegistro` y
   `DestinoRegistro` ocultan `credenciales_ref` (`field(repr=False)`).
 - Seguridad: ausencia de texto claro demostrada por P08 (`tests/integracion/test_seguridad.py`)
   sobre la SQLite temporal, su volcado y sus bytes, los logs, los mensajes y repr de
   errores y el bundle exportado/importado (regresión añadida a `test_bundle.py`); cerco
   de red real AUTOUSE en las pruebas de seguridad —conexión IPv4/IPv6, envío UDP/TCP
-  (`send`/`sendall`/`sendto`/`sendmsg`), `create_connection` y resolución DNS completa—
+  (`send`/`sendall`/`sendto`/`sendmsg`), `create_connection` y resolución DNS por
+  `socket`, con sus límites documentados (funciones DNS de `_socket`, métodos de la
+  clase base `_socket.socket` invocados evitando `socket.socket`, procesos hijo y
+  sockets `_socket.socket` directos)—
   con cero intentos salientes en el ciclo de vida completo y en una ingesta real
   simulada con respx contra la URL del origen; inventario AST (con `from X import Y`
-  resuelto y comparación por prefijo) y de dependencias (`[project].dependencies`
-  contrastada con DEPENDENCIAS.md): sin SDK de telemetría/analítica y sin cliente HTTP
+  resuelto y comparación por prefijo; no detecta imports dinámicos ni
+  `from X import *`, límite documentado: lo compensan la lista cerrada de
+  dependencias y el cerco de ejecución) y de dependencias (`[project].dependencies`
+  contrastada con DEPENDENCIAS.md por la fila `DEP-<nombre>`; una mención casual del
+  nombre no cuenta): sin SDK de telemetría/analítica y sin cliente HTTP
   fuera de SUB-fuentes; ninguna prueba de B25 toca Internet, fuentes reales ni DNS;
   sin acceso a la instalación de B37/P11.
 - Impacto en comportamiento: ninguno visible salvo la nueva variable
@@ -378,3 +389,59 @@ Relevo para el Desarrollador: corregir el hallazgo 1 (BLOQUEANTE, base64 canóni
   pyproject, fichas config/almacenamiento, fuente de asyncio (self-pipe) ·
   ⚠️ fricción: `make verificar` sin CI en worktree (caché del kit en `.git` fichero),
   evitable con `CI=1`; el resto sin fricción
+- 2026-09-29 · Corregidos los cinco hallazgos de la ronda 2 en la misma rama y en la
+  misma pasada (el BLOQUEANTE y los cuatro menores); las rondas 1 y 2 se conservan
+  íntegras y B25 sigue En revisión para la ronda 3, limitada al diff 16100ee..HEAD.
+  **1 (BLOQUEANTE, base64 canónico):** al descifrar, después de decodificar con
+  `validate=True`, se EXIGE la forma canónica — `urlsafe_b64encode(sobre)` debe
+  devolver exactamente el cuerpo recibido, o `ErrorCredencial("credencial_formato")` —:
+  ya no hay dos representaciones del mismo sobre. Regresiones nuevas: alias con
+  «+»/«/» sustituidos en un sobre válido (rechazado), relleno «=» alterado de forma no
+  canónica (rechazado), carácter ajeno al alfabeto (ya cubierto) y el sobre canónico
+  que SÍ descifra al valor original. Atlas exacto: «base64url estricto» pasó a
+  «forma canónica exacta» en CONTRACT-credenciales-locales, INTERFACES
+  (API-config-secretos: FIRMA/ERRORES/PROBADO-POR) y ficha config. **2 (menor, clave al
+  leer):** `leer_credenciales` valida la clave SIEMPRE —nueva `config.secretos.validar_clave`,
+  exportada por `ingesta.config`— también con `credenciales_ref` NULL: `None`,
+  `b"corta"` y `b"ab"*31` → `ErrorClaveCifrados`; con clave válida la lectura sigue
+  devolviendo `None` (semántica intacta). Contrato, INTERFACES (API-almacenamiento-repositorio)
+  y ficha almacenamiento precisados. **3 (menor, límites del cerco):** el docstring de
+  `cerco_red` y CONTRACT-sin-texto-claro-ni-telemetria (ENUNCIADO y fila del catálogo)
+  dicen ahora qué NO cubre: funciones DNS de la extensión `_socket`, métodos de la
+  clase base `_socket.socket` invocados evitando `socket.socket` (p. ej.
+  `socket.SocketType.sendto`), procesos hijo y sockets `_socket.socket` directos; se
+  retiró «resolución DNS completa» (queda «resolución DNS por `socket`») y se mantuvo
+  la cobertura real ya lograda. Sin sondas contra direcciones externas: los límites
+  citados son los reproducidos por el propio Validador en ronda 2. **4 (menor, JSON
+  autenticado estricto y errores estables):** el descifrado pasa a ser simétrico con
+  el cifrado: `parse_constant` rechaza NaN/Infinity y un `object_pairs_hook` rechaza
+  claves duplicadas (decisión: la forma canónica tiene claves únicas, así que un
+  sobre autenticado con duplicados no es representable por `cifrar` y se rechaza como
+  `credencial_formato`; límite documentado en el contrato); `RecursionError` se captura
+  al cifrar (estructura circular o demasiado profunda) y al descifrar (JSON
+  autenticado profundo) y se traduce a `ErrorCredencial` estable sin material secreto.
+  Pruebas dirigidas: NaN/Infinity en sobre autenticado, claves duplicadas, JSON
+  profundo autenticado, circular y profunda al cifrar. **5 (menor, inventario y
+  documentación):** el contraste con DEPENDENCIAS.md exige la fila `DEP-<nombre>`
+  (auxiliar `_dependencias_sin_fila` + prueba de regresión: una mención casual del
+  nombre ya no cuenta); los límites del inventario AST —no ve `importlib.import_module`,
+  `__import__` ni `from X import *`; la lista cerrada de dependencias y el cerco de
+  ejecución son las otras barreras; sin cobertura absoluta afirmada— quedan
+  documentados en el contrato y en el docstring de la prueba. Pruebas dirigidas:
+  test_seguridad + test_bundle → 76 aprobadas (69 antes; 7 nuevas); `CI=1 make
+  verificar test secretos` en verde (gitleaks sin fugas; los 2 avisos de los diarios
+  27 y 28/09 siguen siendo los preexistentes). Límites restantes (declarados, no
+  ocultos): el cerco no cubre `_socket` directo, clase base ni procesos hijo; el
+  inventario no cubre imports dinámicos ni star-imports ni dependencias transitivas
+  del lockfile; claves duplicadas al descifrar se rechazan (no se colapsan). Relevo
+  para el Validador (ronda 3, limitada al diff 16100ee..HEAD): base64 canónico —
+  recomprobar la sonda de la ronda 2 (alias «+»/«/» debe fallar con
+  `credencial_formato`)—, leer con clave inválida y credenciales_ref NULL, los cuatro
+  casos nuevos de RecursionError/NaN/duplicados, la fila `DEP-<nombre>` y el texto del
+  límite del cerco y del inventario. ⏱ proceso: 70 min · 📖 leídos: ronda 2 completa de
+  B25, secretos.py y repositorio.py completos, test_seguridad.py (cerco e inventario),
+  CONTRATOS, INTERFACES (ambas APIs), fichas config y almacenamiento, DEPENDENCIAS.md,
+  AGENTS/AGENTS.proyecto, rol Desarrollador · ⚠️ fricción: mi primera versión de la
+  prueba de relleno sustituía «=» por «A» y producía otro opaco CANÓNICO (fallaba en
+  autenticación, no en formato): el caso correcto es alterar los bits bajos del último
+  grupo («_») o romper la longitud de grupo; el resto sin fricción

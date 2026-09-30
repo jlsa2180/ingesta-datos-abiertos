@@ -25,7 +25,7 @@ CarpetaConsulta	clase	src/ingesta/catalogo/carpetas.py	31	catalogo
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	63	almacenamiento
 catalogo	funcion	src/ingesta/config/i18n/__init__.py	19	config
 celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	83	fuentes
-cifrar_credenciales	funcion	src/ingesta/config/secretos.py	85	config
+cifrar_credenciales	funcion	src/ingesta/config/secretos.py	95	config
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
 clave_cifrados	funcion	src/ingesta/composicion.py	58	paquete
 columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	77	almacenamiento
@@ -48,7 +48,7 @@ DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	66	nucleo
 DependenciasEjecucion	clase	src/ingesta/nucleo/programador.py	45	nucleo
-descifrar_credenciales	funcion	src/ingesta/config/secretos.py	104	config
+descifrar_credenciales	funcion	src/ingesta/config/secretos.py	114	config
 Despachador	clase	src/ingesta/nucleo/despachador.py	35	nucleo
 Destino	clase	src/ingesta/almacenamiento/destino.py	142	almacenamiento
 destino_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	214	almacenamiento
@@ -176,6 +176,7 @@ TrabajosApscheduler	clase	src/ingesta/nucleo/trabajos.py	42	nucleo
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	162	almacenamiento
 url_origenes	funcion	src/ingesta/web/ayudas.py	62	web
 url_robots	funcion	src/ingesta/fuentes/_robots.py	25	fuentes
+validar_clave	funcion	src/ingesta/config/secretos.py	85	config
 validar_configuracion	funcion	src/ingesta/fuentes/_config.py	97	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_archivo.py	57	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_ckan.py	96	fuentes

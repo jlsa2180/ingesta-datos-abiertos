@@ -15,7 +15,7 @@
 | pruebas | 0 | 64 |
 | web | 12 | 0 |
 
-Símbolos públicos: 193 · Dependencias internas: 2 · Relaciones prueba→código: 11
+Símbolos públicos: 194 · Dependencias internas: 2 · Relaciones prueba→código: 11
 
 ## Dependencias entre subsistemas
 
