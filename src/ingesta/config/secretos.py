@@ -113,7 +113,9 @@ def descifrar_credenciales(valor_opaco: str, clave: bytes) -> dict[str, Any]:
             "credencial_formato", "credenciales: el formato del valor opaco no es reconocido"
         )
     try:
-        sobre = base64.urlsafe_b64decode(valor_opaco[len(_PREFIJO) :])
+        # validación estricta del alfabeto: un opaco con caracteres ajenos a base64url
+        # se rechaza aunque sus bytes válidos decodifiquen a un sobre auténtico
+        sobre = base64.b64decode(valor_opaco[len(_PREFIJO) :], altchars=b"-_", validate=True)
     except (binascii.Error, ValueError) as error:
         raise ErrorCredencial(
             "credencial_formato", "credenciales: el formato del valor opaco no es reconocido"
@@ -137,18 +139,43 @@ def descifrar_credenciales(valor_opaco: str, clave: bytes) -> dict[str, Any]:
             "credencial_autenticacion",
             "credenciales: la autenticación falló (clave distinta o valor alterado)",
         ) from None
-    return json.loads(plano)
+    try:
+        credenciales = json.loads(plano)
+    except ValueError:
+        # el mensaje de json.loads puede citar el texto en claro: no se propaga
+        raise ErrorCredencial(
+            "credencial_formato",
+            "credenciales: el contenido descifrado no es un conjunto clave-valor",
+        ) from None
+    if not isinstance(credenciales, dict):
+        # un sobre autenticado con esta clave y AAD pero con lista, texto o número no
+        # es compatible con el tipo público (Mapping de credenciales)
+        raise ErrorCredencial(
+            "credencial_formato",
+            "credenciales: el contenido descifrado no es un conjunto clave-valor",
+        )
+    return credenciales
 
 
 def _serializar_canonico(credenciales: Mapping[str, Any]) -> bytes:
-    """La forma canónica del texto en claro: JSON compacto con claves ordenadas."""
+    """La forma canónica del texto en claro: JSON compacto con claves ordenadas.
+
+    Estricta por contrato: todas las claves (también en estructuras anidadas) deben ser
+    de texto — una clave no-str se convertiría en texto dentro de JSON y rompería la
+    ida y vuelta — y ``allow_nan=False`` rechaza NaN/Infinity, que no son JSON.
+    """
     if not isinstance(credenciales, Mapping):
         raise ErrorCredencial(
             "credencial_formato", "credenciales: se esperaba un conjunto clave-valor"
         )
+    _exigir_claves_str(credenciales)
     try:
         texto = json.dumps(
-            dict(credenciales), sort_keys=True, separators=(",", ":"), ensure_ascii=True
+            dict(credenciales),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
         )
     except (TypeError, ValueError) as error:
         # el mensaje del error de json puede incluir el tipo del valor: no se propaga
@@ -156,6 +183,20 @@ def _serializar_canonico(credenciales: Mapping[str, Any]) -> bytes:
             "credencial_formato", "credenciales: solo se admiten valores JSON"
         ) from error
     return texto.encode("utf-8")
+
+
+def _exigir_claves_str(valor: Any) -> None:
+    """Toda clave de todo mapeo, a cualquier profundidad, debe ser una cadena."""
+    if isinstance(valor, Mapping):
+        for clave, contenido in valor.items():
+            if not isinstance(clave, str):
+                raise ErrorCredencial(
+                    "credencial_formato", "credenciales: todas las claves deben ser de texto"
+                )
+            _exigir_claves_str(contenido)
+    elif isinstance(valor, (list, tuple)):
+        for elemento in valor:
+            _exigir_claves_str(elemento)
 
 
 def _aes_de(clave: bytes) -> AESGCM:

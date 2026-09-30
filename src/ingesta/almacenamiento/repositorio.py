@@ -198,16 +198,26 @@ class Repositorio(MixinCatalogo, MixinCarpetas, MixinVersiones):
     ) -> OrigenRegistro:
         """Cifra y persiste las credenciales de un origen existente (CONTRACT-credenciales-locales).
 
-        El cifrado ocurre ANTES de escribir: un fallo de clave deja la referencia como
-        estaba. En ``credenciales_ref`` solo entra el valor opaco (cifrado autenticado
-        con versión de formato); guardar un valor vacío (``None`` o un mapeo sin
-        entradas) elimina la referencia. Origen inexistente es un ``KeyError`` estable
-        sin secretos. La clave la aporta el llamador (la composición la lee de
-        ``INGESTA_CLAVE_CIFRADO``): aquí no hay lectura de entorno.
+        El cifrado ocurre ANTES de escribir: un fallo de clave o de valor deja la
+        referencia como estaba. En ``credenciales_ref`` solo entra el valor opaco
+        (cifrado autenticado con versión de formato); eliminar SOLO ocurre con ``None``
+        o un mapeo sin entradas — cualquier otro tipo, también los falsy como ``[]``,
+        ``""`` o ``0``, es un ``ErrorCredencial`` que no altera lo guardado. La clave se
+        exige y valida en todas las operaciones (también al eliminar): ausente o mal
+        formada falla con ``ErrorClaveCifrados`` sin escribir. Origen inexistente es un
+        ``KeyError`` estable sin secretos. La clave la aporta el llamador (la
+        composición la lee de ``INGESTA_CLAVE_CIFRADO``): aquí no hay lectura de entorno.
         """
-        valor_opaco = (
-            cifrar_credenciales(credenciales, clave) if credenciales else None
-        )  # cifrar antes de abrir la transacción: nada se escribe si la clave no vale
+        eliminar = credenciales is None or (isinstance(credenciales, Mapping) and not credenciales)
+        if eliminar:
+            # la clave se valida también al eliminar (mismo cierre que al guardar):
+            # el sobre que produce se descarta, la referencia pasa a NULL
+            cifrar_credenciales({}, clave)
+            valor_opaco = None
+        else:
+            # cifrar antes de abrir la transacción: nada se escribe si la clave o el
+            # valor no valen (ErrorClaveCifrados / ErrorCredencial de secretos)
+            valor_opaco = cifrar_credenciales(credenciales, clave)
         with self.transaccion():
             self._fila("origen", origen_id)  # KeyError si no existe: nada escrito aún
             self._conexion.execute(
