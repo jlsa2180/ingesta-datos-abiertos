@@ -200,17 +200,94 @@ def test_base64_con_caracteres_ajenos_al_alfabeto_se_rechaza(clave, credenciales
     assert capturado.value.codigo == "credencial_formato"
 
 
+def test_el_sobre_exige_su_forma_canonica_base64url(clave, credenciales):
+    """Forma canónica (CONTRACT-credenciales-locales): decodificar vale poco si
+    recodificar no devuelve el cuerpo recibido. Sustituir «-» por «+» y «_» por «/»
+    (alfabeto estándar) o alterar el relleno «=» produce OTRAS cadenas que decodifican
+    a un sobre distinto y se rechazan como formato; el canónico sigue descifrando."""
+    sobre = cifrar_credenciales(credenciales, clave)
+    cuerpo = sobre[len(PREFIJO) :]
+    for _ in range(50):  # un opaco real casi siempre trae «-» o «_»; lo aseguramos
+        if "-" in cuerpo or "_" in cuerpo:
+            break
+        sobre = cifrar_credenciales(credenciales, clave)
+        cuerpo = sobre[len(PREFIJO) :]
+    assert "-" in cuerpo or "_" in cuerpo
+    alias_estandar = PREFIJO + cuerpo.replace("-", "+").replace("_", "/")
+    # relleno no canónico: bits bajos del último grupo a 1 («_»); sin relleno real,
+    # un «=» extra rompe la longitud de grupo
+    relleno_alterado = PREFIJO + cuerpo[:-1] + "_" if "=" in cuerpo else PREFIJO + cuerpo + "="
+    for no_canonico in (alias_estandar, relleno_alterado):
+        assert no_canonico != sobre
+        with pytest.raises(ErrorCredencial) as capturado:
+            descifrar_credenciales(no_canonico, clave)
+        assert capturado.value.codigo == "credencial_formato"
+    # el sobre canónico, ese sí, descifra al valor original
+    assert descifrar_credenciales(sobre, clave) == credenciales
+
+
+def _sobre_autenticado(plano: bytes, clave: bytes) -> str:
+    """Fabrica un opaco autenticado con esta clave y AAD cuyo contenido en claro es el
+    dado: sirve para comprobar el descifrado contra contenidos que ``cifrar``
+    jamás produciría (no canónicos). Su texto no es un secreto."""
+    aad = f"ingesta-credenciales-v{VERSION_FORMATO}".encode("ascii")
+    nonce = os.urandom(12)
+    sobre = bytes([VERSION_FORMATO]) + nonce + AESGCM(clave).encrypt(nonce, plano, aad)
+    return PREFIJO + base64.urlsafe_b64encode(sobre).decode("ascii")
+
+
 def test_json_autenticado_que_no_es_un_objeto_falla_cerrado(clave):
     """Un sobre fabricado con esta misma clave y AAD pero cuyo contenido autenticado no
     es un objeto compatible (lista, texto, número, nulo) no se devuelve jamás."""
-    aad = f"ingesta-credenciales-v{VERSION_FORMATO}".encode("ascii")
     for plano in (b"[1, 2, 3]", b'"texto"', b"42", b"null"):
-        nonce = os.urandom(12)
-        sobre = bytes([VERSION_FORMATO]) + nonce + AESGCM(clave).encrypt(nonce, plano, aad)
-        opaco = PREFIJO + base64.urlsafe_b64encode(sobre).decode("ascii")
         with pytest.raises(ErrorCredencial) as capturado:
-            descifrar_credenciales(opaco, clave)
+            descifrar_credenciales(_sobre_autenticado(plano, clave), clave)
         assert capturado.value.codigo == "credencial_formato"
+
+
+def test_nan_e_infinito_en_un_sobre_autenticado_no_descifran(clave):
+    """El descifrado es simétrico con el cifrado: NaN/Infinity no se pueden cifrar y un
+    sobre autenticado fabricado a mano que los traiga tampoco se descifra (no es JSON
+    canónico)."""
+    for plano in (b'{"token": NaN}', b'{"token": Infinity}', b'{"token": -Infinity}'):
+        with pytest.raises(ErrorCredencial) as capturado:
+            descifrar_credenciales(_sobre_autenticado(plano, clave), clave)
+        assert capturado.value.codigo == "credencial_formato"
+
+
+def test_claves_duplicadas_en_un_sobre_autenticado_no_descifran(clave):
+    """La forma canónica tiene claves únicas: un objeto autenticado con claves repetidas
+    colapsaría a la última y nunca pudo salir de ``cifrar_credenciales``; se rechaza
+    como formato (límite decidido y documentado en el contrato)."""
+    with pytest.raises(ErrorCredencial) as capturado:
+        descifrar_credenciales(_sobre_autenticado(b'{"a": 1, "a": 2}', clave), clave)
+    assert capturado.value.codigo == "credencial_formato"
+
+
+def test_json_autenticado_demasiado_profundo_no_descifra(clave):
+    """Un JSON autenticado con anidación extrema agota la pila del analizador: se
+    traduce a ErrorCredencial estable, sin RecursionError ni material en el mensaje."""
+    profundo = b"[" * 4000 + b"]" * 4000
+    with pytest.raises(ErrorCredencial) as capturado:
+        descifrar_credenciales(_sobre_autenticado(profundo, clave), clave)
+    assert capturado.value.codigo == "credencial_formato"
+    assert "recursion" not in str(capturado.value).lower()
+
+
+def test_estructura_circular_o_demasiado_profunda_no_se_cifra(clave):
+    """Ni una estructura circular ni una anidación extensa se cifran: el recorrido de
+    claves o json agotan la pila y el fallo se traduce a ErrorCredencial estable."""
+    circular = {}
+    circular["yo"] = circular
+    profundo = actual = {}
+    for _ in range(5000):
+        actual["hijo"] = {}
+        actual = actual["hijo"]
+    for mala in (circular, profundo):
+        with pytest.raises(ErrorCredencial) as capturado:
+            cifrar_credenciales(mala, clave)
+        assert capturado.value.codigo == "credencial_formato"
+        assert "recursion" not in str(capturado.value).lower()
 
 
 def test_nan_infinito_y_claves_no_str_no_se_cifran(clave):
@@ -291,6 +368,19 @@ def test_leer_descifra_solo_con_clave_y_a_peticion(repo, clave, credenciales):
     with pytest.raises(ErrorCredencial):  # leer exige la clave correcta: el opaco no basta
         repo.leer_credenciales(origen.id, clave=bytes.fromhex(generar_clave()))
     repo.guardar_credenciales(origen.id, None, clave=clave)  # sin credenciales: None
+    assert repo.leer_credenciales(origen.id, clave=clave) is None
+
+
+def test_leer_sin_credenciales_tambien_valida_la_clave(repo, clave):
+    """CONTRACT-credenciales-locales: la clave se exige y valida en TODAS las
+    operaciones — también al leer un origen cuya credenciales_ref es NULL. Con clave
+    válida la lectura sigue devolviendo None (semántica intacta); ausente o mal
+    formada es ErrorClaveCifrados aunque no haya sobre que descifrar."""
+    origen = origen_simple(repo)
+    assert repo.leer_credenciales(origen.id, clave=clave) is None
+    for mala in (None, b"corta", b"ab" * 31):
+        with pytest.raises(ErrorClaveCifrados):
+            repo.leer_credenciales(origen.id, clave=mala)
     assert repo.leer_credenciales(origen.id, clave=clave) is None
 
 
@@ -511,17 +601,22 @@ def cerco_red(monkeypatch) -> CercoRed:
     Cubre la conexión TCP (``connect``/``connect_ex``, IPv4 e IPv6), el envío en
     familias de red (``send``/``sendall``/``sendto``/``sendmsg``: la telemetría UDP
     tipo statsd no necesita ``connect``), ``create_connection`` y la resolución DNS
-    (``getaddrinfo``, ``gethostbyname``, ``gethostbyname_ex``, ``gethostbyaddr``,
-    ``getnameinfo``). Un transporte HTTP no interceptado por respx (httpx accidental)
-    o un cliente asíncrono (``asyncio.open_connection``) descienden hasta estas mismas
-    funciones y hacen fallar la prueba.
+    por ``socket`` (``getaddrinfo``, ``gethostbyname``, ``gethostbyname_ex``,
+    ``gethostbyaddr``, ``getnameinfo``). Un transporte HTTP no interceptado por respx
+    (httpx accidental) o un cliente asíncrono (``asyncio.open_connection``) descienden
+    hasta estas mismas funciones y hacen fallar la prueba.
 
-    Límites documentados del cerco: los sockets fabricados por la vía interna
-    ``_socket.socket`` (extensión C, no parcheable) no quedan cubiertos, y los envíos
-    sobre familias NO de red (AF_UNIX, como el self-pipe interno de asyncio, que
-    ``call_soon_threadsafe`` usa para despertar el bucle) se delegan al original para
-    no romper la propia maquinaria de pruebas. El cerco pertenece SOLO al proceso de
-    pruebas: no bloquea los conectores legítimos en producción.
+    Límites documentados del cerco (lo que NO promete): las llamadas directas a las
+    funciones DNS de la extensión ``_socket`` (``_socket.getaddrinfo``,
+    ``_socket.gethostbyname``, …), los métodos de la clase base ``_socket.socket``
+    invocados evitando ``socket.socket`` (p. ej. ``socket.SocketType.sendto``) y los
+    procesos hijo quedan fuera — vías privadas o de bajo nivel que ningún SDK real
+    usa—; los sockets fabricados por la vía interna ``_socket.socket`` (extensión C,
+    no parcheable) tampoco, y los envíos sobre familias NO de red (AF_UNIX, como el
+    self-pipe interno de asyncio, que ``call_soon_threadsafe`` usa para despertar el
+    bucle) se delegan al original para no romper la propia maquinaria de pruebas. El
+    cerco pertenece SOLO al proceso de pruebas: no bloquea los conectores legítimos
+    en producción.
     """
     cerco = CercoRed()
     familias_de_red = (socket.AF_INET, socket.AF_INET6)
@@ -808,9 +903,23 @@ def _paquete_normalizado(requisito: str) -> str:
     return re.sub(r"[-_.]+", "-", nombre).lower()
 
 
+def _dependencias_sin_fila(nombres: list[str], texto_documentacion: str) -> list[str]:
+    """Las dependencias sin su fila ``DEP-<nombre>`` en el documento: la regla del
+    atlas exige el identificador específico, no una mención casual del nombre en
+    cualquier otra parte del texto."""
+    documento = texto_documentacion.lower()
+    return [nombre for nombre in nombres if f"dep-{nombre}" not in documento]
+
+
 def test_sin_sdk_de_telemetria_ni_cliente_http_fuera_de_fuentes():
     """Inventario AST mantenible: producción no trae SDK de telemetría, ni módulos de
-    red stdlib, ni clientes HTTP ajenos a httpx; httpx solo puede vivir en `fuentes`."""
+    red stdlib, ni clientes HTTP ajenos a httpx; httpx solo puede vivir en `fuentes`.
+
+    Límites documentados (CONTRACT-sin-texto-claro-ni-telemetria): el análisis AST no
+    detecta imports dinámicos (`importlib.import_module`, `__import__`) ni
+    `from X import *`; las otras barreras son la lista cerrada de
+    `[project].dependencies` de pyproject y el cerco de ejecución de este módulo.
+    No se afirma cobertura absoluta del inventario."""
     violaciones: list[str] = []
     for fichero in sorted(RAIZ_CODIGO.rglob("*.py")):
         relativo = fichero.relative_to(RAIZ_CODIGO).as_posix()
@@ -822,7 +931,7 @@ def test_las_dependencias_de_produccion_son_las_autorizadas_y_estan_documentadas
     """Criterio 6: el inventario cubre también las DEPENDENCIAS. ``[project].dependencies``
     de pyproject.toml es exactamente la lista autorizada — un SDK de telemetría o un
     cliente HTTP añadido allí sin importarse también se detecta — y cada una tiene su
-    fila en DEPENDENCIAS.md."""
+    fila ``DEP-<nombre>`` en DEPENDENCIAS.md."""
     pyproject = tomllib.loads(_PYPROJECT.read_text(encoding="utf-8"))
     nombres = [_paquete_normalizado(r) for r in pyproject["project"]["dependencies"]]
     assert set(nombres) == set(DEPENDENCIAS_PRODUCCION_PERMITIDAS), (
@@ -832,9 +941,16 @@ def test_las_dependencias_de_produccion_son_las_autorizadas_y_estan_documentadas
     prohibidos = {_paquete_normalizado(p) for p in (*SDKS_TELEMETRIA, *CLIENTES_HTTP_PROHIBIDOS)}
     colisiones = [nombre for nombre in nombres if nombre in prohibidos]
     assert colisiones == [], f"dependencias prohibidas en pyproject.toml: {colisiones}"
-    documentadas = _DEPENDENCIAS_MD.read_text(encoding="utf-8").lower()
-    sin_fila = [nombre for nombre in nombres if nombre not in documentadas]
-    assert sin_fila == [], f"sin fila en DEPENDENCIAS.md: {sin_fila}"
+    sin_fila = _dependencias_sin_fila(nombres, _DEPENDENCIAS_MD.read_text(encoding="utf-8"))
+    assert sin_fila == [], f"sin fila DEP-<nombre> en DEPENDENCIAS.md: {sin_fila}"
+
+
+def test_la_fila_de_documentacion_exige_el_identificador_dep_no_una_mencion():
+    """Regresión del contraste con DEPENDENCIAS.md: una mención del nombre en otra
+    parte del documento NO cuenta como documentación; la fila debe ser «DEP-<nombre>»."""
+    mencion_casual = "el paquete cryptography cifra las credenciales del origen"
+    assert _dependencias_sin_fila(["cryptography"], mencion_casual) == ["cryptography"]
+    assert _dependencias_sin_fila(["cryptography"], "| DEP-cryptography | … |") == []
 
 
 def test_el_inventario_detecta_cada_patron_de_elusion():
