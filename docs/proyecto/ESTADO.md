@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B25** — Seguridad local: credenciales cifradas y sin telemetría · ronda 1
+- —
 
 ## Bloqueadas
 
@@ -23,19 +23,20 @@
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
 - **B18** — Plan de la interfaz final
+- **B25** — Seguridad local: credenciales cifradas y sin telemetría
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 79 % / 14 % |
-| Semáforo (SPI) | 🟢 5.54 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-05 (-30 d) |
+| Avance F01 (trabajo / tiempo) | 83 % / 14 % |
+| Semáforo (SPI) | 🟢 5.83 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-04 (-31 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 41 % |
+| Retrabajo (tarjetas con >1 ronda) | 43 % |
 | Defectos abiertos | 0 |
 | Riesgos abiertos (altos) | 6 (3) |
 
