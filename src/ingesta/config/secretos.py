@@ -82,6 +82,16 @@ def leer_clave_cifrados(entorno: Mapping[str, str] | None = None) -> bytes:
     return bytes.fromhex(bruto)
 
 
+def validar_clave(clave: bytes) -> None:
+    """Exige una clave de credenciales utilizable (bytes de 32, AES-256).
+
+    La misma validación cerrada de ``cifrar_credenciales`` y ``descifrar_credenciales``,
+    expuesta para las operaciones que deben validar la clave aunque no tengan un sobre
+    entre manos (leer credenciales que no existen).
+    """
+    _aes_de(clave)
+
+
 def cifrar_credenciales(credenciales: Mapping[str, Any], clave: bytes) -> str:
     """Cifra autenticadamente las credenciales y devuelve el valor opaco para
     ``credenciales_ref``.
@@ -105,21 +115,32 @@ def descifrar_credenciales(valor_opaco: str, clave: bytes) -> dict[str, Any]:
     """Descifra el valor opaco de ``credenciales_ref`` y devuelve las credenciales.
 
     Falla cerrado con ``ErrorCredencial`` ante formato o versión desconocidos, valor
-    alterado o clave distinta; los mensajes no incluyen material secreto.
+    alterado o clave distinta; los mensajes no incluyen material secreto. El cuerpo
+    debe ser la forma canónica exacta de base64url que produce ``cifrar_credenciales``
+    y el contenido autenticado debe ser un objeto JSON canónico (sin NaN/Infinity,
+    sin claves repetidas y sin anidación extrema).
     """
     _aes_de(clave)  # una clave inválida falla antes de tocar el sobre
     if not isinstance(valor_opaco, str) or not valor_opaco.startswith(_PREFIJO):
         raise ErrorCredencial(
             "credencial_formato", "credenciales: el formato del valor opaco no es reconocido"
         )
+    cuerpo = valor_opaco[len(_PREFIJO) :]
     try:
         # validación estricta del alfabeto: un opaco con caracteres ajenos a base64url
         # se rechaza aunque sus bytes válidos decodifiquen a un sobre auténtico
-        sobre = base64.b64decode(valor_opaco[len(_PREFIJO) :], altchars=b"-_", validate=True)
+        sobre = base64.b64decode(cuerpo, altchars=b"-_", validate=True)
     except (binascii.Error, ValueError) as error:
         raise ErrorCredencial(
             "credencial_formato", "credenciales: el formato del valor opaco no es reconocido"
         ) from error
+    if base64.urlsafe_b64encode(sobre).decode("ascii") != cuerpo:
+        # forma canónica: decodificar también acepta «+»/«/» del alfabeto estándar y
+        # rellenos no canónicos; si recodificar no devuelve el cuerpo recibido, el
+        # opaco tiene otra representación y no es el valor que cifró este servicio
+        raise ErrorCredencial(
+            "credencial_formato", "credenciales: el formato del valor opaco no es reconocido"
+        )
     minimo = 1 + _LONGITUD_NONCE + _LONGITUD_ETIQUETA
     if len(sobre) < minimo:
         raise ErrorCredencial("credencial_formato", "credenciales: el valor opaco está incompleto")
@@ -140,21 +161,43 @@ def descifrar_credenciales(valor_opaco: str, clave: bytes) -> dict[str, Any]:
             "credenciales: la autenticación falló (clave distinta o valor alterado)",
         ) from None
     try:
-        credenciales = json.loads(plano)
-    except ValueError:
-        # el mensaje de json.loads puede citar el texto en claro: no se propaga
+        credenciales = json.loads(
+            plano,
+            parse_constant=_rechazar_constante_json,
+            object_pairs_hook=_objeto_canonico,
+        )
+    except (ValueError, RecursionError):
+        # el mensaje de json puede citar el texto en claro o la profundidad: no se
+        # propaga; RecursionError cubre un JSON autenticado demasiado profundo
         raise ErrorCredencial(
             "credencial_formato",
-            "credenciales: el contenido descifrado no es un conjunto clave-valor",
+            "credenciales: el contenido descifrado no es un objeto JSON canónico",
         ) from None
     if not isinstance(credenciales, dict):
         # un sobre autenticado con esta clave y AAD pero con lista, texto o número no
         # es compatible con el tipo público (Mapping de credenciales)
         raise ErrorCredencial(
             "credencial_formato",
-            "credenciales: el contenido descifrado no es un conjunto clave-valor",
+            "credenciales: el contenido descifrado no es un objeto JSON canónico",
         )
     return credenciales
+
+
+def _rechazar_constante_json(literal: str) -> None:
+    """``parse_constant`` de json: NaN/Infinity no son JSON y la forma canónica no los
+    produce; un sobre autenticado que los traiga no se descifra (simetría con el
+    cifrado, que los rechaza con ``allow_nan=False``)."""
+    raise ValueError(literal)
+
+
+def _objeto_canonico(pares: list[tuple[str, Any]]) -> dict[str, Any]:
+    """``object_pairs_hook`` de json: la forma canónica tiene claves únicas y de texto;
+    un objeto autenticado con claves repetidas colapsaría a la última en un ``dict``
+    y nunca pudo salir de ``cifrar_credenciales``, así que se rechaza."""
+    objeto = dict(pares)
+    if len(objeto) != len(pares):
+        raise ValueError("claves repetidas")
+    return objeto
 
 
 def _serializar_canonico(credenciales: Mapping[str, Any]) -> bytes:
@@ -168,8 +211,8 @@ def _serializar_canonico(credenciales: Mapping[str, Any]) -> bytes:
         raise ErrorCredencial(
             "credencial_formato", "credenciales: se esperaba un conjunto clave-valor"
         )
-    _exigir_claves_str(credenciales)
     try:
+        _exigir_claves_str(credenciales)
         texto = json.dumps(
             dict(credenciales),
             sort_keys=True,
@@ -177,11 +220,20 @@ def _serializar_canonico(credenciales: Mapping[str, Any]) -> bytes:
             ensure_ascii=True,
             allow_nan=False,
         )
+    except ErrorCredencial:
+        raise  # claves no-texto: ya es el error estable del contrato
     except (TypeError, ValueError) as error:
         # el mensaje del error de json puede incluir el tipo del valor: no se propaga
         raise ErrorCredencial(
             "credencial_formato", "credenciales: solo se admiten valores JSON"
         ) from error
+    except RecursionError:
+        # una estructura circular o demasiado profunda agota la pila en el recorrido
+        # de claves o en el propio json: fallo estable, sin material en el mensaje
+        raise ErrorCredencial(
+            "credencial_formato",
+            "credenciales: la estructura es demasiado profunda o circular",
+        ) from None
     return texto.encode("utf-8")
 
 

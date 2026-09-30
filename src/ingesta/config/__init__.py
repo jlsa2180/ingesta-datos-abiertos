@@ -37,6 +37,7 @@ from .secretos import (
     descifrar_credenciales,
     generar_clave,
     leer_clave_cifrados,
+    validar_clave,
 )
 
 __all__ = [
@@ -66,5 +67,6 @@ __all__ = [
     "leer_tamano_maximo_fuente",
     "resolver_idioma",
     "texto",
+    "validar_clave",
     "validar_intervalo_frecuencia",
 ]

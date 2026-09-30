@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ingesta.catalogo import FILTRO_EN_CURSO
-from ingesta.config import cifrar_credenciales, descifrar_credenciales
+from ingesta.config import cifrar_credenciales, descifrar_credenciales, validar_clave
 
 from ._carpetas import MixinCarpetas
 from ._catalogo import MixinCatalogo, _nuevo_id
@@ -229,15 +229,19 @@ class Repositorio(MixinCatalogo, MixinCarpetas, MixinVersiones):
     def leer_credenciales(self, origen_id: str, *, clave: bytes) -> dict[str, Any] | None:
         """Descifra las credenciales del origen, SOLO bajo petición explícita con su clave.
 
-        Devuelve ``None`` si el origen no tiene credenciales guardadas. Ni el listado
-        ni ``origen()`` descifran nunca: exponen únicamente el valor opaco. Origen
-        inexistente es el mismo ``KeyError`` estable que el resto del catálogo.
+        Devuelve ``None`` si el origen no tiene credenciales guardadas; la clave se
+        valida SIEMPRE — también en esa lectura vacía, como el resto de operaciones
+        (CONTRACT-credenciales-locales): ausente o mal formada es ``ErrorClaveCifrados``
+        aunque no haya sobre que descifrar. Ni el listado ni ``origen()`` descifran
+        nunca: exponen únicamente el valor opaco. Origen inexistente es el mismo
+        ``KeyError`` estable que el resto del catálogo.
         """
         fila = self._conexion.execute(
             "SELECT credenciales_ref FROM origen WHERE id = ?", (origen_id,)
         ).fetchone()
         if fila is None:
             raise KeyError(f"No existe origen {origen_id!r}")
+        validar_clave(clave)
         if fila["credenciales_ref"] is None:
             return None
         return descifrar_credenciales(fila["credenciales_ref"], clave)
