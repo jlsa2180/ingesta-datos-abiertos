@@ -180,22 +180,32 @@ Veredicto: CAMBIOS
 - Añadido: `Repositorio.guardar_credenciales`/`leer_credenciales`: cifrar antes de
   escribir, solo el valor opaco en `origen.credenciales_ref` (sin migración nueva),
   lectura únicamente bajo petición explícita con la clave, actualización atómica y
-  eliminación al guardar un valor vacío; origen inexistente con el `KeyError` estable
-  de siempre.
+  eliminación solo con `None` o un mapeo vacío — los falsy de otro tipo (`[]`, `""`,
+  `0`) se rechazan sin alterar lo guardado —; origen inexistente con el `KeyError`
+  estable de siempre.
+- Seguridad: formato de credenciales estricto (base64url con alfabeto validado,
+  claves de texto a cualquier profundidad, sin NaN/Infinity, descifrado que exige un
+  objeto) y clave validada también al eliminar; `repr`/`str` de `OrigenRegistro` y
+  `DestinoRegistro` ocultan `credenciales_ref` (`field(repr=False)`).
 - Seguridad: ausencia de texto claro demostrada por P08 (`tests/integracion/test_seguridad.py`)
   sobre la SQLite temporal, su volcado y sus bytes, los logs, los mensajes y repr de
   errores y el bundle exportado/importado (regresión añadida a `test_bundle.py`); cerco
-  de red real en el proceso de pruebas (socket, DNS y transporte no simulado) con cero
-  intentos salientes en el ciclo de vida completo; inventario AST mantenible: sin SDK
-  de telemetría/analítica y sin cliente HTTP fuera de SUB-fuentes; ninguna prueba de
-  B25 toca Internet, fuentes reales ni DNS; sin acceso a la instalación de B37/P11.
+  de red real AUTOUSE en las pruebas de seguridad —conexión IPv4/IPv6, envío UDP/TCP
+  (`send`/`sendall`/`sendto`/`sendmsg`), `create_connection` y resolución DNS completa—
+  con cero intentos salientes en el ciclo de vida completo y en una ingesta real
+  simulada con respx contra la URL del origen; inventario AST (con `from X import Y`
+  resuelto y comparación por prefijo) y de dependencias (`[project].dependencies`
+  contrastada con DEPENDENCIAS.md): sin SDK de telemetría/analítica y sin cliente HTTP
+  fuera de SUB-fuentes; ninguna prueba de B25 toca Internet, fuentes reales ni DNS;
+  sin acceso a la instalación de B37/P11.
 - Impacto en comportamiento: ninguno visible salvo la nueva variable
   `INGESTA_CLAVE_CIFRADO` (documentada en `.env.example` y definicion-tecnica §Configuración,
   que ya la anunciaba); los conectores, el esquema y el contrato del bundle no cambian.
 - Atlas actualizado: generado · subsistemas/config · subsistemas/almacenamiento ·
   INTERFACES API-config-secretos + API-almacenamiento-repositorio · CONTRATOS
   CONTRACT-credenciales-locales + CONTRACT-sin-texto-claro-ni-telemetria ·
-  DEPENDENCIAS DEP-cryptography
+  DEPENDENCIAS DEP-cryptography (+ filas que faltaban del stack D2: fastapi,
+  uvicorn, jinja2, duckdb, que el inventario de dependencias exige documentadas)
 
 ## Notas
 
@@ -231,3 +241,63 @@ Veredicto: CAMBIOS
   repositorio/composicion/config y pruebas de bundle/composición/fachada/red ·
   ⚠️ fricción: gitleaks fija v8.21.2 y el binario del sistema era otro (se descargó el
   fijado a `.cache/`); el resto sin fricción
+- 2026-09-29 · Corregidos los seis hallazgos de la ronda 1 en la misma rama, sin ampliar
+  alcance; B25 sigue En revisión para la ronda 2. **1 (BLOQUEANTE, cerco):** fixture
+  `cerco_red` AUTOUSE en todo test_seguridad.py; bloquea además `send`/`sendall`/
+  `sendto`/`sendmsg` en familias de red (la telemetría UDP tipo statsd no necesita
+  `connect`), `gethostbyname_ex`, `gethostbyaddr` y `getnameinfo`; prueba adversarial
+  parametrizada con 15 vías (TCP IPv4/IPv6, `connect_ex`, datagrama y flujo,
+  `create_connection`, DNS completo, httpx y `asyncio.open_connection`): cada una falla
+  cerrado y queda registrada como intento. Límites DOCUMENTADOS en el contrato: sockets
+  creados por la vía interna `_socket.socket` (extensión C, no parcheable) y envíos
+  AF_UNIX (el self-pipe interno de asyncio se delega al original capturado antes de
+  parchear: sondeado aparte, bloquearlo rompería `call_soon_threadsafe` y el propio
+  TestClient). **2 (BLOQUEANTE, inventario):** nueva prueba que lee
+  `[project].dependencies` y exige exactamente la lista cerrada autorizada, contrastada
+  con DEPENDENCIAS.md (añadidas las filas que faltaban del stack D2: fastapi, uvicorn,
+  jinja2, duckdb — esta última declarada y aún sin uso, documentada como tal);
+  `_modulos_de` resuelve `from X import Y` como `X.Y` y las reglas comparan por prefijo
+  (`import httpx.submodulo` cuenta como httpx); denylist ampliada con clientes HTTP
+  (requests, urllib3, aiohttp, httpcore, websockets, websocket, pycurl, httplib2,
+  grequests) prohibidos en TODA la producción y stdlib extra (telnetlib, xmlrpc.client);
+  pruebas negativas: cada elusión de la ronda 1 (`from urllib import request`, `from
+  http import client`, cada cliente, `httpx.submodulo`, `sentry_sdk` y requisitos de
+  pyproject como `sentry-sdk>=2.0`) queda detectada. Sin dependencias nuevas. **3
+  (menor, repr):** `field(repr=False)` en `credenciales_ref` de `OrigenRegistro` y
+  `DestinoRegistro` + prueba de regresión (repr/str sin opaco); las aserciones de
+  ausencia de secretos de test_seguridad y test_bundle llevan mensajes con la huella
+  (ahora compartida en `ayudas.huella_opaca`) para que un fallo de pytest no imprima
+  canarios ni volcados. **4 (menor, criterio 7):** el contrato cita ahora las pruebas
+  respx de los cuatro conectores (solo la URL simulada; robots.txt del mismo origen en
+  tabla_html) y añade una prueba propia bajo cerco: una ingesta real (`ejecutar_ingesta`,
+  archivo_csv) contra una URL canaria toca EXACTAMENTE esa URL y el cerco no registra
+  nada. **5 (menor, tipos):** eliminar SOLO con `None` o mapeo vacío; `[]`, `""`, `0`,
+  "texto", 42 y `frozenset()` se rechazan con `ErrorCredencial` sin alterar lo guardado;
+  la clave se exige y valida en TODAS las operaciones, también al eliminar
+  (`ErrorClaveCifrados` sin escribir). **6 (menor, formato):** `allow_nan=False`, claves
+  str exigidas a cualquier profundidad, base64 con `validate=True` (carácter ajeno →
+  `credencial_formato`) y descifrado que exige un objeto (JSON autenticado que no lo es,
+  fabricado con la misma clave y AAD, falla cerrado); AES-256-GCM, sobre versionado,
+  nonce aleatorio y errores estables sin cambios. Documentación precisada: CONTRATOS
+  (rutas exactas y límites del cerco, semántica de tipos, respx de conectores),
+  INTERFACES (errores), fichas config y almacenamiento; atlas regenerado. Pruebas:
+  test_seguridad + test_bundle 69 aprobadas (45 antes); `CI=1 make verificar test
+  secretos` en verde (820 pruebas, 98 % de cobertura, gitleaks sin fugas; los 2 avisos
+  de los diarios 27 y 28/09 son los preexistentes). Riesgos restantes: el cerco no
+  cubre sockets `_socket.socket` directos (documentado); el inventario de dependencias
+  mira `pyproject.toml` y los imports, no el lockfile (un cliente HTTP TRANSITIVO de una
+  dependencia autorizada no se detecta); la ingesta bajo cerco cubre `archivo_csv` — el
+  resto de conectores sigue avalado por sus pruebas respx propias, ahora citadas en el
+  contrato. Nota operativa: `make verificar` SIN `CI=1` falla en este worktree porque
+  el chequeo de versión del kit escribe su caché dentro de `.git` (fichero en worktrees,
+  kit-managed, fuera de alcance de B25); con `CI=1` —como pide la tarjeta— está verde.
+  Relevo para el Validador (Claude): repetir la sonda del round 1 contra el cerco nuevo
+  (UDP `sendto`, `getnameinfo`, `gethostbyname_ex`, `gethostbyaddr`: debe fallar y
+  registrarse); releer CONTRACT-sin-texto-claro-ni-telemetria, que ahora delimita con
+  precisión qué cubre y qué no; comprobar la prueba de dependencias introduciendo un
+  requisito prohibido en una copia de pyproject. ⏱ proceso: 150 min · 📖 leídos: ronda 1
+  de B25, test_seguridad/test_bundle completos, secretos.py, repositorio.py, modelos.py,
+  composicion/ejecutor, ayudas de integración, CONTRATOS, INTERFACES, DEPENDENCIAS.md,
+  pyproject, fichas config/almacenamiento, fuente de asyncio (self-pipe) ·
+  ⚠️ fricción: `make verificar` sin CI en worktree (caché del kit en `.git` fichero),
+  evitable con `CI=1`; el resto sin fricción

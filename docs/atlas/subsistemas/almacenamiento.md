@@ -183,17 +183,21 @@ importan fuera del subsistema.
   (`puerto_carpetas.py`), CONFIRMADO POR PRUEBA (test_puerto_carpetas.py, incluida la
   inyección de fallo antes del DELETE que comprueba el rollback).
 - `guardar_credenciales`/`leer_credenciales` (B25, CONTRACT-credenciales-locales): el
-  cifrado ocurre ANTES de abrir la transacción (una clave inválida no escribe nada);
-  en `origen.credenciales_ref` solo entra el valor opaco de `config.secretos`
-  (`credencial.v1:<base64url>`, nunca texto claro) y guardar un valor vacío (`None` o
-  mapeo sin entradas) pone la columna a NULL. La lectura SOLO ocurre en
-  `leer_credenciales` con la clave explícita: ni `origen()` ni `origenes()` ni el
-  bundle descifran nunca. Origen inexistente es el `KeyError` estable de siempre.
-  No hay migración nueva: la columna ya existía en la migración 1. CONFIRMADO EN
-  CÓDIGO (`repositorio.py`), CONFIRMADO POR PRUEBA (test_seguridad.py: opaco único en
-  base y volcado, lectura solo con clave, actualización que inaccesibiliza el valor
-  anterior, eliminación por vacío, KeyError sin secretos; test_bundle.py: el origen
-  con credenciales se exporta e importa sin ningún secreto).
+  cifrado ocurre ANTES de abrir la transacción (una clave inválida o un valor de tipo
+  no admitido no escriben nada); en `origen.credenciales_ref` solo entra el valor opaco
+  de `config.secretos` (`credencial.v1:<base64url>`, nunca texto claro) y eliminar SOLO
+  ocurre guardando `None` o un mapeo sin entradas — cualquier otro tipo, también los
+  falsy como `[]`, `""` o `0`, se rechaza con `ErrorCredencial` sin alterar lo guardado
+  —, con la clave exigida y validada en todas las operaciones, también al eliminar. El
+  `repr`/`str` de `OrigenRegistro` y `DestinoRegistro` ocultan el opaco
+  (`field(repr=False)`). La lectura SOLO ocurre en `leer_credenciales` con la clave
+  explícita: ni `origen()` ni `origenes()` ni el bundle descifran nunca. Origen
+  inexistente es el `KeyError` estable de siempre. No hay migración nueva: la columna
+  ya existía en la migración 1. CONFIRMADO EN CÓDIGO (`repositorio.py`, `modelos.py`),
+  CONFIRMADO POR PRUEBA (test_seguridad.py: opaco único en base y volcado, lectura solo
+  con clave, actualización que inaccesibiliza el valor anterior, falsy de otro tipo
+  rechazados, eliminar exige clave válida, repr sin opaco, KeyError sin secretos;
+  test_bundle.py: el origen con credenciales se exporta e importa sin ningún secreto).
 - `RepositorioBundle` (B15) implementa `PuertoBundle` con la misma conexión nueva por
   llamada. `exportar` copia lo exportable (nunca `credenciales_ref`, `ultimo_error`,
   fechas ni el destino interno como algo más que su tipo lógico) y AUTOVALIDA la salida

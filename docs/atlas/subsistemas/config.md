@@ -26,13 +26,14 @@ idioma pedido si está soportado, si no `IDIOMA_POR_DEFECTO` = `"es"`) — nunca
 idioma desconocido o ausente.
 
 Desde B25 también posee el **servicio de credenciales cifradas** (NFR5): `secretos.py`
-serializa credenciales de forma canónica (JSON con claves ordenadas y separadores
-compactos) y las cifra de forma autenticada (AES-256-GCM) en un sobre con versión de
-formato y nonce aleatorio; la clave llega SIEMPRE explícita (`leer_clave_cifrados` la
-valida desde el entorno dado: 64 caracteres hexadecimales) y el descifrado falla cerrado
-ante clave ausente o mal formada, clave distinta, valor alterado o formato/versión
-desconocidos, con errores estables que no incluyen material secreto. No hay derivación
-desde contraseñas, ni valor por defecto, ni rotación/recuperación.
+serializa credenciales de forma canónica y estricta (JSON con claves ordenadas y separadores
+compactos; claves de texto a cualquier profundidad, sin NaN/Infinity) y las cifra de forma
+autenticada (AES-256-GCM) en un sobre con versión de formato y nonce aleatorio; la clave
+llega SIEMPRE explícita (`leer_clave_cifrados` la valida desde el entorno dado: 64 caracteres
+hexadecimales) y el descifrado falla cerrado ante clave ausente o mal formada, clave distinta,
+valor alterado, base64 con caracteres ajenos al alfabeto, formato/versión desconocidos o un
+contenido autenticado que no es un objeto, con errores estables que no incluyen material
+secreto. No hay derivación desde contraseñas, ni valor por defecto, ni rotación/recuperación.
 
 **No hace:** SQL (recibe un lector de claves, p. ej. `Repositorio.configuracion`: quien la usa
 inyecta el puerto); valores por defecto de negocio (una clave de `Configuracion` ausente es un
