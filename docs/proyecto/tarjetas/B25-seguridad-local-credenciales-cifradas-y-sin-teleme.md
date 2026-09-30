@@ -244,6 +244,62 @@ Relevo para el Desarrollador: corregir el hallazgo 1 (BLOQUEANTE, base64 canóni
   loopback; el agente no debe sondear vías sin cerco fuera de 127.0.0.1
 ```
 
+```
+Ronda 3 · Revisor: Validador · Claude Sonnet 5.5 (distinto del Desarrollador)   Modo: completa (seguridad)
+Commit/rama revisada: 4ae01d2 en feat/B25-seguridad-local (correcciones fdcb052..4ae01d2; coherencia con el diff completo 8b287a6..4ae01d2)
+Verificación (reproducida de forma independiente): test_seguridad + test_bundle → 76 aprobadas; CI=1 make verificar test secretos →
+  0 errores y los 2 avisos antiguos (diarios 27 y 28/09), ATLAS OK, 827 pruebas, cobertura 98 % (secretos.py 100 %), gitleaks v8.21.2
+  sin fugas en el historial. Cifras comunicadas por el Desarrollador reproducidas. El diff completo no toca migraciones, fuentes/,
+  fixtures, docs/proceso, scripts ni kit; ESTADO/backlog solo reflejan el tablero de B25; no se escribió APROBADO. No se accedió a
+  ningún recurso de B37. Sondas propias fuera del repo (ya eliminadas), efímeras y, las de red, solo contra 127.0.0.1/::1/localhost.
+Cierre de los cinco hallazgos de la ronda 2:
+  1 Base64url — CERRADO. Sobre canónico descifra y roundtrip correcto (4 estructuras, incluidos Unicode, enteros grandes y surrogates).
+    Con «-»/«_» sustituidos por «+»/«/», solo «-»→«+», relleno «=» quitado o añadido («=», «==»), bits bajos del último grupo alterados
+    (3 variantes) y caracteres ajenos (* espacio \n é \x00 U+200B % . \t, en medio y al final) → todos ErrorCredencial("credencial_formato").
+    Código (recodificación exigida, secretos.py:137), CONTRATOS, INTERFACES (FIRMA/ERRORES/PROBADO-POR), ficha config y docstring
+    describen la misma regla («forma canónica exacta de base64url»).
+  2 Clave al leer — CERRADO. Origen sin credenciales: None, b"corta", 31 y 33 bytes, str y memoryview → ErrorClaveCifrados
+    (clave_mal_formada); clave válida o bytearray de 32 → None. Mismo resultado en un origen con credenciales. 0 escrituras en la
+    conexión durante las lecturas y credenciales_ref intacta; ni la clave ni el canario aparecen en los mensajes.
+  3 Cerco — CERRADO. Docstring y CONTRACT ya no dicen «resolución DNS completa» (dicen «por `socket`») y listan como fuera de cobertura las
+    funciones DNS de `_socket`, los métodos de la clase base y los procesos hijo, más `_socket.socket` directo y AF_UNIX. Sonda en loopback
+    con la propia fixture: sendto, connect, connect_ex, sendmsg, create_connection, getaddrinfo, gethostbyname(_ex), gethostbyaddr,
+    getnameinfo y UDP IPv6 → bloqueadas y registradas (1 intento cada una); `socket.SocketType.sendto`, `_socket.getaddrinfo/gethostbyname`,
+    `_socket.socket` directo y un subproceso NO se bloquean, exactamente como declara el contrato (el límite es exacto, ni más ni menos).
+  4 JSON autenticado — CERRADO. Sobres forjados con la misma clave y AAD: NaN, Infinity, -Infinity, claves duplicadas (también anidadas),
+    100 000 niveles de dict y de lista, lista/str/null en la raíz, JSON truncado y UTF-8 inválido → ErrorCredencial("credencial_formato"),
+    sin RecursionError; el mensaje y la cadena de excepciones no filtran el canario. Al cifrar: dict/lista circular, 100 000 niveles,
+    NaN, inf y claves int (raíz y anidadas) → ErrorCredencial estable. Credenciales JSON válidas cifran y descifran sin cambios.
+  5 Inventario — CERRADO CON RESERVA (hallazgo 1, menor). Una mención casual del nombre ya no basta y quitar la fila `| DEP-fastapi |`
+    del documento real hace fallar el contraste. El contrato y el docstring declaran los límites: imports dinámicos
+    (`importlib.import_module`, `__import__`) y `from X import *`, sin afirmar cobertura absoluta.
+Cierre de la ronda 1: los seis hallazgos siguen cerrados (cerco autouse, inventario y dependencias, repr sin opaco y huella en aserciones,
+  respaldo del criterio 7, tipos al eliminar, formato estricto); sin regresiones en las 827 pruebas.
+Criterios de la tarjeta: 1 ✓ · 2 ✓ · 3 ✓ · 4 ✓ · 5 ✓ · 6 ✓ · 7 ✓ · 8 ✓
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+1. (menor) tests/integracion/test_seguridad.py:906-911 (`_dependencias_sin_fila`) — la regla exige el identificador, no una FILA. Criterio 6
+   (inventario de dependencias) y criterio 8. Reproducción: `_dependencias_sin_fila(["cryptography"], "Nota: véase DEP-cryptography")` → `[]`
+   y `["httpx"]` contra `"| DEP-httpx2 | otra |"` → `[]` (coincidencia por subcadena `dep-<nombre>`, también como prefijo de otro
+   identificador o dentro de un comentario). Es exactamente lo que pidió la corrección de la ronda 2 («exigir el ID `DEP-<nombre>`»), por lo que
+   no bloquea; y la lista cerrada de pyproject y la fila real de las diez dependencias actuales compensan el riesgo. Corrección sugerida
+   (puede ir en otra tarjeta o en la siguiente pasada): comparar por línea con `re.search(rf"^\| DEP-{re.escape(n)} \|", doc, re.M | re.I)`
+   y añadir el caso negativo «mención en prosa» y «prefijo de otro id».
+Observación sin hallazgo: `guardar_credenciales` valida la clave antes de comprobar que el origen existe, mientras que `leer_credenciales`
+  responde primero KeyError (origen inexistente + clave mala → KeyError). Ambos son errores estables sin material secreto y no hay contrato
+  que fije el orden; no requiere acción.
+Aspectos revisados sin hallazgo: alcance de B25 (sin UI, rotación, KMS, cifrado global, destinos ni cambios de conectores); esquema y migración 1
+  intactos; AES-256-GCM de PyCA sin criptografía propia; nonce por cifrado; errores sin material secreto; INGESTA_CLAVE_CIFRADO solo bajo demanda;
+  `validar_clave` exportada y usada sin romper la regla almacenamiento→config (ATLAS OK); atlas coherente con el código (CONTRATOS, INTERFACES,
+  fichas config y almacenamiento, DEPENDENCIAS); historial sin sobres ni claves; autoría de los commits (Desarrollador/Validador); B37 intacta.
+Veredicto: VISTO BUENO
+Relevo para el PO: B25 lista para su decisión (aprobar, mover a Hecho y fusionar son del PO; el Validador no lo hace). El hallazgo menor 1 puede
+  cerrarse con una línea en una tarjeta técnica posterior o antes de fusionar, a su elección. Nada más pendiente de B25.
+⏱ proceso: 40 min · 📖 leídos: AGENTS.md, AGENTS.proyecto.md, ficha del Validador, tarjeta B25 completa (rondas 1 y 2), diff fdcb052..4ae01d2
+  (secretos.py, repositorio.py, __init__, test_seguridad, atlas) y la lista de ficheros de 8b287a6..4ae01d2 · ⚠️ fricción: BSD sed y pytest fuera
+  del repo (rutas de import) obligaron a rehacer dos sondas; el resto sin fricción
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
