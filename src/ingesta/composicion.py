@@ -10,6 +10,7 @@
 
 import os
 import threading
+from collections.abc import Mapping
 from datetime import UTC
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from ingesta.config import (
     CLAVE_FRECUENCIA_MINIMA,
     CLAVE_MISFIRE_GRACIA,
     CLAVE_TAMANO_MAXIMO_FUENTE,
+    leer_clave_cifrados,
 )
 from ingesta.fuentes import FuenteArchivo, FuenteCkan, FuenteJsonApi, FuenteTablaHtml
 from ingesta.nucleo import Despachador, Fuente, Programador, TrabajosApscheduler
@@ -51,6 +53,17 @@ _CONFIGURACION_INICIAL = {
 
 def ruta_bd_por_defecto() -> Path:
     return Path(os.environ.get("INGESTA_BD", "data/control.sqlite"))
+
+
+def clave_cifrados(entorno: Mapping[str, str] | None = None) -> bytes:
+    """La clave local de credenciales, leída de ``INGESTA_CLAVE_CIFRADO`` (B25, NFR5).
+
+    La composición la obtiene del entorno SOLO cuando alguien guarda o lee
+    credenciales: arrancar sin la variable es normal (ninguna credencial en uso) y no
+    existe valor por defecto. Una clave ausente o mal formada falla cerrado con
+    ``ErrorClaveCifrados`` sin incluir el valor leído.
+    """
+    return leer_clave_cifrados(os.environ if entorno is None else entorno)
 
 
 def _sembrar_configuracion(repositorio: Repositorio) -> None:

@@ -25,7 +25,9 @@ CarpetaConsulta	clase	src/ingesta/catalogo/carpetas.py	31	catalogo
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	63	almacenamiento
 catalogo	funcion	src/ingesta/config/i18n/__init__.py	19	config
 celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	83	fuentes
+cifrar_credenciales	funcion	src/ingesta/config/secretos.py	95	config
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
+clave_cifrados	funcion	src/ingesta/composicion.py	58	paquete
 columnas_de_tabla	funcion	src/ingesta/almacenamiento/destino.py	77	almacenamiento
 ConfiguracionArchivo	clase	src/ingesta/fuentes/_config_archivo.py	34	fuentes
 ConfiguracionCkan	clase	src/ingesta/fuentes/_config_ckan.py	54	fuentes
@@ -33,9 +35,9 @@ ConfiguracionDescubrimiento	clase	src/ingesta/fuentes/_config_ckan.py	44	fuentes
 ConfiguracionJsonApi	clase	src/ingesta/fuentes/_config.py	76	fuentes
 ConfiguracionTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	30	fuentes
 ConflictoBundle	clase	src/ingesta/catalogo/bundle.py	139	catalogo
-construir_app	funcion	src/ingesta/composicion.py	87	paquete
+construir_app	funcion	src/ingesta/composicion.py	100	paquete
 construir_arbol	funcion	src/ingesta/catalogo/carpetas.py	144	catalogo
-construir_fuente	funcion	src/ingesta/composicion.py	62	paquete
+construir_fuente	funcion	src/ingesta/composicion.py	75	paquete
 construir_solicitud	funcion	src/ingesta/web/formularios.py	26	web
 ContenidoCarpeta	clase	src/ingesta/catalogo/carpetas.py	49	catalogo
 contexto_base	funcion	src/ingesta/web/ayudas.py	13	web
@@ -46,6 +48,7 @@ DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	66	nucleo
 DependenciasEjecucion	clase	src/ingesta/nucleo/programador.py	45	nucleo
+descifrar_credenciales	funcion	src/ingesta/config/secretos.py	114	config
 Despachador	clase	src/ingesta/nucleo/despachador.py	35	nucleo
 Destino	clase	src/ingesta/almacenamiento/destino.py	142	almacenamiento
 destino_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	214	almacenamiento
@@ -65,8 +68,10 @@ error_404	funcion	src/ingesta/web/ayudas.py	37	web
 ErrorAltaOrigen	clase	src/ingesta/catalogo/origenes.py	27	catalogo
 ErrorBundle	clase	src/ingesta/catalogo/bundle.py	42	catalogo
 ErrorCarpeta	clase	src/ingesta/catalogo/carpetas.py	14	catalogo
+ErrorClaveCifrados	clase	src/ingesta/config/secretos.py	44	config
 ErrorConfiguracion	clase	src/ingesta/config/limites.py	19	config
 ErrorConfiguracion	clase	src/ingesta/fuentes/_config.py	31	fuentes
+ErrorCredencial	clase	src/ingesta/config/secretos.py	48	config
 ErrorDato	clase	src/ingesta/fuentes/_config.py	51	fuentes
 ErrorFiltroEjecucion	clase	src/ingesta/catalogo/ejecuciones.py	23	catalogo
 ErrorHttp	clase	src/ingesta/fuentes/_config.py	43	fuentes
@@ -77,6 +82,7 @@ ErrorRecurso	clase	src/ingesta/fuentes/_config_ckan.py	38	fuentes
 ErrorRed	clase	src/ingesta/fuentes/_config.py	39	fuentes
 ErrorRespuesta	clase	src/ingesta/fuentes/_config.py	47	fuentes
 ErrorRobots	clase	src/ingesta/fuentes/_config_tabla_html.py	25	fuentes
+ErrorSecretos	clase	src/ingesta/config/secretos.py	32	config
 ErrorTamano	clase	src/ingesta/fuentes/_config_archivo.py	29	fuentes
 ErrorTextoNoTraducido	clase	src/ingesta/config/i18n/__init__.py	15	config
 escribir_csv	funcion	src/ingesta/almacenamiento/destino.py	86	almacenamiento
@@ -95,9 +101,11 @@ FuenteCkan	clase	src/ingesta/fuentes/ckan.py	45	fuentes
 FuenteJsonApi	clase	src/ingesta/fuentes/json_api.py	36	fuentes
 FuentePerezosa	clase	src/ingesta/nucleo/programador.py	76	nucleo
 FuenteTablaHtml	clase	src/ingesta/fuentes/tabla_html.py	33	fuentes
+generar_clave	funcion	src/ingesta/config/secretos.py	53	config
 hash_archivo	funcion	src/ingesta/nucleo/cambios.py	44	nucleo
 hash_fila	funcion	src/ingesta/nucleo/cambios.py	12	nucleo
 id_trabajo	funcion	src/ingesta/nucleo/programador.py	33	nucleo
+leer_clave_cifrados	funcion	src/ingesta/config/secretos.py	62	config
 leer_limites_frecuencia	funcion	src/ingesta/config/limites.py	66	config
 leer_misfire_gracia	funcion	src/ingesta/config/limites.py	100	config
 leer_tamano_maximo_fuente	funcion	src/ingesta/config/limites.py	95	config
@@ -136,7 +144,7 @@ registrar_dependencias	funcion	src/ingesta/nucleo/programador.py	61	nucleo
 registrar_rutas_carpetas	funcion	src/ingesta/web/rutas_carpetas.py	19	web
 reglas_de	funcion	src/ingesta/fuentes/_robots.py	31	fuentes
 ReglasRobots	clase	src/ingesta/fuentes/_robots.py	14	fuentes
-Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	19	almacenamiento
+Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	26	almacenamiento
 RepositorioBundle	clase	src/ingesta/almacenamiento/puerto_bundle.py	47	almacenamiento
 RepositorioCarpetas	clase	src/ingesta/almacenamiento/puerto_carpetas.py	41	almacenamiento
 RepositorioEjecuciones	clase	src/ingesta/almacenamiento/puerto_ejecuciones.py	17	almacenamiento
@@ -148,7 +156,7 @@ ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 ResumenOrigen	clase	src/ingesta/catalogo/origenes.py	73	catalogo
 ResumenSincronizacion	clase	src/ingesta/nucleo/programador.py	120	nucleo
 ReutilizacionPrevista	clase	src/ingesta/catalogo/bundle.py	130	catalogo
-ruta_bd_por_defecto	funcion	src/ingesta/composicion.py	52	paquete
+ruta_bd_por_defecto	funcion	src/ingesta/composicion.py	54	paquete
 seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	107	fuentes
 serializar_bundle	funcion	src/ingesta/catalogo/bundle.py	245	catalogo
 sin_relleno	funcion	src/ingesta/fuentes/_celdas_archivo.py	50	fuentes
@@ -168,6 +176,7 @@ TrabajosApscheduler	clase	src/ingesta/nucleo/trabajos.py	42	nucleo
 transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	162	almacenamiento
 url_origenes	funcion	src/ingesta/web/ayudas.py	62	web
 url_robots	funcion	src/ingesta/fuentes/_robots.py	25	fuentes
+validar_clave	funcion	src/ingesta/config/secretos.py	85	config
 validar_configuracion	funcion	src/ingesta/fuentes/_config.py	97	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_archivo.py	57	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_ckan.py	96	fuentes

@@ -8,14 +8,14 @@
 |---|---|---|
 | almacenamiento | 18 | 0 |
 | catalogo | 8 | 0 |
-| config | 5 | 0 |
+| config | 6 | 0 |
 | fuentes | 13 | 0 |
 | nucleo | 6 | 0 |
 | paquete | 2 | 0 |
-| pruebas | 0 | 63 |
+| pruebas | 0 | 64 |
 | web | 12 | 0 |
 
-Símbolos públicos: 185 · Dependencias internas: 2 · Relaciones prueba→código: 8
+Símbolos públicos: 194 · Dependencias internas: 2 · Relaciones prueba→código: 11
 
 ## Dependencias entre subsistemas
 

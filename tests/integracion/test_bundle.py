@@ -2,15 +2,22 @@
 # secretos señuelo ausentes, vista previa de solo lectura, importación atómica con
 # remapeo y rollback con fallo inyectado, auditoría de rutas y round-trip entre dos
 # bases temporales. Ninguna prueba habla con la red: los módulos del bundle no la
-# mencionan (test_catalogo_bundle.py lo vigila) y aquí no hay conectores.
+# mencionan (test_catalogo_bundle.py lo vigila) y aquí no hay conectores. B25 añade la
+# regresión con credenciales REALES cifradas (canarias generadas en la prueba): ni
+# exportar ni importar trasladan credenciales, claves, cifrado completo ni texto claro,
+# y ningún log del flujo los contiene.
 
 import json
+import logging
+import secrets
 from pathlib import Path
 
 import pytest
+from ayudas import huella_opaca
 
 from ingesta.almacenamiento import Repositorio, RepositorioBundle
 from ingesta.catalogo import DECISION_SIN_CONFLICTOS, ErrorBundle
+from ingesta.config import VARIABLE_CLAVE_CIFRADO, generar_clave
 
 ACTOR = "importador"
 MOTIVACION = "traslado de configuración entre instalaciones"
@@ -676,6 +683,53 @@ def test_destino_csv_con_mismo_nombre_y_otra_configuracion_bloquea_la_importacio
 
 
 # -- round-trip entre dos SQLite temporales
+
+
+def test_un_origen_con_credenciales_reales_se_traslada_sin_ningun_secreto(repo, tmp_path, caplog):
+    """B25: credenciales cifradas de verdad (canarias generadas aquí) en el origen;
+    exportar e importar las deja fuera del bundle, de la instalación receptora y de
+    los logs, sin cambiar el contrato del bundle para transportar secretos."""
+    clave_hex = generar_clave()
+    clave = bytes.fromhex(clave_hex)
+    credenciales = {
+        "api_token": secrets.token_urlsafe(24),
+        "usuario": f"canaria-{secrets.token_hex(4)}",
+    }
+    with caplog.at_level(logging.DEBUG):
+        origen = repo.crear_origen(
+            "con-credenciales", "json_api", url="https://api.ejemplo.test/v1", clave=["codigo"]
+        )
+        sobre = repo.guardar_credenciales(origen.id, credenciales, clave=clave).credenciales_ref
+        assert sobre and sobre.startswith("credencial.v1:"), (
+            f"prefijo ausente; opaco {huella_opaca(sobre)}"
+        )  # precondición: van cifradas
+        texto = _puerto(tmp_path / "control.sqlite").exportar([origen.id])
+
+        datos = json.loads(texto.decode("utf-8"))
+        assert "credenciales_ref" not in datos["origenes"][0]  # ni el hueco del opaco
+
+        receptora = Repositorio(tmp_path / "destino.sqlite")
+        _puerto(tmp_path / "destino.sqlite").importar(
+            texto, actor=ACTOR, motivacion=MOTIVACION, decision=DECISION_SIN_CONFLICTOS
+        )
+        importado = receptora.origenes()[0]
+        assert importado.credenciales_ref is None  # la receptora nace sin credenciales
+        assert receptora.destino(importado.destino_id).credenciales_ref is None
+
+    texto_plano = texto.decode("utf-8")
+    superficies = (texto_plano, caplog.text)
+    for secreto in (
+        *credenciales.values(),
+        clave_hex,
+        sobre,
+        "credenciales_ref",
+        "api_token",
+        VARIABLE_CLAVE_CIFRADO,
+    ):
+        for superficie in superficies:
+            assert secreto not in superficie, (
+                f"secreto canario visible en una superficie: {huella_opaca(secreto)}"
+            )
 
 
 def test_round_trip_entre_dos_bases_y_reexportacion_equivalente(repo, tmp_path):

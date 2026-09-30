@@ -1,9 +1,12 @@
 prueba	subsistema	prueba_a
 tests/integracion/test_archivo.py	pruebas	src/ingesta/fuentes/_celdas_archivo.py
+tests/integracion/test_bundle.py	pruebas	src/ingesta/web/ayudas.py
 tests/integracion/test_ckan.py	pruebas	src/ingesta/fuentes/ckan.py
 tests/integracion/test_destinos.py	pruebas	src/ingesta/web/ayudas.py
 tests/integracion/test_historial_rutas.py	pruebas	src/ingesta/web/ayudas.py
 tests/integracion/test_repositorio.py	pruebas	src/ingesta/web/ayudas.py
+tests/integracion/test_seguridad.py	pruebas	src/ingesta/nucleo/ejecutor.py
+tests/integracion/test_seguridad.py	pruebas	src/ingesta/web/ayudas.py
 tests/integracion/test_tabla_html.py	pruebas	src/ingesta/fuentes/_robots.py
 tests/integracion/test_transaccion.py	pruebas	src/ingesta/web/ayudas.py
 tests/unit/test_fachada_repositorio.py	pruebas	src/ingesta/almacenamiento/repositorio.py

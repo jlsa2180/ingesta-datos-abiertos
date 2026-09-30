@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 TIPOS_DESTINO = ("sqlite_interna", "csv", "bd_externa")
@@ -44,7 +44,7 @@ class DestinoRegistro:
     nombre: str
     tipo: str
     configuracion: dict
-    credenciales_ref: str | None
+    credenciales_ref: str | None = field(repr=False)  # el opaco no viaja en repr/str
     por_defecto: bool
 
     @classmethod
@@ -94,7 +94,7 @@ class OrigenRegistro:
     destino_id: str
     clave: tuple[str, ...]
     versiones_max: int | None
-    credenciales_ref: str | None
+    credenciales_ref: str | None = field(repr=False)  # el opaco no viaja en repr/str
     creado_en: datetime
     actualizado_en: datetime
     ultimo_error: str | None

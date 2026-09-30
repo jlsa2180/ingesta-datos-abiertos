@@ -2,18 +2,25 @@
 # versiones viven en los módulos privados _catalogo y _versiones.
 
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from ingesta.catalogo import FILTRO_EN_CURSO
+from ingesta.config import cifrar_credenciales, descifrar_credenciales, validar_clave
 
 from ._carpetas import MixinCarpetas
 from ._catalogo import MixinCatalogo, _nuevo_id
 from ._versiones import MixinVersiones
 from .migraciones import aplicar_migraciones, transaccion
-from .modelos import RESULTADOS_EJECUCION, TIPOS_EJECUCION, EjecucionRegistro
+from .modelos import (
+    RESULTADOS_EJECUCION,
+    TIPOS_EJECUCION,
+    EjecucionRegistro,
+    OrigenRegistro,
+)
 
 
 class Repositorio(MixinCatalogo, MixinCarpetas, MixinVersiones):
@@ -179,3 +186,62 @@ class Repositorio(MixinCatalogo, MixinCarpetas, MixinVersiones):
                 "tampoco: no se puede aplicar la retención (NFR6: nada en duro)"
             )
         return int(global_max)
+
+    # -- credenciales (B25, NFR5)
+
+    def guardar_credenciales(
+        self,
+        origen_id: str,
+        credenciales: Mapping[str, Any] | None,
+        *,
+        clave: bytes,
+    ) -> OrigenRegistro:
+        """Cifra y persiste las credenciales de un origen existente (CONTRACT-credenciales-locales).
+
+        El cifrado ocurre ANTES de escribir: un fallo de clave o de valor deja la
+        referencia como estaba. En ``credenciales_ref`` solo entra el valor opaco
+        (cifrado autenticado con versión de formato); eliminar SOLO ocurre con ``None``
+        o un mapeo sin entradas — cualquier otro tipo, también los falsy como ``[]``,
+        ``""`` o ``0``, es un ``ErrorCredencial`` que no altera lo guardado. La clave se
+        exige y valida en todas las operaciones (también al eliminar): ausente o mal
+        formada falla con ``ErrorClaveCifrados`` sin escribir. Origen inexistente es un
+        ``KeyError`` estable sin secretos. La clave la aporta el llamador (la
+        composición la lee de ``INGESTA_CLAVE_CIFRADO``): aquí no hay lectura de entorno.
+        """
+        eliminar = credenciales is None or (isinstance(credenciales, Mapping) and not credenciales)
+        if eliminar:
+            # la clave se valida también al eliminar (mismo cierre que al guardar):
+            # el sobre que produce se descarta, la referencia pasa a NULL
+            cifrar_credenciales({}, clave)
+            valor_opaco = None
+        else:
+            # cifrar antes de abrir la transacción: nada se escribe si la clave o el
+            # valor no valen (ErrorClaveCifrados / ErrorCredencial de secretos)
+            valor_opaco = cifrar_credenciales(credenciales, clave)
+        with self.transaccion():
+            self._fila("origen", origen_id)  # KeyError si no existe: nada escrito aún
+            self._conexion.execute(
+                "UPDATE origen SET credenciales_ref = ?, actualizado_en = ? WHERE id = ?",
+                (valor_opaco, self._ahora().isoformat(), origen_id),
+            )
+        return self.origen(origen_id)
+
+    def leer_credenciales(self, origen_id: str, *, clave: bytes) -> dict[str, Any] | None:
+        """Descifra las credenciales del origen, SOLO bajo petición explícita con su clave.
+
+        Devuelve ``None`` si el origen no tiene credenciales guardadas; la clave se
+        valida SIEMPRE — también en esa lectura vacía, como el resto de operaciones
+        (CONTRACT-credenciales-locales): ausente o mal formada es ``ErrorClaveCifrados``
+        aunque no haya sobre que descifrar. Ni el listado ni ``origen()`` descifran
+        nunca: exponen únicamente el valor opaco. Origen inexistente es el mismo
+        ``KeyError`` estable que el resto del catálogo.
+        """
+        fila = self._conexion.execute(
+            "SELECT credenciales_ref FROM origen WHERE id = ?", (origen_id,)
+        ).fetchone()
+        if fila is None:
+            raise KeyError(f"No existe origen {origen_id!r}")
+        validar_clave(clave)
+        if fila["credenciales_ref"] is None:
+            return None
+        return descifrar_credenciales(fila["credenciales_ref"], clave)

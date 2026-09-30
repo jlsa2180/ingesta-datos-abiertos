@@ -3,10 +3,10 @@
 ID: SUB-almacenamiento
 RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
-RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, job store persistente del scheduler (B22) y, desde B15, el traslado de configuración entre instalaciones (exportar, previsualizar e importar el bundle por `RepositorioBundle`)
+RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, job store persistente del scheduler (B22), traslado de configuración entre instalaciones (B15: exportar, previsualizar e importar el bundle por `RepositorioBundle`) y, desde B25, la persistencia de credenciales de un origen como valor opaco en `origen.credenciales_ref` (cifra antes de escribir vía `config.secretos`)
 DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y `PuertoBundle` sobre el plano de control)
 USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes`, `RepositorioEjecuciones` y `RepositorioCarpetas` y los inyecta en `web` a través de los puertos; `web` en sí nunca importa este subsistema)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/integracion/test_bundle.py (B15, `RepositorioBundle`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/integracion/test_seguridad.py (credenciales y P08, B25), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/integracion/test_bundle.py (B15, `RepositorioBundle`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D7, D11, NFR4, NFR6
 RIESGO: alto
 VERIFICADO: 2026-09-28
@@ -74,6 +74,7 @@ importan fuera del subsistema.
 | Consulta del historial de ejecuciones (B24) | `puerto_ejecuciones.py` + `repositorio.py` (`ejecuciones_de`) + puerto en `catalogo/ejecuciones.py` | test_puerto_ejecuciones + test_web + test_historial (e2e, P10) | — (sin contrato nuevo: solo lectura) | filtro que se convierta en SQL libre, revelar ejecuciones de otro origen, recalcular o inventar datos de una ejecución |
 | Organización en carpetas (B16) | `puerto_carpetas.py` + `_carpetas.py` (`carpetas`, `crear_carpeta`) + puerto en `catalogo/carpetas.py` | test_puerto_carpetas + test_web_carpetas + test_carpetas (e2e) | CONTRACT-carpetas-eliminacion-conserva | eliminar orígenes al borrar una carpeta, colisión o ciclo que deje cambios parciales, orden de árbol no determinista |
 | Exportación/importación del bundle (B15) | `puerto_bundle.py` + `_bundle_plan.py` + puerto en `catalogo/bundle.py` | test_bundle + test_catalogo_bundle + test_fachada_repositorio | CONTRACT-bundle-traslado-configuracion, CONTRACT-historial-rutas-atomico | credenciales o datos operativos en el bundle, importación parcial ante fallo, evento de ruta sin contexto de importación, remapeo que pierda el árbol o el destino |
+| Gestión de credenciales de un origen (B25) | `repositorio.py` (`guardar_credenciales`, `leer_credenciales`) + `config/secretos.py` (cifrado) + `composicion.py` (`clave_cifrados`) | test_seguridad (P08) + test_bundle (regresión con credenciales) + test_fachada_repositorio | CONTRACT-credenciales-locales, CONTRACT-sin-texto-claro-ni-telemetria, CONTRACT-bundle-traslado-configuracion | texto claro o clave en la base, en un mensaje, en un log o en el bundle; escribir sin cifrar; origen inexistente con error revelador; clave por defecto |
 
 ## Reglas locales
 
@@ -181,6 +182,25 @@ importan fuera del subsistema.
   directos). NUNCA ejecuta `DELETE FROM origen`. CONFIRMADO EN CÓDIGO
   (`puerto_carpetas.py`), CONFIRMADO POR PRUEBA (test_puerto_carpetas.py, incluida la
   inyección de fallo antes del DELETE que comprueba el rollback).
+- `guardar_credenciales`/`leer_credenciales` (B25, CONTRACT-credenciales-locales): el
+  cifrado ocurre ANTES de abrir la transacción (una clave inválida o un valor de tipo
+  no admitido no escriben nada); en `origen.credenciales_ref` solo entra el valor opaco
+  de `config.secretos` (`credencial.v1:<base64url>`, nunca texto claro) y eliminar SOLO
+  ocurre guardando `None` o un mapeo sin entradas — cualquier otro tipo, también los
+  falsy como `[]`, `""` o `0`, se rechaza con `ErrorCredencial` sin alterar lo guardado
+  —, con la clave exigida y validada en todas las operaciones: también al eliminar y
+  al leer un origen sin credenciales (con `credenciales_ref` NULL, una clave válida
+  sigue devolviendo `None`). El
+  `repr`/`str` de `OrigenRegistro` y `DestinoRegistro` ocultan el opaco
+  (`field(repr=False)`). La lectura SOLO ocurre en `leer_credenciales` con la clave
+  explícita: ni `origen()` ni `origenes()` ni el bundle descifran nunca. Origen
+  inexistente es el `KeyError` estable de siempre. No hay migración nueva: la columna
+  ya existía en la migración 1. CONFIRMADO EN CÓDIGO (`repositorio.py`, `modelos.py`),
+  CONFIRMADO POR PRUEBA (test_seguridad.py: opaco único en base y volcado, lectura solo
+  con clave, leer sin credenciales también valida la clave, actualización que
+  inaccesibiliza el valor anterior, falsy de otro tipo
+  rechazados, eliminar exige clave válida, repr sin opaco, KeyError sin secretos;
+  test_bundle.py: el origen con credenciales se exporta e importa sin ningún secreto).
 - `RepositorioBundle` (B15) implementa `PuertoBundle` con la misma conexión nueva por
   llamada. `exportar` copia lo exportable (nunca `credenciales_ref`, `ultimo_error`,
   fechas ni el destino interno como algo más que su tipo lógico) y AUTOVALIDA la salida

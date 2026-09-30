@@ -16,7 +16,7 @@ src/ingesta/almacenamiento/puerto_bundle.py	almacenamiento	codigo	276	Implementa
 src/ingesta/almacenamiento/puerto_carpetas.py	almacenamiento	codigo	177	Implementación de PuertoCarpetas (B16, INTF-catalogo-carpetas) sobre Repositorio: única
 src/ingesta/almacenamiento/puerto_ejecuciones.py	almacenamiento	codigo	62	Implementación de PuertoEjecuciones (B24, INTF-catalogo-ejecuciones) sobre Repositorio:
 src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	108	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
-src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	181	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
+src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	247	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	182	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
 src/ingesta/catalogo/__init__.py	catalogo	codigo	137	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/catalogo/_bundle_esquema.py	catalogo	codigo	365	Validación completa del esquema 1 del bundle (B15): estructura, tipos, valores
@@ -26,12 +26,13 @@ src/ingesta/catalogo/carpetas.py	catalogo	codigo	216	Puerto de organización de 
 src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del historial de ejecuciones (B24, INTF-catalogo-ejecuciones): DTOs
 src/ingesta/catalogo/origenes.py	catalogo	codigo	140	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
-src/ingesta/composicion.py	paquete	codigo	189	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
-src/ingesta/config/__init__.py	config	codigo	49	Configuración parametrizable (NFR6) e i18n (NFR2).
+src/ingesta/composicion.py	paquete	codigo	202	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
+src/ingesta/config/__init__.py	config	codigo	72	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
 src/ingesta/config/i18n/__init__.py	config	codigo	56	Catálogos i18n (NFR2): español e inglés con exactamente las mismas claves. Este paquete
 src/ingesta/config/i18n/en.py	config	codigo	136	English catalog of visible texts (NFR2). Any new key must also be added to `es.py`:
 src/ingesta/config/i18n/es.py	config	codigo	136	Catálogo de textos visibles en español (NFR2). Toda clave nueva debe añadirse también
 src/ingesta/config/limites.py	config	codigo	106	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
+src/ingesta/config/secretos.py	config	codigo	261	Credenciales cifradas en local (NFR5, B25): un servicio pequeño que serializa
 src/ingesta/fuentes/__init__.py	fuentes	codigo	70	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	55	Helpers de celdas y del temporal del conector archivo: lo que CSV y XLSX
 src/ingesta/fuentes/_config.py	fuentes	codigo	298	Configuración declarativa del conector json_api: errores, protocolos y la validación
@@ -95,10 +96,10 @@ tests/fixtures/worldbank/malformado.json	pruebas	prueba	1	sin-descripcion
 tests/fixtures/worldbank/pagina_1.json	pruebas	prueba	25	sin-descripcion
 tests/fixtures/worldbank/pagina_2.json	pruebas	prueba	15	sin-descripcion
 tests/fixtures/worldbank/pagina_vacia.json	pruebas	prueba	4	sin-descripcion
-tests/integracion/ayudas.py	pruebas	prueba	50	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
+tests/integracion/ayudas.py	pruebas	prueba	58	Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integración de almacenamiento.
 tests/integracion/test_archivo.py	pruebas	prueba	702	B13 / P11 (parte del conector): el conector archivo contra las fixtures versionadas
-tests/integracion/test_bundle.py	pruebas	prueba	705	Integración del bundle (B15) sobre SQLite real: exportación determinista y selectiva,
+tests/integracion/test_bundle.py	pruebas	prueba	759	Integración del bundle (B15) sobre SQLite real: exportación determinista y selectiva,
 tests/integracion/test_ckan.py	pruebas	prueba	708	B10 / P11 (parte del conector): el conector ckan contra las fixtures versionadas
 tests/integracion/test_composicion.py	pruebas	prueba	184	Composición real (B36, criterios 1-3): `construir_app` ensambla Repositorio,
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
@@ -108,6 +109,7 @@ tests/integracion/test_programador_persistente.py	pruebas	prueba	342	Integració
 tests/integracion/test_puerto_carpetas.py	pruebas	prueba	281	Puerto de carpetas (B16) sobre SQLite real: profundidad mayor que dos, orden
 tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
+tests/integracion/test_seguridad.py	pruebas	prueba	996	Seguridad local (B25, P08): credenciales cifradas en reposo y ninguna petición
 tests/integracion/test_tabla_html.py	pruebas	prueba	668	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/integracion/test_web.py	pruebas	prueba	484	Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
@@ -120,7 +122,7 @@ tests/unit/test_configuracion.py	pruebas	prueba	151	P09 (NFR6): los límites de 
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza
-tests/unit/test_fachada_repositorio.py	pruebas	prueba	80	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública
+tests/unit/test_fachada_repositorio.py	pruebas	prueba	82	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública
 tests/unit/test_hash.py	pruebas	prueba	126	P12: invariantes del hash con Hypothesis — determinismo, orden irrelevante y cambio de celda.
 tests/unit/test_humo.py	pruebas	prueba	33	Humo del esqueleto: el paquete y sus seis subsistemas se importan y las utilidades base funcionan.
 tests/unit/test_i18n.py	pruebas	prueba	142	P05: es/en tienen exactamente las mismas claves, la resolución de idioma es determinista

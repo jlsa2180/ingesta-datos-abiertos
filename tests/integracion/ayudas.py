@@ -1,11 +1,19 @@
 # Ayudas de las pruebas de integración de almacenamiento: orígenes y versiones de una pieza.
 
+import hashlib
+
 from ingesta.almacenamiento import (
     FilaDatos,
     OrigenRegistro,
     Repositorio,
     VersionAEscribir,
 )
+
+
+def huella_opaca(valor: str) -> str:
+    """Identificador abreviado NO reversible de un secreto canario para mensajes de
+    aserción: si pytest muestra el mensaje de un fallo, ve la huella, nunca el valor."""
+    return hashlib.sha256(valor.encode("utf-8")).hexdigest()[:12]
 
 
 def origen_simple(
