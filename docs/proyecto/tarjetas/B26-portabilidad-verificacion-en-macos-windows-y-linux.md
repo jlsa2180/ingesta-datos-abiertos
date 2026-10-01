@@ -1,6 +1,6 @@
 # B26 — Portabilidad: verificación en macOS, Windows y Linux
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 16
@@ -101,9 +101,13 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: workflow propio `.github/workflows/portabilidad.yml` con jobs separados sobre
+  `windows-2025` y `ubuntu-24.04` que ejecutan el guion de P04 y publican resumen y artefactos
+  `p04-<so>-<sha>` (90 días); evidencia de las tres plataformas consolidada en
+  `aceptacion/P04.md` y log macOS en `aceptacion/evidencia/p04-macos-9cf37da.txt`.
+- Impacto en comportamiento: ninguno en el producto (solo CI y documentación de aceptación);
+  P04 pasa a `pasa` en `plan-pruebas.md`.
+- Atlas actualizado: ninguno (no hay código de producto nuevo).
 
 ## Notas
 
@@ -130,3 +134,14 @@ Veredicto: pendiente
   guion de P04 y publican resumen y artefacto `p04-<so>-<sha>` con 90 días de retención);
   evidencia macOS local en clon desechable del mismo SHA; veredictos y enlaces a la tabla de
   `aceptacion/P04.md`. Sin acceso a checkout, procesos ni evidencia de B37/P11.
+- 2026-10-01 · Evidencia P04 completada y válida en el commit `9cf37dabf0b2e37498ea8a2482d9430ae3edc995`:
+  macOS 26.6.2 arm64 local aislado (clon desechable en `/tmp`, eliminado al terminar) y jobs en
+  verde de `windows-2025` (38 s) y `ubuntu-24.04` (13 s) en la
+  [ejecución 36920913375](https://github.com/jlsa2180/ingesta-datos-abiertos/actions/runs/36920913375),
+  con artefactos retenidos 90 días. En los tres sistemas `uv sync --frozen --python 3.12` terminó
+  con código 0 sin tocar el lock, la sonda importó `ingesta` desde el checkout, el selector P04
+  pasó y el checkout quedó sin cambios versionados. Ninguna ejecución cancelada u omitida; la
+  primera copia del workflow (`695ccd7`) se descartó como evidencia y se reejecutó todo en el SHA
+  final. P04 → `pasa` en `plan-pruebas.md`. Alta de B48 (kit roto en worktrees) con el
+  workaround `avisar_version_kit: false` a revertir cuando el kit lo corrija. Sin acceso al
+  checkout, procesos ni evidencia de B37/P11.

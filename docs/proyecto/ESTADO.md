@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- **B26** — Portabilidad: verificación en macOS, Windows y Linux · GLM 5.3 Flash · desde 2026-10-01 · [tarjeta](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md)
+- —
 
 ## En revisión
 
-- —
+- **B26** — Portabilidad: verificación en macOS, Windows y Linux · ronda 1
 
 ## Bloqueadas
 

@@ -47,7 +47,7 @@ Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 7
 | Retrabajo (tarjetas con >1 ronda de revisión) | 43 % |
 | Rondas de revisión por tarjeta (media) | 1.6 |
 | Defectos abiertos / cerrados | 1 / 2 |
-| Casos de prueba por estado | pendiente: 13 |
+| Casos de prueba por estado | pasa (B26, 2026-10-01, commit `9cf37da`): 1, pendiente: 12 |
 
 ## Por implementador (persona / modelo de IA)
 
