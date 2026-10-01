@@ -1,6 +1,6 @@
 # B26 — Portabilidad: verificación en macOS, Windows y Linux
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 16
@@ -30,15 +30,57 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Asegurar que la app se instala y ejecuta una ingesta igual en macOS, Windows y Linux
-- **Contexto:** NFR1 · plan-pruebas.md §6 paso 2 · rutas y ficheros con pathlib, sin supuestos de SO
-- **Ficheros:** docs/proyecto/plan-pruebas.md (resultado), ajustes donde aparezcan
+- **Objetivo:** Demostrar, desde instalaciones limpias del mismo commit, que la aplicación se
+  instala con el lock vigente y ejecuta la misma ingesta de fixture en macOS, Windows y Linux,
+  dejando evidencia reproducible para resolver P04
+- **Contexto:** NFR1 · `plan-pruebas.md` P04 y §6 paso 2 · Python 3.12 y `uv.lock` son
+  la base común · las rutas y temporales deben ser portables y no depender de shell POSIX.
+  B37/P11 continúa en paralelo durante su ventana de siete días: B26 usa exclusivamente un
+  checkout, entorno, fixture y temporales propios, sin acceder a la instalación de aceptación.
+  La ingesta común es la fixture versionada de World Bank que recorre
+  `FuenteJsonApi` → núcleo → SQLite y es servida por `respx`, sin red real
+- **Ficheros:** nuevo `docs/proyecto/aceptacion/P04.md`; nuevo workflow de proyecto
+  `.github/workflows/portabilidad.yml` para ejecutar el guion en runners limpios cuando proceda;
+  `docs/proyecto/plan-pruebas.md` solo para registrar el veredicto final de P04; ajustes de
+  portabilidad y sus pruebas únicamente si el guion descubre un defecto reproducible. No modificar
+  `.github/workflows/verificar.yml`, gestionado por el kit
 - **Criterios de aceptación:**
-  1. guion de instalación limpia en los 3 SO ejecutado y registrado
-  2. una ingesta de fixture pasa en los 3 SO
-  3. las diferencias encontradas se corrigen o quedan como defecto
-- **No-objetivos:** no empaquetado como app de escritorio
-- **Cómo probar:** guion §6 paso 2 (P04)
+  1. `docs/proyecto/aceptacion/P04.md` define un único guion copiable, sin `make` ni sintaxis
+     específica de Bash o PowerShell, que parte de un checkout limpio, fija Python 3.12, ejecuta
+     `uv sync --frozen` y registra commit, SO, arquitectura y versiones de Python y `uv`
+  2. macOS, Windows y Linux ejecutan el mismo commit, `uv.lock`, comandos y fixture versionada;
+     cada ejecución usa un entorno virtual y directorio temporal nuevos, sin base, caché de
+     aplicación, configuración ni artefactos de otra plataforma
+  3. en los tres sistemas la importación de `ingesta` funciona y el selector de
+     `tests/e2e/test_ingesta_json_api.py` indicado en P04 termina en verde, sin red externa y con
+     la misma secuencia observable: `ok_con_cambios` (3 nuevas), `ok_sin_cambios` y
+     `ok_con_cambios` (1 cambiada); no se comparan bytes de SQLite dependientes de plataforma
+  4. un workflow nuevo, propiedad del proyecto, ejecuta trabajos separados sobre los runners
+     alojados `windows-2025` y `ubuntu-24.04`; macOS se acredita con el procedimiento local
+     aislado o un runner limpio. Cada trabajo genera un resumen y un artefacto de texto
+     `p04-<so>-<sha>` con retención explícita de 90 días. Ningún trabajo cancelado u omitido
+     cuenta como evidencia
+  5. la evidencia por sistema identifica commit, imagen/versión del SO, arquitectura, Python,
+     `uv`, comandos, salida y código final; una tabla en `docs/proyecto/aceptacion/P04.md` conserva
+     el veredicto y enlaces a la ejecución/artefacto antes de que caduquen los logs, sin guardar
+     secretos, datos reales ni entornos virtuales
+  6. cualquier diferencia se reproduce en un checkout limpio: si requiere código, se abre una
+     tarjeta de defecto con prueba de regresión; si solo requiere documentación o workflow, se
+     corrige dentro de B26. No se ocultan fallos con comandos alternativos por plataforma
+  7. P04 permanece `pendiente` hasta que las tres evidencias válidas cumplan; solo entonces se
+     actualiza a `pasa` y `make verificar test` queda verde
+  8. ninguna ejecución de B26 lee o modifica la instalación, base, procesos, configuración,
+     fuentes, credenciales, tarjeta ni evidencia de B37/P11
+- **No-objetivos:** no empaquetado como aplicación de escritorio, instalador nativo, firma o
+  publicación; no ampliar versiones de Python; no probar fuentes reales, red, scheduler ni P11;
+  no resolver defectos funcionales ajenos mediante esta tarjeta; no modificar ficheros del kit;
+  no tocar ni reutilizar recursos o evidencia de B37
+- **Cómo probar:** seguir literalmente `docs/proyecto/aceptacion/P04.md` sobre el mismo commit en
+  los tres sistemas; conservar los logs del workflow y la evidencia local aislada; ejecutar al
+  final `make verificar test` en un entorno compatible con `make`. El núcleo portable del guion es
+  `uv sync --frozen --python 3.12`, la sonda de entorno/importación y
+  `uv run --python 3.12 pytest -q
+  tests/e2e/test_ingesta_json_api.py::test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo`
 
 ## Revisión
 
@@ -68,3 +110,18 @@ Veredicto: pendiente
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-09-21 · Nueva en la migración: `make verificar` detectó que NFR sin tarjeta tenía caso obligatorio en F01.
+- 2026-10-01 · DoR completada y P04 separado de B37. macOS 26.6.2 arm64 disponible y
+  comprobado en worktree aislado con Python 3.12.13: `uv sync --frozen` y las 2 pruebas E2E de
+  ingesta de fichero pasan. Linux está disponible mediante GitHub Actions (`ubuntu-latest`) y
+  tiene ejecuciones anteriores verdes, pero la ejecución del commit actual fue cancelada antes
+  de ejecutar pasos y no sirve como evidencia. Windows no tiene job configurado ni evidencia.
+  No hay Docker ni Podman local para una comprobación Linux independiente. Estos puntos no
+  impiden autorizar el trabajo, pero Windows y una ejecución Linux no cancelada bloquean cerrar
+  P04.
+- 2026-10-01 · Conciliadas `docs/B26-portabilidad` y `docs/B26-portabilidad-dor`. P04 se
+  ejecutará en Windows sobre el runner alojado de GitHub Actions `windows-2025`, con logs de la
+  ejecución, resumen y artefacto de texto retenido 90 días; el veredicto y los enlaces se
+  consolidan en `aceptacion/P04.md`. Linux queda confirmado operativo: la reejecución
+  `36875491444` adquirió `ubuntu-latest`, completó instalación, `make verificar` y todas las
+  pruebas en 30 s. Elegidos runners concretos, sin bloqueo de entrada: B26 puede permanecer
+  `Listo`; obtener las tres evidencias es trabajo de la propia tarjeta, no una precondición.

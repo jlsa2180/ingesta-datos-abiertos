@@ -19,6 +19,7 @@
 ## Siguientes en Listo
 
 - **B37** — Validar P11 con fuentes reales durante una semana · prioridad 13
+- **B26** — Portabilidad: verificación en macOS, Windows y Linux · prioridad 16
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
