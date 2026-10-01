@@ -1,17 +1,17 @@
 # B26 — Portabilidad: verificación en macOS, Windows y Linux
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 16
 CUBRE: NFR1
 PRUEBAS: P04
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
+INICIO: 2026-10-01
 CIERRE: —
-RAMA: —
+RAMA: feat/B26-portabilidad
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -125,3 +125,8 @@ Veredicto: pendiente
   `36875491444` adquirió `ubuntu-latest`, completó instalación, `make verificar` y todas las
   pruebas en 30 s. Elegidos runners concretos, sin bloqueo de entrada: B26 puede permanecer
   `Listo`; obtener las tres evidencias es trabajo de la propia tarjeta, no una precondición.
+- 2026-10-01 · En curso. Plan: commit candidato con el workflow propio
+  `.github/workflows/portabilidad.yml` (jobs `windows-2025` y `ubuntu-24.04` que ejecutan el
+  guion de P04 y publican resumen y artefacto `p04-<so>-<sha>` con 90 días de retención);
+  evidencia macOS local en clon desechable del mismo SHA; veredictos y enlaces a la tabla de
+  `aceptacion/P04.md`. Sin acceso a checkout, procesos ni evidencia de B37/P11.

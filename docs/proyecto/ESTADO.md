@@ -6,7 +6,7 @@
 
 ## Tarea autorizada actual (En curso)
 
-- —
+- **B26** — Portabilidad: verificación en macOS, Windows y Linux · GLM 5.3 Flash · desde 2026-10-01 · [tarjeta](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md)
 
 ## En revisión
 
@@ -19,7 +19,6 @@
 ## Siguientes en Listo
 
 - **B37** — Validar P11 con fuentes reales durante una semana · prioridad 13
-- **B26** — Portabilidad: verificación en macOS, Windows y Linux · prioridad 16
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -30,15 +29,15 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 83 % / 19 % |
-| Semáforo (SPI) | 🟢 4.38 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-06 (-29 d) |
+| Avance F01 (trabajo / tiempo) | 80 % / 19 % |
+| Semáforo (SPI) | 🟢 4.20 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-07 (-28 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
 | Retrabajo (tarjetas con >1 ronda) | 43 % |
-| Defectos abiertos | 0 |
+| Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 6 (3) |
 
 ## Errores (bloquean `make verificar`)
@@ -54,7 +53,7 @@
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B48 |
+| Tarjeta | B49 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |
