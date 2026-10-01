@@ -96,6 +96,20 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Claude (Validador)   Modo: ligera   Commit/rama revisada: 7ad4650 · feat/B26-portabilidad (evidencia del commit 9cf37da)
+Verificación: make verificar test → verde (0 errores, 2 avisos de diario ajenos; atlas OK; 827 passed, cobertura 98 %).
+  Se ejecutó en el worktree con "avisar_version_kit": false (workaround de B48); sin él, el kit aborta por el defecto B48 (nota para B48, no de B26).
+Criterios de la tarjeta: cumplidos (1-8)
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+ 1. (menor) seguimiento.config.json: el workaround "avisar_version_kit": false entra en el diff de la rama y llegaría a main. Nota para B48: revertirlo al corregir el kit (ya anotado en la propia clave); el PO decide si lo acepta en main mientras tanto.
+ 2. (menor) aceptacion/P04.md, sección final previa ("No queda un bloqueo de entrada…") sigue diciendo "P04 sigue pendiente y B26 no puede cerrarse…". Está subsumida por "Resultado de B26: P04 pasa", pero queda texto obsoleto; conviene marcarlo como histórico.
+ 3. (menor) La evidencia de macOS es un log local autoinformado (clon en /tmp ya eliminado) y no es reproducible por el revisor; admisible según el criterio 4 ("procedimiento local aislado"). Los enlaces de Windows/Linux (run 36920913375) no se verificaron en línea, solo su coherencia con el workflow; el guion y los comandos del workflow coinciden literalmente.
+ 4. (menor, informativo) El workflow solo se dispara por push que toque su propio fichero o manualmente; correcto para evidencia, pero la comprobación de portabilidad no se repite sola ante cambios futuros del lock.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
