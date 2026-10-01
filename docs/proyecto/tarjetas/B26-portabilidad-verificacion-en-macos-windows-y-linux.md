@@ -36,7 +36,9 @@ VERSION: la rellena `make release`
 - **Contexto:** NFR1 · `plan-pruebas.md` P04 y §6 paso 2 · Python 3.12 y `uv.lock` son
   la base común · las rutas y temporales deben ser portables y no depender de shell POSIX.
   B37/P11 continúa en paralelo durante su ventana de siete días: B26 usa exclusivamente un
-  checkout, entorno, fixture y temporales propios, sin acceder a la instalación de aceptación
+  checkout, entorno, fixture y temporales propios, sin acceder a la instalación de aceptación.
+  La ingesta común es la fixture versionada de World Bank que recorre
+  `FuenteJsonApi` → núcleo → SQLite y es servida por `respx`, sin red real
 - **Ficheros:** nuevo `docs/proyecto/aceptacion/P04.md`; nuevo workflow de proyecto
   `.github/workflows/portabilidad.yml` para ejecutar el guion en runners limpios cuando proceda;
   `docs/proyecto/plan-pruebas.md` solo para registrar el veredicto final de P04; ajustes de
@@ -49,16 +51,18 @@ VERSION: la rellena `make release`
   2. macOS, Windows y Linux ejecutan el mismo commit, `uv.lock`, comandos y fixture versionada;
      cada ejecución usa un entorno virtual y directorio temporal nuevos, sin base, caché de
      aplicación, configuración ni artefactos de otra plataforma
-  3. en los tres sistemas la importación de `ingesta` funciona y
-     `tests/e2e/test_ingesta_archivo.py` termina en verde, sin red externa y con los mismos
-     resultados observables que aserta la prueba (estado y conteos), no con una comparación de
-     bytes de SQLite dependiente de plataforma
-  4. un workflow nuevo, propiedad del proyecto, ejecuta al menos `ubuntu-latest` y
-     `windows-latest` en trabajos separados y conserva sus logs; macOS puede acreditarse con un
-     runner limpio o con el procedimiento local aislado del guion. Ningún trabajo cancelado o
-     omitido cuenta como evidencia
+  3. en los tres sistemas la importación de `ingesta` funciona y el selector de
+     `tests/e2e/test_ingesta_json_api.py` indicado en P04 termina en verde, sin red externa y con
+     la misma secuencia observable: `ok_con_cambios` (3 nuevas), `ok_sin_cambios` y
+     `ok_con_cambios` (1 cambiada); no se comparan bytes de SQLite dependientes de plataforma
+  4. un workflow nuevo, propiedad del proyecto, ejecuta trabajos separados sobre los runners
+     alojados `windows-2025` y `ubuntu-24.04`; macOS se acredita con el procedimiento local
+     aislado o un runner limpio. Cada trabajo genera un resumen y un artefacto de texto
+     `p04-<so>-<sha>` con retención explícita de 90 días. Ningún trabajo cancelado u omitido
+     cuenta como evidencia
   5. la evidencia por sistema identifica commit, imagen/versión del SO, arquitectura, Python,
-     `uv`, comandos, salida y código final; una tabla resume `CUMPLE`/`NO CUMPLE` sin guardar
+     `uv`, comandos, salida y código final; una tabla en `docs/proyecto/aceptacion/P04.md` conserva
+     el veredicto y enlaces a la ejecución/artefacto antes de que caduquen los logs, sin guardar
      secretos, datos reales ni entornos virtuales
   6. cualquier diferencia se reproduce en un checkout limpio: si requiere código, se abre una
      tarjeta de defecto con prueba de regresión; si solo requiere documentación o workflow, se
@@ -75,7 +79,8 @@ VERSION: la rellena `make release`
   los tres sistemas; conservar los logs del workflow y la evidencia local aislada; ejecutar al
   final `make verificar test` en un entorno compatible con `make`. El núcleo portable del guion es
   `uv sync --frozen --python 3.12`, la sonda de entorno/importación y
-  `uv run --python 3.12 pytest -q tests/e2e/test_ingesta_archivo.py`
+  `uv run --python 3.12 pytest -q
+  tests/e2e/test_ingesta_json_api.py::test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo`
 
 ## Revisión
 
@@ -113,3 +118,10 @@ Veredicto: pendiente
   No hay Docker ni Podman local para una comprobación Linux independiente. Estos puntos no
   impiden autorizar el trabajo, pero Windows y una ejecución Linux no cancelada bloquean cerrar
   P04.
+- 2026-10-01 · Conciliadas `docs/B26-portabilidad` y `docs/B26-portabilidad-dor`. P04 se
+  ejecutará en Windows sobre el runner alojado de GitHub Actions `windows-2025`, con logs de la
+  ejecución, resumen y artefacto de texto retenido 90 días; el veredicto y los enlaces se
+  consolidan en `aceptacion/P04.md`. Linux queda confirmado operativo: la reejecución
+  `36875491444` adquirió `ubuntu-latest`, completó instalación, `make verificar` y todas las
+  pruebas en 30 s. Elegidos runners concretos, sin bloqueo de entrada: B26 puede permanecer
+  `Listo`; obtener las tres evidencias es trabajo de la propia tarjeta, no una precondición.
