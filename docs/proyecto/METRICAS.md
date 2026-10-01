@@ -1,4 +1,4 @@
-# Indicadores del proyecto (GENERADO 2026-09-29 — no editar)
+# Indicadores del proyecto (GENERADO 2026-10-01 — no editar)
 
 > `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
 
@@ -6,13 +6,13 @@
 
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
-| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-09-29 | +6 d | ⚪ |
-| F01 MVP núcleo de ingesta | en curso | 20/24 | 83 % | 14 % | 5.83 | 2026-11-04 | 2026-10-04 | -31 d | 🟢 |
-| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-09-30 | — | ⚪ sin datos |
-| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-04 | — | ⚪ sin datos |
-| F04 Interfaz para no técnicos | pendiente | 0/9 | 0 % | — | — | — | 2026-10-11 | — | ⚪ sin datos |
+| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-01 | +8 d | ⚪ |
+| F01 MVP núcleo de ingesta | en curso | 20/24 | 83 % | 19 % | 4.38 | 2026-11-04 | 2026-10-06 | -29 d | 🟢 |
+| F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-10-02 | — | ⚪ sin datos |
+| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-06 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/9 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
-| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-09-30 | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-02 | — | ⚪ sin datos |
 
 ## Flujo
 
@@ -38,7 +38,7 @@ WIP medio (según diarios): 0.5 · Tarjetas cerradas en total: 28
 
 ## Plan diario
 
-Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 6
+Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 7
 
 ## Calidad
 
