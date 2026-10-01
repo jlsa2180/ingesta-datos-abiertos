@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B26** — Portabilidad: verificación en macOS, Windows y Linux · ronda 1
+- —
 
 ## Bloqueadas
 
@@ -24,19 +24,20 @@
 
 - **B18** — Plan de la interfaz final
 - **B25** — Seguridad local: credenciales cifradas y sin telemetría
+- **B26** — Portabilidad: verificación en macOS, Windows y Linux
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 80 % / 19 % |
-| Semáforo (SPI) | 🟢 4.20 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-07 (-28 d) |
+| Avance F01 (trabajo / tiempo) | 84 % / 19 % |
+| Semáforo (SPI) | 🟢 4.41 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-06 (-29 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 43 % |
+| Retrabajo (tarjetas con >1 ronda) | 41 % |
 | Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 6 (3) |
 
