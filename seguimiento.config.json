@@ -16,6 +16,8 @@
     "xiaomismartv791@gmail.com"
   ],
   "exigir_firma_po": false,
+  "_avisar_version_kit": "B48: en worktrees .git es un fichero y la caché del aviso aborta make estado/verificar; revertir cuando el kit lo corrija",
+  "avisar_version_kit": false,
   "_respaldo_remotos": "remotos git fuera de este equipo (NAS, otro disco, servidor). Vacío = aviso.",
   "respaldo_remotos": [
     "origin"

@@ -1,19 +1,19 @@
 # B26 — Portabilidad: verificación en macOS, Windows y Linux
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 16
 CUBRE: NFR1
 PRUEBAS: P04
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-10-01
+CIERRE: 2026-10-01
+RAMA: feat/B26-portabilidad
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-01
 VERSION: —
 
 <!--
@@ -96,14 +96,32 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```
+Ronda 1 · Revisor: Claude (Validador)   Modo: ligera   Commit/rama revisada: 7ad4650 · feat/B26-portabilidad (evidencia del commit 9cf37da)
+Verificación: make verificar test → verde (0 errores, 2 avisos de diario ajenos; atlas OK; 827 passed, cobertura 98 %).
+  Se ejecutó en el worktree con "avisar_version_kit": false (workaround de B48); sin él, el kit aborta por el defecto B48 (nota para B48, no de B26).
+Criterios de la tarjeta: cumplidos (1-8)
+Checklist de lineamientos: ✓ 1-8
+Hallazgos:
+ 1. (menor) seguimiento.config.json: el workaround "avisar_version_kit": false entra en el diff de la rama y llegaría a main. Nota para B48: revertirlo al corregir el kit (ya anotado en la propia clave); el PO decide si lo acepta en main mientras tanto.
+ 2. (menor) aceptacion/P04.md, sección final previa ("No queda un bloqueo de entrada…") sigue diciendo "P04 sigue pendiente y B26 no puede cerrarse…". Está subsumida por "Resultado de B26: P04 pasa", pero queda texto obsoleto; conviene marcarlo como histórico.
+ 3. (menor) La evidencia de macOS es un log local autoinformado (clon en /tmp ya eliminado) y no es reproducible por el revisor; admisible según el criterio 4 ("procedimiento local aislado"). Los enlaces de Windows/Linux (run 36920913375) no se verificaron en línea, solo su coherencia con el workflow; el guion y los comandos del workflow coinciden literalmente.
+ 4. (menor, informativo) El workflow solo se dispara por push que toque su propio fichero o manualmente; correcto para evidencia, pero la comprobación de portabilidad no se repite sola ante cambios futuros del lock.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: workflow propio `.github/workflows/portabilidad.yml` con jobs separados sobre
+  `windows-2025` y `ubuntu-24.04` que ejecutan el guion de P04 y publican resumen y artefactos
+  `p04-<so>-<sha>` (90 días); evidencia de las tres plataformas consolidada en
+  `aceptacion/P04.md` y log macOS en `aceptacion/evidencia/p04-macos-9cf37da.txt`.
+- Impacto en comportamiento: ninguno en el producto (solo CI y documentación de aceptación);
+  P04 pasa a `pasa` en `plan-pruebas.md`.
+- Atlas actualizado: ninguno (no hay código de producto nuevo).
 
 ## Notas
 
@@ -125,3 +143,19 @@ Veredicto: pendiente
   `36875491444` adquirió `ubuntu-latest`, completó instalación, `make verificar` y todas las
   pruebas en 30 s. Elegidos runners concretos, sin bloqueo de entrada: B26 puede permanecer
   `Listo`; obtener las tres evidencias es trabajo de la propia tarjeta, no una precondición.
+- 2026-10-01 · En curso. Plan: commit candidato con el workflow propio
+  `.github/workflows/portabilidad.yml` (jobs `windows-2025` y `ubuntu-24.04` que ejecutan el
+  guion de P04 y publican resumen y artefacto `p04-<so>-<sha>` con 90 días de retención);
+  evidencia macOS local en clon desechable del mismo SHA; veredictos y enlaces a la tabla de
+  `aceptacion/P04.md`. Sin acceso a checkout, procesos ni evidencia de B37/P11.
+- 2026-10-01 · Evidencia P04 completada y válida en el commit `9cf37dabf0b2e37498ea8a2482d9430ae3edc995`:
+  macOS 26.6.2 arm64 local aislado (clon desechable en `/tmp`, eliminado al terminar) y jobs en
+  verde de `windows-2025` (38 s) y `ubuntu-24.04` (13 s) en la
+  [ejecución 36920913375](https://github.com/jlsa2180/ingesta-datos-abiertos/actions/runs/36920913375),
+  con artefactos retenidos 90 días. En los tres sistemas `uv sync --frozen --python 3.12` terminó
+  con código 0 sin tocar el lock, la sonda importó `ingesta` desde el checkout, el selector P04
+  pasó y el checkout quedó sin cambios versionados. Ninguna ejecución cancelada u omitida; la
+  primera copia del workflow (`695ccd7`) se descartó como evidencia y se reejecutó todo en el SHA
+  final. P04 → `pasa` en `plan-pruebas.md`. Alta de B48 (kit roto en worktrees) con el
+  workaround `avisar_version_kit: false` a revertir cuando el kit lo corrija. Sin acceso al
+  checkout, procesos ni evidencia de B37/P11.

@@ -7,7 +7,7 @@
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
 | F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-01 | +8 d | ⚪ |
-| F01 MVP núcleo de ingesta | en curso | 20/24 | 83 % | 19 % | 4.38 | 2026-11-04 | 2026-10-06 | -29 d | 🟢 |
+| F01 MVP núcleo de ingesta | en curso | 20/25 | 80 % | 19 % | 4.20 | 2026-11-04 | 2026-10-07 | -28 d | 🟢 |
 | F02 Robustez y salud | pendiente | 0/1 | 0 % | — | — | — | 2026-10-02 | — | ⚪ sin datos |
 | F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-06 | — | ⚪ sin datos |
 | F04 Interfaz para no técnicos | pendiente | 0/9 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
@@ -46,8 +46,8 @@ Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 7
 |---|---|
 | Retrabajo (tarjetas con >1 ronda de revisión) | 43 % |
 | Rondas de revisión por tarjeta (media) | 1.6 |
-| Defectos abiertos / cerrados | 0 / 2 |
-| Casos de prueba por estado | pendiente: 13 |
+| Defectos abiertos / cerrados | 1 / 2 |
+| Casos de prueba por estado | pasa (B26, 2026-10-01, commit `9cf37da`): 1, pendiente: 12 |
 
 ## Por implementador (persona / modelo de IA)
 

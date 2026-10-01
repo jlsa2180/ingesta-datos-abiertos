@@ -11,17 +11,17 @@
 
 —
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B37](tarjetas/B37-validar-p11-con-fuentes-reales-durante-una-semana.md) | Validar P11 con fuentes reales durante una semana | funcionalidad | F01 | O1, CE2 | P11 | — | 2026-09-29 | — | — |  |
-| [B26](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md) | Portabilidad: verificación en macOS, Windows y Linux | tecnica | F01 | NFR1 | P04 | — | 2026-09-21 | — | — |  |
 
-## Backlog (17)
+## Backlog (18)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
+| [B48](tarjetas/B48-bug-el-kit-falla-en-worktrees-de-git-porque-asume-.md) | bug: el kit falla en worktrees de git porque asume .git como directorio | defecto | F01 | — | — | — | 2026-10-01 | — | — |  |
 | [B38](tarjetas/B38-sistema-visual-base-sin-build-tokens-css-y-estruct.md) | Sistema visual base sin build: tokens CSS y estructura de pagina | funcionalidad | F01 | NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B39](tarjetas/B39-componentes-de-interfaz-reutilizables-en-las-panta.md) | Componentes de interfaz reutilizables en las pantallas existentes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B14](tarjetas/B14-estudiar-changedetection-io-antes-del-monitor-de-s.md) | Estudiar changedetection.io antes del monitor de salud | docs | F02 | CE2, R1 | — | — | 2026-09-18 | — | — |  |
@@ -40,7 +40,7 @@
 | [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (20)
+## Hecho (21)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -64,6 +64,7 @@
 | [B15](tarjetas/B15-exportacion-importacion-de-configuracion-de-origen.md) | Exportación/importación de configuración de orígenes | funcionalidad | F01 | O2 | — | GLM 5.3 Flash | 2026-09-18 | 2026-09-28 | 2026-09-29 | ✓ |
 | [B18](tarjetas/B18-plan-de-la-interfaz-final.md) | Plan de la interfaz final | docs | F01 | O2, NFR2 | P03, P05 | GLM 5.3 Flash | 2026-09-18 | 2026-09-29 | 2026-09-29 | ✓ |
 | [B25](tarjetas/B25-seguridad-local-credenciales-cifradas-y-sin-teleme.md) | Seguridad local: credenciales cifradas y sin telemetría | funcionalidad | F01 | NFR5 | P08 | GLM 5.3 Flash | 2026-09-21 | 2026-09-29 | 2026-09-29 | ✓ |
+| [B26](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md) | Portabilidad: verificación en macOS, Windows y Linux | tecnica | F01 | NFR1 | P04 | GLM 5.3 Flash | 2026-09-21 | 2026-10-01 | 2026-10-01 | ✓ |
 
 ## Histórico
 
