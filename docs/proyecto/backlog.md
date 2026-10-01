@@ -11,17 +11,17 @@
 
 —
 
-## Listo (1/5)
+## Listo (2/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B37](tarjetas/B37-validar-p11-con-fuentes-reales-durante-una-semana.md) | Validar P11 con fuentes reales durante una semana | funcionalidad | F01 | O1, CE2 | P11 | — | 2026-09-29 | — | — |  |
+| [B26](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md) | Portabilidad: verificación en macOS, Windows y Linux | tecnica | F01 | NFR1 | P04 | — | 2026-09-21 | — | — |  |
 
-## Backlog (18)
+## Backlog (17)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B26](tarjetas/B26-portabilidad-verificacion-en-macos-windows-y-linux.md) | Portabilidad: verificación en macOS, Windows y Linux | tecnica | F01 | NFR1 | P04 | — | 2026-09-21 | — | — |  |
 | [B38](tarjetas/B38-sistema-visual-base-sin-build-tokens-css-y-estruct.md) | Sistema visual base sin build: tokens CSS y estructura de pagina | funcionalidad | F01 | NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B39](tarjetas/B39-componentes-de-interfaz-reutilizables-en-las-panta.md) | Componentes de interfaz reutilizables en las pantallas existentes | funcionalidad | F01 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B14](tarjetas/B14-estudiar-changedetection-io-antes-del-monitor-de-s.md) | Estudiar changedetection.io antes del monitor de salud | docs | F02 | CE2, R1 | — | — | 2026-09-18 | — | — |  |

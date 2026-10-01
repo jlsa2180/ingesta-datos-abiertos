@@ -1,6 +1,6 @@
 # B26 — Portabilidad: verificación en macOS, Windows y Linux
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 16
@@ -30,15 +30,52 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Asegurar que la app se instala y ejecuta una ingesta igual en macOS, Windows y Linux
-- **Contexto:** NFR1 · plan-pruebas.md §6 paso 2 · rutas y ficheros con pathlib, sin supuestos de SO
-- **Ficheros:** docs/proyecto/plan-pruebas.md (resultado), ajustes donde aparezcan
+- **Objetivo:** Demostrar, desde instalaciones limpias del mismo commit, que la aplicación se
+  instala con el lock vigente y ejecuta la misma ingesta de fixture en macOS, Windows y Linux,
+  dejando evidencia reproducible para resolver P04
+- **Contexto:** NFR1 · `plan-pruebas.md` P04 y §6 paso 2 · Python 3.12 y `uv.lock` son
+  la base común · las rutas y temporales deben ser portables y no depender de shell POSIX.
+  B37/P11 continúa en paralelo durante su ventana de siete días: B26 usa exclusivamente un
+  checkout, entorno, fixture y temporales propios, sin acceder a la instalación de aceptación
+- **Ficheros:** nuevo `docs/proyecto/aceptacion/P04.md`; nuevo workflow de proyecto
+  `.github/workflows/portabilidad.yml` para ejecutar el guion en runners limpios cuando proceda;
+  `docs/proyecto/plan-pruebas.md` solo para registrar el veredicto final de P04; ajustes de
+  portabilidad y sus pruebas únicamente si el guion descubre un defecto reproducible. No modificar
+  `.github/workflows/verificar.yml`, gestionado por el kit
 - **Criterios de aceptación:**
-  1. guion de instalación limpia en los 3 SO ejecutado y registrado
-  2. una ingesta de fixture pasa en los 3 SO
-  3. las diferencias encontradas se corrigen o quedan como defecto
-- **No-objetivos:** no empaquetado como app de escritorio
-- **Cómo probar:** guion §6 paso 2 (P04)
+  1. `docs/proyecto/aceptacion/P04.md` define un único guion copiable, sin `make` ni sintaxis
+     específica de Bash o PowerShell, que parte de un checkout limpio, fija Python 3.12, ejecuta
+     `uv sync --frozen` y registra commit, SO, arquitectura y versiones de Python y `uv`
+  2. macOS, Windows y Linux ejecutan el mismo commit, `uv.lock`, comandos y fixture versionada;
+     cada ejecución usa un entorno virtual y directorio temporal nuevos, sin base, caché de
+     aplicación, configuración ni artefactos de otra plataforma
+  3. en los tres sistemas la importación de `ingesta` funciona y
+     `tests/e2e/test_ingesta_archivo.py` termina en verde, sin red externa y con los mismos
+     resultados observables que aserta la prueba (estado y conteos), no con una comparación de
+     bytes de SQLite dependiente de plataforma
+  4. un workflow nuevo, propiedad del proyecto, ejecuta al menos `ubuntu-latest` y
+     `windows-latest` en trabajos separados y conserva sus logs; macOS puede acreditarse con un
+     runner limpio o con el procedimiento local aislado del guion. Ningún trabajo cancelado o
+     omitido cuenta como evidencia
+  5. la evidencia por sistema identifica commit, imagen/versión del SO, arquitectura, Python,
+     `uv`, comandos, salida y código final; una tabla resume `CUMPLE`/`NO CUMPLE` sin guardar
+     secretos, datos reales ni entornos virtuales
+  6. cualquier diferencia se reproduce en un checkout limpio: si requiere código, se abre una
+     tarjeta de defecto con prueba de regresión; si solo requiere documentación o workflow, se
+     corrige dentro de B26. No se ocultan fallos con comandos alternativos por plataforma
+  7. P04 permanece `pendiente` hasta que las tres evidencias válidas cumplan; solo entonces se
+     actualiza a `pasa` y `make verificar test` queda verde
+  8. ninguna ejecución de B26 lee o modifica la instalación, base, procesos, configuración,
+     fuentes, credenciales, tarjeta ni evidencia de B37/P11
+- **No-objetivos:** no empaquetado como aplicación de escritorio, instalador nativo, firma o
+  publicación; no ampliar versiones de Python; no probar fuentes reales, red, scheduler ni P11;
+  no resolver defectos funcionales ajenos mediante esta tarjeta; no modificar ficheros del kit;
+  no tocar ni reutilizar recursos o evidencia de B37
+- **Cómo probar:** seguir literalmente `docs/proyecto/aceptacion/P04.md` sobre el mismo commit en
+  los tres sistemas; conservar los logs del workflow y la evidencia local aislada; ejecutar al
+  final `make verificar test` en un entorno compatible con `make`. El núcleo portable del guion es
+  `uv sync --frozen --python 3.12`, la sonda de entorno/importación y
+  `uv run --python 3.12 pytest -q tests/e2e/test_ingesta_archivo.py`
 
 ## Revisión
 
@@ -68,3 +105,11 @@ Veredicto: pendiente
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-09-21 · Nueva en la migración: `make verificar` detectó que NFR sin tarjeta tenía caso obligatorio en F01.
+- 2026-10-01 · DoR completada y P04 separado de B37. macOS 26.6.2 arm64 disponible y
+  comprobado en worktree aislado con Python 3.12.13: `uv sync --frozen` y las 2 pruebas E2E de
+  ingesta de fichero pasan. Linux está disponible mediante GitHub Actions (`ubuntu-latest`) y
+  tiene ejecuciones anteriores verdes, pero la ejecución del commit actual fue cancelada antes
+  de ejecutar pasos y no sirve como evidencia. Windows no tiene job configurado ni evidencia.
+  No hay Docker ni Podman local para una comprobación Linux independiente. Estos puntos no
+  impiden autorizar el trabajo, pero Windows y una ejecución Linux no cancelada bloquean cerrar
+  P04.

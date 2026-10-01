@@ -39,7 +39,7 @@
 | P01 | Un cambio en la fuente produce una ejecución `ok_con_cambios` con filas nuevas/cambiadas/eliminadas correctas | CE2 | e2e | funcional | `tests/e2e/test_cambio_detectado.py` | F01 | pendiente |
 | P02 | 10 fuentes reales de los 3 tipos ingiriéndose 4 semanas sin intervención | CE1 | aceptación | funcional | guion §6 (paso 3) + historial | F03 | pendiente |
 | P03 | Persona no técnica registra un origen en ≤ 15 min solo con la documentación | CE3 | aceptación | usabilidad | guion §6 (paso 4) | F04 | pendiente |
-| P04 | Instala y ejecuta una ingesta en macOS, Windows y Linux | NFR1 | aceptación | portabilidad | guion §6 (paso 2) | F01 | pendiente |
+| P04 | Instala y ejecuta una ingesta en macOS, Windows y Linux | NFR1 | aceptación | portabilidad | `aceptacion/P04.md` + guion §6 (paso 2) | F01 | pendiente |
 | P05 | Ningún texto de UI en duro; es/en completos | NFR2 | unitario | i18n | `tests/unit/test_i18n.py` (claves de plantilla vs catálogos) | F01 | pendiente |
 | P06 | Ingesta de 50 MB ≤ 5 min; web ≤ 200 ms con 100 orígenes; ingesta en segundo plano | NFR3 | carga | rendimiento | `make carga` | F03 | pendiente |
 | P07 | Corte a mitad de ingesta deja la versión anterior intacta; el fallo de una fuente no afecta a otras | NFR4 | integración | fiabilidad | `tests/integracion/test_transaccion.py` | F01 | pendiente |
