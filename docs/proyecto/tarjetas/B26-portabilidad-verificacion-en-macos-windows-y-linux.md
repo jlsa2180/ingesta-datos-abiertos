@@ -1,6 +1,6 @@
 # B26 — Portabilidad: verificación en macOS, Windows y Linux
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 16
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-09-21
 INICIO: 2026-10-01
-CIERRE: —
+CIERRE: 2026-10-01
 RAMA: feat/B26-portabilidad
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-01
 VERSION: —
 
 <!--
