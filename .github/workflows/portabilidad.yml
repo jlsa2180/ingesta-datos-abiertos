@@ -73,10 +73,12 @@ jobs:
         run: |
           f="p04-${SO}-${GITHUB_SHA}.txt"
           pyver="$(uv run --python 3.12 python -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo desconocida)"
+          sfinal="$(git status --short)"
           veredicto=CUMPLE
           for o in "$S1" "$S2" "$S3" "$S4" "$S5" "$S6"; do
             [ "$o" = success ] || veredicto="NO CUMPLE"
           done
+          if [ -n "$sfinal" ]; then veredicto="NO CUMPLE"; fi
           {
             echo "P04 · evidencia de portabilidad (workflow portabilidad.yml, tarjeta B26)"
             echo "fecha (UTC): $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
@@ -94,6 +96,12 @@ jobs:
             estado "uv sync --frozen --python 3.12" "$S4"
             estado 'uv run --python 3.12 python -c "import platform,sys,ingesta; …"' "$S5"
             estado "uv run --python 3.12 pytest -q tests/e2e/test_ingesta_json_api.py::test_la_ingesta_worldbank_publica_la_version_y_entrega_el_mapeo_al_catalogo" "$S6"
+            if [ -z "$sfinal" ]; then
+              echo "  [OK] git status --short al terminar: vacío (solo artefactos ignorados)"
+            else
+              echo "  [FALLO] git status --short al terminar (cambios versionados):"
+              echo "$sfinal"
+            fi
             echo
             echo "veredicto: ${veredicto}"
             echo "La salida completa de cada comando queda en el log de la ejecución enlazada arriba."
