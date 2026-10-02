@@ -1,8 +1,8 @@
-# Estado del proyecto (GENERADO 2026-10-01 — no editar)
+# Estado del proyecto (GENERADO 2026-10-02 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.3.0 · **Último diario:** [2026-10-01](diario/2026-10-01.md)
+**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.3.0 · **Último diario:** [2026-10-02](diario/2026-10-02.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -30,9 +30,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 84 % / 19 % |
-| Semáforo (SPI) | 🟢 4.41 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-06 (-29 d) |
+| Avance F01 (trabajo / tiempo) | 84 % / 21 % |
+| Semáforo (SPI) | 🟢 3.92 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-07 (-28 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
@@ -49,6 +49,7 @@
 
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
 - ⚠️ diario 2026-09-28: día abierto sin `make fin-dia`
+- ⚠️ rama test/B37-p11-fuentes-reales: 3 días sin integrar (máx. 2); parte la tarjeta o intégrala
 
 ## Siguientes IDs libres
 
