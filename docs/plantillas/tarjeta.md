@@ -57,7 +57,9 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
-     Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
+     Si no hay nada visible para el usuario, escribe "- sin cambios visibles".
+     Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
+     encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
 - Añadido: …
 - Impacto en comportamiento: …

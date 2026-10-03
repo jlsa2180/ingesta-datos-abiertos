@@ -6,7 +6,7 @@ Uso (normalmente vía make; `make help` lista todo):
     nueva-tarjeta "Título" | nuevo-adr "Título"
     inicio-dia | fin-dia
     aprobar BNN [--fusionar] [--subir]   (solo el PO) | commit-diario inicio|fin
-    release X.Y.Z | cierre-fase FNN
+    release X.Y.Z | fe-erratas X.Y.Z (notas completas de una versión ya etiquetada) | cierre-fase FNN
     respaldo | probar-restauracion
     ganchos [estado]          (activa los ganchos de git en este clon)
     commit-msg FICHERO | gancho-pre-commit | gancho-pre-push   (los llama git)
@@ -165,6 +165,52 @@ def release(version: str) -> None:
         t.poner("VERSION", f"v{version}")
     print(f"CHANGELOG actualizado con {len(pend)} tarjeta(s). Después: commit 'chore(v{version}): release' "
           f"y `git tag -a v{version} -m v{version}`")
+
+
+def fe_erratas(version: str) -> None:
+    """Fe de erratas de una versión ya publicada: reúne las entradas completas de §Cambios de
+    sus tarjetas (VERSION: vX.Y.Z) en un bloque delimitado del CHANGELOG, sin tocar la entrada
+    histórica ni otras versiones. Idempotente: repetirlo regenera el bloque, no lo duplica.
+    No reescribe commits ni etiquetas: corrige las notas, no lo publicado."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        sys.exit("Versión inválida: usa X.Y.Z")
+    cl = ruta("proyecto") / "CHANGELOG.md"
+    txt = cl.read_text(encoding="utf-8")
+    v = f"v{version}"
+    if not re.search(rf"^## \[{re.escape(version)}\]", txt, re.M):
+        sys.exit(f"{version} no está en {cl.relative_to(RAIZ)}: la fe de erratas corrige versiones ya publicadas.")
+    if not git("rev-parse", "--verify", "--quiet", f"{v}^{{commit}}").strip():
+        sys.exit(f"No existe la etiqueta {v}: etiqueta la versión antes de corregir sus notas.")
+    sel = [t for t in tarjetas(True) if t["VERSION"] == v]
+    if not sel:
+        sys.exit(f"Ninguna tarjeta con VERSION: {v}.")
+    sin_nota = [t.id for t in sel if not t.cambios()]
+    if sin_nota:
+        sys.exit(f"{', '.join(sin_nota)}: sin nota válida en §Cambios (¿marcador de plantilla?). "
+                 "Corrige su tarjeta antes de generar la fe de erratas.")
+    grupos: dict[str, list[str]] = {s: [] for s in SECCIONES_CAMBIO}
+    for t in sel:
+        for sec, texto in t.cambios():
+            grupos[sec].append(f"- {texto} ({t.id})")
+    bloque = [f"<!-- fe-erratas:{v} inicio (generado por `make fe-erratas V={version}`; no editar) -->",
+              f"## Fe de erratas de {version}", "",
+              f"> Corrige solo las notas de [{version}], no el contenido publicado en {v}.", ""]
+    for sec, lineas in grupos.items():
+        if lineas:
+            bloque += [f"### {sec}", "", *lineas, ""]
+    bloque += [f"<!-- fe-erratas:{v} fin -->"]
+    nuevo = "\n".join(bloque)
+    abre, cierra = f"<!-- fe-erratas:{v} inicio", f"<!-- fe-erratas:{v} fin -->"
+    i = txt.find(abre)
+    if i >= 0:  # regenera el bloque existente, sin duplicarlo
+        j = txt.index(cierra, i) + len(cierra)
+        txt = txt[:i] + nuevo + "\n\n" + txt[j:].lstrip("\n")
+    else:       # lo inserta delante de la entrada histórica de esa versión
+        m = re.search(rf"(?m)^## \[{re.escape(version)}\]", txt)
+        txt = txt[:m.start()] + nuevo + "\n\n" + txt[m.start():]
+    cl.write_text(txt, encoding="utf-8")
+    print(f"Fe de erratas de {version} en {cl.relative_to(RAIZ)}: {len(sel)} tarjeta(s), "
+          f"{sum(len(x) for x in grupos.values())} nota(s). Repetir el comando regenera el bloque sin duplicarlo.")
 
 
 def cierre_fase(fase: str) -> None:
@@ -364,6 +410,8 @@ def main() -> int:
         return 1
     elif orden == "release" and len(a) > 1:
         release(a[1])
+    elif orden == "fe-erratas" and len(a) > 1:
+        fe_erratas(a[1])
     elif orden == "cierre-fase" and len(a) > 1:
         cierre_fase(a[1])
     elif orden == "aprobar" and len(a) > 1:
