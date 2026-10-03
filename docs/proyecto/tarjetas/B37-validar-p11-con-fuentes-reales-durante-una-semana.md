@@ -1,6 +1,6 @@
 # B37 — Validar P11 con fuentes reales durante una semana
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F01
 PRIORIDAD: 13
@@ -52,12 +52,18 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```text
-Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
-Verificación: make verificar test → verde | rojo
-Criterios de la tarjeta: cumplidos | falta X
-Checklist de lineamientos: ✓ 1-8 | hallazgo en N
-Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
-Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
+Ronda 2 · Revisor: Validador · Claude   Modo: completa (solo documental)   Commit/rama revisada: 8b8c51e en test/B37-p11-fuentes-reales
+(La ronda 1 dio CAMBIOS sobre el criterio original de 168 h; consta en Notas del 2026-10-02.)
+Verificación: make verificar → verde (0 errores, 4 avisos de seguimiento previos); la evidencia numérica se contrastó con control.sqlite en solo lectura
+Criterios de la tarjeta: cumplidos bajo el criterio abreviado aprobado por el PO el 2026-10-02 (criterios 4 y 8 revisados); NO cumplidos bajo el criterio original de siete días
+Checklist de lineamientos: ✓ 1-8
+Hallazgos: Observaciones obligatorias del resultado `pasa con observaciones` (ninguna bloqueante):
+  1. Duración observada: 71 h 26 min (29/09 17:33:55 UTC → 02/10 17:00 UTC), no las 168 h del criterio original.
+  2. 51 de 72 intervalos horarios por origen sin ejecución (sueño del equipo; 20 + 17 + 14); 21 ejecuciones correctas, 0 errores y 1 versión por origen, 3 trabajos persistidos.
+  3. No hubo cambio posterior real en las fuentes: solo la primera publicación fue `ok_con_cambios`; la detección de un cambio posterior no se ejercitó (no se fabricó uno).
+  4. (menor) Título y línea «Ficheros» de la tarjeta, y el criterio de salida de F01 del roadmap («detección de cambios funcionando»), conservan redacción previa al cambio; el PO decide si CE2 queda cubierto (P12/P13 siguen pendientes).
+  Esta aceptación no acredita una semana de operación ni continuidad ininterrumpida.
+Veredicto: VISTO BUENO (para el criterio abreviado decidido por el PO; el Validador no escribe APROBADO: eso es del PO)
 ```
 
 ## Cambios
