@@ -22,7 +22,7 @@
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit
+- —
 
 ## Indicadores clave
 

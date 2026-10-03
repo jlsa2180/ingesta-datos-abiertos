@@ -1,9 +1,9 @@
 # Acta de cierre — F01 MVP núcleo de ingesta
 
-> **Fecha:** 2026-10-03 · **Estado:** borrador, fase aún abierta · **Ámbito:** proyecto
-> Periodo: 2026-09-23 → pendiente de cierre · Versión entregada: `v0.4.0` · Relacionado: `roadmap.md` §F01
+> **Fecha:** 2026-10-03 · **Estado:** aprobado, fase cerrada · **Ámbito:** proyecto
+> Periodo: 2026-09-23 → 2026-10-03 · Versión entregada: `v0.4.0` · Relacionado: `roadmap.md` §F01
 
-Este borrador **no cierra F01** ni sustituye `make cierre-fase F=F01`. El PO aceptó CE2 solo parcialmente para F01; falta revisar el acta y completar el checklist antes de decidir el cierre.
+El PO cierra F01 aceptando CE2 solo parcialmente para esta fase y preservando las reservas y el trabajo diferido descritos en esta acta.
 
 ## Criterios de salida
 
@@ -55,7 +55,7 @@ worktrees y no altera el portero del producto.
   cabe incorporarla retroactivamente al kit 1.15.0 ya publicado sin reescribir esa versión; su
   implementación y revisión independientes aún no están autorizadas.
 - La aceptación de un cambio posterior real se preparará como trabajo nuevo, separado de B37 y de su evidencia abreviada; no bloquea CE2 parcial de F01 por decisión expresa del PO.
-- El mapa de cambios y los indicadores congelados se generarán solo al ejecutar `make cierre-fase F=F01` tras la decisión final del PO.
+- El mapa de cambios y los indicadores congelados se generaron al ejecutar `make cierre-fase F=F01` tras la decisión final del PO.
 
 ## Checklist de auditoría
 
@@ -68,18 +68,18 @@ worktrees y no altera el portero del producto.
 - [x] R1 y R2 revisados: siguen abiertos para F02; P11 no demostró estabilidad prolongada ni cerró el riesgo anti-bot. R8 registra el riesgo materializado de suspensión del host (51/72 intervalos sin ejecución por origen).
 - [x] ADR-0001 a ADR-0005 revisados: todos continúan aceptados; no hay ADR propuesta pendiente que bloquee F01.
 - [x] Concordancia release: la etiqueta anotada `v0.4.0` (`2eb52bf`) apunta a `599e8cf`; B18, B25, B26 y B37 declaran `VERSION: v0.4.0`. El CHANGELOG contiene la entrada publicada y su fe de erratas generada. B49 tiene `VERSION: —` y es posterior a la etiqueta.
-- [ ] `make cierre-fase F=F01`, mapa histórico e indicadores finales generados; acta revisada y aprobada por el PO.
+- [x] `make cierre-fase F=F01`, mapa histórico e indicadores finales generados; acta revisada y aprobada por el PO.
 
-## Indicadores y retrospectiva (borrador)
+## Indicadores y retrospectiva
 
 - F01: 23/23 tarjetas cerradas, avance 100 % y SPI 4.20 al 2026-10-03 tras reasignar B48 a F02;
-  los valores congelados se tomarán de `historico/F01/metricas.md` solo cuando corresponda cerrar.
+  los valores quedaron congelados en `historico/F01/metricas.md`.
 - Aceleró: separar preparación, desarrollo, validación y decisión del PO; pruebas automatizadas y worktrees para trabajo paralelo.
 - Frenó: sueño del equipo durante P11, workaround B48 y necesidad de una fe de erratas del kit para notas multilínea.
 - Cambio al proceso: mantener explícita la diferencia entre aceptación abreviada y criterio original, sin reinterpretar la evidencia.
 
 ## Decisión
 
-**Pendiente de revisión del acta.** F01 permanece abierta. CE2 parcial quedó aceptado para esta fase; B48 queda para una próxima versión del kit. No se ha ejecutado `make cierre-fase F=F01`.
+**F01 cerrada.** El PO aprueba esta acta y acepta CE2 parcialmente para esta fase con las reservas registradas; B48 queda para una próxima versión del kit.
 
-**Aprobado:** —
+**Aprobado:** jlsa2180, Product Owner — 2026-10-03
