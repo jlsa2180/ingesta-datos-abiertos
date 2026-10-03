@@ -2,6 +2,7 @@
 # Lo que en Claude Code impide .claude/hooks/proteger.sh, aquí lo impide git para todos los agentes.
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -13,8 +14,26 @@ from seg_base import RAIZ, Tarjeta, cfg, git, vacio
 GANCHOS = ["commit-msg", "pre-commit", "pre-push"]
 DIR_GANCHOS = "ganchos"
 # Ficheros que gestiona el kit: se cambian en el repo del kit y llegan con `make actualizar-kit`.
-GESTIONADO = re.compile(r"^(docs/proceso/|scripts/|ganchos/|kit\.mk$|\.kit-version$)")
+# La lista exacta la escribe el instalador en .kit-version; esto es el respaldo para instalaciones
+# anteriores a la v1.17.0 (deliberadamente amplio: más vale avisar de más que dejar pasar un cambio).
+GESTIONADO = re.compile(r"^(docs/proceso/|scripts/seg_|scripts/(atlas|kit|github|seguimiento)\.py$"
+                        r"|ganchos/|kit\.mk$|\.kit-version$)")
 LIBRE = "KIT_SIN_GANCHOS"  # lo pone el propio kit al instalar o actualizar
+
+
+def es_gestionado(ruta: str) -> bool:
+    """¿Lo mantiene el kit? Se responde con la lista de .kit-version, no con la carpeta: un proyecto
+    puede tener sus propios scripts en scripts/ y debe poder cambiarlos."""
+    ruta = ruta.lstrip("./")
+    vf = RAIZ / ".kit-version"
+    if vf.exists():
+        try:
+            lista = json.loads(vf.read_text(encoding="utf-8")).get("gestionados")
+        except (ValueError, OSError):
+            lista = None
+        if lista:
+            return ruta in set(lista)
+    return GESTIONADO.match(ruta) is not None
 
 
 def instalado() -> bool:
@@ -56,7 +75,7 @@ def pre_commit() -> int:
 
     # Solo las modificaciones: instalar el kit y traer ficheros nuevos de una versión son altas.
     for f in preparados("MRD"):
-        if GESTIONADO.match(f):
+        if es_gestionado(f):
             fallos.append(f"{f}: lo gestiona el kit. Cámbialo en el repo del kit y trae la versión "
                           "con `make actualizar-kit` (y regístralo con `make registrar-kit`).")
 
