@@ -8,6 +8,30 @@ Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado 
 
 <!-- RELEASES -->
 
+<!-- fe-erratas:v0.4.0 inicio (generado por `make fe-erratas V=0.4.0`; no editar) -->
+## Fe de erratas de 0.4.0
+
+> Corrige solo las notas de [0.4.0], no el contenido publicado en v0.4.0.
+
+### Añadido
+
+- `docs/proyecto/plan-interfaz.md` — plan de la interfaz final: inventario verificable de la web de B16/B23/B24, contraste con B08 (existente/adaptar/nuevo/fuera de alcance), sistema visual sin build (§4), matriz pantalla→plantilla→endpoint→puerto→componente→estados (§5), criterios verificables por pantalla con separación P05/revisión manual (§6-7), protocolo P03/CE3 enlazado a B34 (§8), recorrido del PO preparado con la limitación declarada (§2), decisiones pendientes (§10) y trazabilidad (§11). (B18)
+- tarjetas hijas B38–B45 en Backlog con DoR completo (B38–B39 deuda/preparación de F01; B40–B45 trabajo de F04; ninguna iniciada ni autorizada). Tras la ronda 1: B46 y B47 nuevas (también en Backlog, con DoR) y B40–B45 actualizadas. (B18)
+- `config.secretos` (B25, NFR5): credenciales de cada origen cifradas en local con AES-256-GCM (dependencia `cryptography` de PyCA, sin criptografía propia), sobre versionado `credencial.v1:` con nonce aleatorio — dos cifrados del mismo valor son distintos — y clave local `INGESTA_CLAVE_CIFRADO` (AES-256 en hexadecimal, exigida solo al guardar o leer credenciales; la app arranca sin ella). (B25)
+- `Repositorio.guardar_credenciales`/`leer_credenciales`: cifrar antes de escribir, solo el valor opaco en `origen.credenciales_ref` (sin migración nueva), lectura únicamente bajo petición explícita con la clave, actualización atómica y eliminación solo con `None` o un mapeo vacío — los falsy de otro tipo (`[]`, `""`, `0`) se rechazan sin alterar lo guardado —; origen inexistente con el `KeyError` estable de siempre. (B25)
+- workflow propio `.github/workflows/portabilidad.yml` con jobs separados sobre `windows-2025` y `ubuntu-24.04` que ejecutan el guion de P04 y publican resumen y artefactos `p04-<so>-<sha>` (90 días); evidencia de las tres plataformas consolidada en `aceptacion/P04.md` y log macOS en `aceptacion/evidencia/p04-macos-9cf37da.txt`. (B26)
+
+### Cambiado
+
+- P11 queda registrado como pasa con observaciones tras una observación abreviada de 71 h 26 min; no acredita las 168 horas del criterio original, hubo 51 intervalos sin ejecución por origen y no se observó un cambio posterior de las fuentes reales (B37)
+
+### Seguridad
+
+- formato de credenciales estricto y CANÓNICO (el sobre solo vale en su forma exacta de base64url: se rechazan los alias del alfabeto estándar —«+»/«/»— y los rellenos no canónicos; claves de texto y únicas a cualquier profundidad, sin NaN/Infinity ni estructuras circulares o demasiado profundas; descifrado simétrico que exige un objeto JSON canónico y rechaza también NaN/Infinity, claves repetidas y JSON demasiado profundo en un sobre autenticado) y clave validada en TODAS las operaciones —también al eliminar y al leer orígenes sin credenciales (con clave válida, esa lectura sigue devolviendo `None`)—; `repr`/`str` de `OrigenRegistro` y `DestinoRegistro` ocultan `credenciales_ref` (`field(repr=False)`). (B25)
+- ausencia de texto claro demostrada por P08 (`tests/integracion/test_seguridad.py`) sobre la SQLite temporal, su volcado y sus bytes, los logs, los mensajes y repr de errores y el bundle exportado/importado (regresión añadida a `test_bundle.py`); cerco de red real AUTOUSE en las pruebas de seguridad —conexión IPv4/IPv6, envío UDP/TCP (`send`/`sendall`/`sendto`/`sendmsg`), `create_connection` y resolución DNS por `socket`, con sus límites documentados (funciones DNS de `_socket`, métodos de la clase base `_socket.socket` invocados evitando `socket.socket`, procesos hijo y sockets `_socket.socket` directos)— con cero intentos salientes en el ciclo de vida completo y en una ingesta real simulada con respx contra la URL del origen; inventario AST (con `from X import Y` resuelto y comparación por prefijo; no detecta imports dinámicos ni `from X import *`, límite documentado: lo compensan la lista cerrada de dependencias y el cerco de ejecución) y de dependencias (`[project].dependencies` contrastada con DEPENDENCIAS.md por la fila `DEP-<nombre>`; una mención casual del nombre no cuenta): sin SDK de telemetría/analítica y sin cliente HTTP fuera de SUB-fuentes; ninguna prueba de B25 toca Internet, fuentes reales ni DNS; sin acceso a la instalación de B37/P11. (B25)
+
+<!-- fe-erratas:v0.4.0 fin -->
+
 ## [0.4.0] — 2026-10-03
 
 ### Añadido

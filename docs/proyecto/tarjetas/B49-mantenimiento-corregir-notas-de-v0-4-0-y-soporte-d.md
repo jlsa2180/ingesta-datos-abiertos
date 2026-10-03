@@ -1,19 +1,19 @@
 # B49 — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 10
 CUBRE: —
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-10-03
+CIERRE: 2026-10-03
+RAMA: feat/B49-fe-erratas-v040
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-03
 VERSION: —
 
 <!--
@@ -101,6 +101,27 @@ VERSION: la rellena `make release`
      debajo (no se borra el anterior): así se mide el retrabajo. -->
 
 ```text
+Ronda 1 · Revisor: Validador · Claude (Sonnet 5.5)   Modo: completa (kit y trazabilidad de release)   Commit/rama revisada: 5f930ec · feat/B49-fe-erratas-v040 (+ kit 5b46615, main del repo del kit)
+Verificación: kit `make test` → 33 pruebas OK (clon limpio de origin/main en 5b46615). Proyecto `CI=1 make verificar test` → verde (verificar: 0 errores, 2 avisos de diario ya existentes; atlas OK; 827 pruebas, cobertura 98 %).
+Criterios de la tarjeta: cumplidos 1-8 (detalle abajo)
+  1. ✓ `Tarjeta.cambios()` une renglones de continuación hasta viñeta, encabezado o línea en blanco; excluye comentarios HTML, marcadores, Impacto/Atlas y sublistas.
+  2. ✓ 5 pruebas unitarias + 1 de punta a punta (4 tarjetas equivalentes a B18/B25/B26/B37). Reproducido: con `seg_base.py` de 1.14.3 (bec7ed9) fallan 4 de las 5 unitarias; la de fe de erratas no puede pasar sin el comando.
+  3. ✓ `make fe-erratas V=0.4.0` exige versión en el changelog y etiqueta existente, selecciona `VERSION: v0.4.0`, rechaza tarjeta sin nota válida (probado con el marcador).
+  4. ✓ Bloque delimitado `Fe de erratas de 0.4.0`, con declaración de alcance. Reproducido: re-ejecutar el comando en la rama deja `git status` limpio; un solo bloque; entrada histórica `## [0.4.0]` y otras versiones intactas (la prueba del kit comprueba además 0.5.0).
+  5. ✓ B37 contiene exactamente la nota factual del criterio 5 (diff de la tarjeta: solo esa línea sustituye al marcador).
+  6. ✓ Bloque con las notas completas de B18 (2), B25 (2+2) y B26 (1) más B37 (1), agrupadas Añadido/Cambiado/Seguridad con ID; sin los fragmentos `inventario verificable`, `cifrar antes de`, `jobs separados sobre` al final de nota; prueba dorada en el kit.
+  7. ✓ `v0.4.0^{commit}` = 599e8cf0138bb844d5b93c0eba301652c52fbcc0 y objeto tag = 2eb52bf6ce832e4bf15e1405ea605c5249bfed8f (local y en origin); reflog sin tag -f, amend ni rebase; 5 commits de la rama lineales sobre main.
+  8. ✓ Kit publicado antes (5b46615, en origin/main, versión 1.15.0, pruebas incluidas). En el proyecto: `kit.mk`, `scripts/seg_base.py`, `scripts/seguimiento.py` y `docs/plantillas/tarjeta.md` son byte a byte los del kit 5b46615 (diff vacío); sin cambios en `docs/proceso/`; el CHANGELOG solo difiere por el bloque que reproduce el comando (regenerado aquí = idéntico).
+Checklist de lineamientos: ✓ 1-8 (sin código de ingesta ni atlas tocados; commits con identidad y formato válidos)
+Hallazgos:
+  1. (menor) `make actualizar-kit` ha vuelto a crear `.pre-commit-config.yaml` (40 líneas), que B28 retiró por inerte (5c1995a). Llega por el manifiesto `iniciales` del kit, no por edición manual, pero el PO debería decidir si lo conserva o lo retira en una tarjeta aparte. Nota para el kit/B28: re-copia ficheros iniciales que el proyecto eliminó.
+  2. (menor) `cambios()` acepta como continuación también un renglón sin sangría que siga a la entrada sin línea en blanco (el criterio 1 habla de renglones indentados). No afecta a las tarjetas actuales ni a las cuatro de v0.4.0; sin acción.
+  3. (menor) Fricción B48 ya declarada: `make estado/verificar` en worktrees requiere `CI=1`. Fuera de alcance; nota para B48.
+Veredicto: VISTO BUENO   (el Validador nunca escribe APROBADO: eso es del PO)
+```
+
+
+```text
 Ronda 1 · Revisor: <rol · quién>   Modo: ligera | completa   Commit/rama revisada: …
 Verificación: make verificar test → verde | rojo
 Criterios de la tarjeta: cumplidos | falta X
@@ -131,3 +152,17 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   ⏱ proceso: 20 min · 📖 leídos: ESTADO, CHANGELOG 0.4.0, §Cambios de B18/B25/B26/B37,
   seg_base.py, seguimiento.py y reglas de release/trazabilidad · ⚠️ fricción: el kit carece de
   comando para corregir metadatos de una versión ya etiquetada
+
+- 2026-10-03 · Implementado y en revisión. Kit 1.15.0 publicado primero en su repo (commit
+  `5b46615`, push a `main`): `Tarjeta.cambios()` une los renglones indentados de continuación,
+  `make fe-erratas V=X.Y.Z` idempotente y 6 pruebas nuevas (la regresión falla con 1.14.3 y pasa
+  con la corrección; la dorada usa cuatro tarjetas equivalentes a B18/B25/B26/B37). Traído aquí
+  solo con `make actualizar-kit` + `make registrar-kit`. §Cambios de B37 con la nota factual del
+  criterio 5 y fe de erratas de v0.4.0 generada con el kit en dos pasadas byte a byte iguales:
+  4 tarjetas, 8 notas completas, un solo bloque delimitado, entrada histórica intacta.
+  `v0.4.0^{commit}` sigue en `599e8cf0138bb844d5b93c0eba301652c52fbcc0` y el objeto anotado en
+  `2eb52bf6ce832e4bf15e1405ea605c5249bfed8f`; sin `tag -f`, rebase, amend ni push forzado.
+  ⏱ proceso: 75 min · 📖 leídos: ESTADO, B49, §Cambios de B18/B25/B26/B37, ficha de Desarrollador,
+  kit.mk, seg_base.py, seguimiento.py, test_kit.py, CHANGELOG 0.4.0 · ⚠️ fricción: B48 (el kit
+  asume `.git` directorio) obliga a `CI=1` en `make estado/verificar` dentro de worktrees; su
+  arreglo no se toca en esta tarjeta

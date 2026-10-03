@@ -71,7 +71,9 @@ Veredicto: VISTO BUENO (para el criterio abreviado decidido por el PO; el Valida
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
+- Cambiado: P11 queda registrado como pasa con observaciones tras una observación abreviada
+  de 71 h 26 min; no acredita las 168 horas del criterio original, hubo 51 intervalos sin
+  ejecución por origen y no se observó un cambio posterior de las fuentes reales
 - Impacto en comportamiento: …
 - Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
 

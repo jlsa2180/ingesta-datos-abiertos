@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- —
+- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit · ronda 1
 
 ## Bloqueadas
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit · prioridad 10
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
