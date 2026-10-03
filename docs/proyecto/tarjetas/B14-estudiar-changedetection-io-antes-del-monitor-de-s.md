@@ -54,6 +54,22 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Sonnet 5.5   Modo: ligera (tarjeta docs)   Commit/rama revisada: 55151c2 · docs/B14-estudiar-changedetection
+Verificación: make verificar test → verde (0 errores, 2 avisos ajenos de diario 2026-09-27/28; atlas OK; sin secretos; 827 passed, cobertura 98 %)
+Criterios de la tarjeta: 1 cumplido (§1-§4; separa reutilizable de inaplicable) · 2 cumplido (§5: canal local, reinicio, fallo repetido, recuperación) · 3 parcial: hay D1-D3 y 4 preguntas con referencias al atlas y a CE2/NFR5/NFR7, pero §3.1 presenta como función existente algo no respaldado por las fuentes (hallazgo 1) y §5 no advierte de un choque con un contrato vigente (hallazgo 2)
+Checklist de lineamientos: ✓ 1 (parcial, ver arriba) · ✓ 2-3, 5, 7 (n/a o sin hallazgo) · 4: hallazgo en 3 y 4 (claridad) · 6: §Cambios completa · 8: atlas «ninguno» correcto (sin código)
+Fuentes primarias: descargadas y contrastadas el 2026-10-03 (README, wiki de notificaciones, Watch.py y worker.py de master). Confirmados: checksum previo y salto (`checksumFromPreviousCheckWasTheSame`), `last_error`/`cleanup_error_artifacts` sin aviso de recuperación, umbral de fallos de filtro con reset a 0, aviso por cambio solo con `history_n >= 2`, `history.txt` y `history_trim`, fallo silencioso de Discord (2000 car.), Apprise (incl. `syslog://`, `json://`, Jinja2), cascada «watch → tag → global» (Watch.py:200), diff por palabra/línea/carácter, API REST/OpenAPI y RSS. Contrastado en el repo: `hash_archivo` (hashes de fila ordenados) y SHA-256 sobre JSON canónico en `nucleo/cambios.py`; R8/P11 (21 de 72); P10, P17, P18; CHANGE-MAP citados existen; B53/B54 consumen la nota coherentemente.
+Hallazgos:
+ 1. (BLOQUEANTE) §3.1 atribuye a Apprise/changedetection.io «una notificación por cambio de estado, no una por ciclo» como lección reutilizable. Ninguna fuente lo dice, y el propio §1 lo contradice: el aviso de cambio es por evento de contenido y el de fallo de filtro se resetea a 0 y reavisa cada N ciclos; no hay noción de aviso abierto ni de transición. Es una propuesta propia (de B54) vestida de hecho, justo lo que el criterio 3 prohíbe. Reescribir §3.1 como propuesta propia, o retirarla de «ideas reutilizables» y dejarla solo en §5/D2.
+ 2. (menor) §5 ofrece como canal secundario «un webhook apuntado a localhost» y la notificación de escritorio sin decir que CONTRACT-sin-texto-claro-ni-telemetria (docs/atlas/CONTRATOS.md) prohíbe hoy módulos de red de la stdlib y httpx fuera de SUB-fuentes, y que P08 hace fallar cualquier conexión saliente (incluida local). Añadir esa consecuencia para NFR5/P08: el webhook exigiría cambiar el contrato (y probablemente un ADR); la notificación de escritorio, comprobar el inventario de dependencias (DEPENDENCIAS.md).
+ 3. (menor) §6 D1 es una frase rota («…el estado visible tras reiniciar (…). Vía SUB-nucleo…») y cita `PROGRAMACION`, que no existe como identificador en docs ni código (el campo es `programacion` del Origen; la interfaz, API-nucleo-programador, que el brief de B53 sí cita). Reescribir D1 y citar API-nucleo-programador. Nota para B53: `misfire_gracia_segundos` ya existe en `Configuracion`; el umbral de retraso es otra clave nueva y debe distinguirse.
+ 4. (menor) Imprecisiones de hecho en §1 frente al código: (a) «un snapshot por revisión» (dedup) contradice la propia nota y worker.py:537, que solo guarda si hay cambio o es la primera vez; (b) el aviso por fallo de filtro solo opera si el watch tiene `filter_failure_notification_send` activo (por defecto no), y con umbral 0 avisa en cada fallo; (c) «segunda revisión» es en rigor el segundo snapshot, es decir, el primer cambio tras la línea base.
+ 5. (menor) §2, fila «Reordenación de filas… diff espurio»: es una inferencia, no un hecho de las fuentes (el texto lo condiciona con «puede»). Marcarla como hipótesis, o reservar la columna de changedetection.io para hechos citados.
+ Notas para B53/B54 (no bloquean B14): B54 debe fijar las categorías de aviso (pregunta 4) antes del puerto; el «reintento de entrega» del criterio 3 de B54 necesita decidir dónde vive la cola (¿migración propia o reutilizar la de avisos?), hoy solo se menciona en §5.
+Veredicto: CAMBIOS
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
