@@ -46,7 +46,7 @@
 | P08 | Credenciales cifradas en reposo; ninguna petición saliente salvo a las fuentes | NFR5 | integración | seguridad | `tests/integracion/test_seguridad.py` | F01 | pendiente |
 | P09 | Límites de producto leídos de `Configuracion`; cambiar un valor cambia el comportamiento | NFR6 | unitario | configuración | `tests/unit/test_configuracion.py` | F01 | pendiente |
 | P10 | Cada ejecución queda consultable (inicio, fin, resultado, cambios, error) desde la web | NFR7 | e2e | observabilidad | `tests/e2e/test_historial.py` | F01 | pendiente |
-| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pendiente |
+| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios; observación abreviada por decisión del PO el 02/10 | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pasa con observaciones: 21 ejecuciones correctas/origen en <72 h, no 168 h; 51 intervalos saltados/origen (ver `aceptacion/P11.md`) |
 | P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pendiente |
 | P13 | Dos orígenes iguales, uno con destino `sqlite_interna` y otro `csv`: mismos conteos de filas nuevas/cambiadas/eliminadas; un corte a mitad deja el CSV anterior intacto | CE2 | integración | funcional | `tests/integracion/test_destinos.py` | F01 | pendiente |
 
@@ -67,7 +67,7 @@ Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de
 
 | Paso | Acción | Resultado esperado | Caso |
 |---|---|---|---|
-| 1 | Registrar World Bank API, OWID CSV y Wikipedia tabla (+ HDX CKAN si está B10) y dejarlos programados 1 semana | todas con ejecuciones periódicas y cambios detectados cuando los hay | P11 |
+| 1 | Registrar World Bank API, OWID CSV y Wikipedia tabla (+ HDX CKAN si está B10) y observar sus ejecuciones programadas hasta el corte del PO del 02/10 a las 12:00 Lima; registrar que fueron menos de 72 h y no una semana | al menos una ejecución correcta y una versión por tipo; documentar intervalos saltados, ausencia de errores y que los cambios posteriores de las fuentes no se ejercitaron si no ocurrieron | P11 |
 | 2 | Instalar desde cero en macOS, Windows y Linux y ejecutar una ingesta | funciona igual en los tres | P04 |
 | 3 | Mantener 10 fuentes 4 semanas | sin intervención manual | P02 |
 | 4 | Pedir a una persona no técnica que registre un origen con la documentación | ≤ 15 min, sin ayuda | P03 |
