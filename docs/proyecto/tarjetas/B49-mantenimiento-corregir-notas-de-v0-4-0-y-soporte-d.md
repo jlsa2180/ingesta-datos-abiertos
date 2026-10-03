@@ -1,6 +1,6 @@
 # B49 — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 10
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
 INICIO: 2026-10-03
-CIERRE: —
+CIERRE: 2026-10-03
 RAMA: feat/B49-fe-erratas-v040
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-03
 VERSION: —
 
 <!--
