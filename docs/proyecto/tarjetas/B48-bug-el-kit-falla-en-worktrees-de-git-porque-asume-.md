@@ -82,3 +82,4 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-10-01 · Alta desde B26 al chocar con el fallo. Mientras el kit no lo corrija, la rama
   `feat/B26-portabilidad` fija `"avisar_version_kit": false` en `seguimiento.config.json` (clave
   prevista por el kit) para desactivar solo esa comprobación; revertir al corregirse B48.
+- 2026-10-03 · Decisión del PO: B48 se tratará en una próxima versión del kit, no de forma retroactiva en 1.15.0. Permanece en Backlog sin autorización de implementación; F01 sigue abierta mientras se revisa su acta.
