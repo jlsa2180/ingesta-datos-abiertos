@@ -3,19 +3,20 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B14](tarjetas/B14-estudiar-changedetection-io-antes-del-monitor-de-s.md) | Estudiar changedetection.io antes del monitor de salud | docs | F02 | CE2, R1 | — | GLM 5.3 Flash (IA, agente Desarrollador) | 2026-09-18 | 2026-10-03 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (3/5)
+## Listo (2/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B14](tarjetas/B14-estudiar-changedetection-io-antes-del-monitor-de-s.md) | Estudiar changedetection.io antes del monitor de salud | docs | F02 | CE2, R1 | — | — | 2026-09-18 | — | — |  |
 | [B50](tarjetas/B50-extender-la-cortesia-http-por-dominio-y-robots-txt.md) | Extender la cortesía HTTP por dominio y robots.txt | funcionalidad | F02 | NFR5, NFR6, R2 | P14, P08, P09 | — | 2026-10-03 | — | — |  |
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | — | 2026-10-03 | — | — |  |
 

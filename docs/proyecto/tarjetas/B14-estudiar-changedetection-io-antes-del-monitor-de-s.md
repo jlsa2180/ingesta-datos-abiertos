@@ -1,15 +1,15 @@
 # B14 — Estudiar changedetection.io antes del monitor de salud
 
-ESTADO: Listo
+ESTADO: En curso
 TIPO: docs
 FASE: F02
 PRIORIDAD: 10
 CUBRE: CE2, R1
 PRUEBAS: —
 RESPONSABLE: Coordinador + Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash (IA, agente Desarrollador)
 CREADA: 2026-09-18
-INICIO: —
+INICIO: 2026-10-03
 CIERRE: —
 RAMA: —
 BLOQUEO: —
