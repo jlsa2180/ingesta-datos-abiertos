@@ -10,7 +10,7 @@
 
 ## En revisión
 
-- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit · ronda 1
+- —
 
 ## Bloqueadas
 
@@ -22,20 +22,20 @@
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
-- —
+- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 85 % / 24 % |
-| Semáforo (SPI) | 🟢 3.55 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-08 (-27 d) |
+| Avance F01 (trabajo / tiempo) | 96 % / 24 % |
+| Semáforo (SPI) | 🟢 4.03 |
+| Fin previsto → previsión | 2026-11-04 → 2026-10-04 (-31 d) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 40 % |
+| Retrabajo (tarjetas con >1 ronda) | 39 % |
 | Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 6 (3) |
 

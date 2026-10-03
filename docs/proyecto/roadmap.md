@@ -48,7 +48,7 @@ Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores
 ## F04 — Interfaz para no técnicos (~4–6 semanas)
 
 **Objetivo:** la promesa central del producto.
-**Alcance:** wizard de registro (pegar URL → descubrir recursos → proponer mapeo → previsualizar → confirmar); gestión visual de orígenes y su salud.
+**Alcance:** sistema visual base y componentes reutilizables diferidos desde F01 (B38/B39); wizard de registro (pegar URL → descubrir recursos → proponer mapeo → previsualizar → confirmar); gestión visual de orígenes y su salud.
 **Criterio de salida:** una persona no técnica registra una fuente nueva sin ayuda en ≤ 15 minutos (CE3).
 
 ## F05 — Agente interno (~2–4 semanas)

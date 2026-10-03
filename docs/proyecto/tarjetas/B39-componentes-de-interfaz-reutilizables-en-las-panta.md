@@ -2,7 +2,7 @@
 
 ESTADO: Backlog
 TIPO: funcionalidad
-FASE: F01
+FASE: F04
 PRIORIDAD: 18
 CUBRE: O2, NFR2
 PRUEBAS: P05
@@ -38,7 +38,7 @@ VERSION: la rellena `make release`
   §3.3 (columna «cambios» del historial) · B08 (prompt: «el estado NUNCA se comunica solo con
   color») · SUB-web (CHANGE-MAP: «texto visible nuevo o cambiado») · API-config-i18n · NFR2 ·
   `PuertoEjecuciones.listar` ya entrega `filas_nuevas/cambiadas/eliminadas` (existente).
-  Deuda/preparación de F01; no inicia el wizard ni cambia pantallas funcionales.
+  Diferida por el PO de F01 a F04 el 2026-10-03; no inicia el wizard ni cambia pantallas funcionales.
 - **Ficheros:** nuevo `src/ingesta/web/plantillas/_componentes.html`, las 7 plantillas de
   `src/ingesta/web/plantillas/` (solo presentación), `src/ingesta/config/i18n/es.py` + `en.py`.
 - **Criterios de aceptación:**
@@ -90,3 +90,5 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-10-03 · Decisión del PO: diferir B39 de F01 a F04. No se inicia ni se descarta; los componentes reutilizables quedan preparados para la fase de interfaz.

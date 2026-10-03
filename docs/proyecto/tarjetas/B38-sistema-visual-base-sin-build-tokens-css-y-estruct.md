@@ -2,7 +2,7 @@
 
 ESTADO: Backlog
 TIPO: funcionalidad
-FASE: F01
+FASE: F04
 PRIORIDAD: 17
 CUBRE: NFR2
 PRUEBAS: P05
@@ -36,8 +36,8 @@ VERSION: la rellena `make release`
   JavaScript.
 - **Contexto:** plan-interfaz.md §4.1 (tokens y estructura) y §10-PI-D1 (StaticFiles vs inline:
   ruta única acordada) · D4 (sin build de frontend) · NFR2 · SUB-web (fila CHANGE-MAP «texto
-  visible nuevo o cambiado») · API-config-i18n · API-web-crear-app. Deuda/preparación de F01: no
-  adelanta el wizard (F04).
+  visible nuevo o cambiado») · API-config-i18n · API-web-crear-app. Diferida por el PO de F01 a
+  F04 el 2026-10-03; no adelanta el wizard.
 - **Ficheros:** `src/ingesta/web/app.py` (solo el montaje `StaticFiles`, si el PO confirma
   PI-D1-a), `src/ingesta/web/plantillas/layout.html`, nuevo
   `src/ingesta/web/plantillas/static/estilos.css` — **ruta única acordada en el plan y esta
@@ -85,3 +85,5 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-10-03 · Decisión del PO: diferir B38 de F01 a F04. No se inicia ni se descarta; el sistema visual base queda preparado para la fase de interfaz.
