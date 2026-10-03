@@ -1,6 +1,6 @@
 # B14 — Estudiar changedetection.io antes del monitor de salud
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: docs
 FASE: F02
 PRIORIDAD: 10
@@ -59,12 +59,13 @@ Veredicto: pendiente
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
      Si no hay nada visible para el usuario, escribe "- sin cambios visibles". -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: nota de estudio `docs/proyecto/estudio-changedetection.md` (hechos de changedetection.io contrastados con fuentes primarias; hash por página frente a hash por fila; ideas reutilizables e inaplicables; recomendación de canal local; decisiones D1-D3 y preguntas para B53/B54).
+- Impacto en comportamiento: ninguno (tarjeta de estudio; no cambia código ni interfaces).
+- Atlas actualizado: ninguno (no hay cambios de código; la nota se referencia desde esta tarjeta y desde B53/B54 al pasar a Listo)
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-10-03 · Brief completado para F02. Orden propuesto: antes de B53/B54; la prioridad final corresponde al PO.
+- 2026-10-03 · Estudio realizado y contrastado con fuentes primarias (README, wiki de notificaciones, `Watch.py` y `worker.py` de changedetection.io). Lecciones reutilizables e inaplicables en `estudio-changedetection.md` §3-§4; hash por página frente a por fila en §2; recomendación de canal (aviso persistido + web por defecto, escritorio local opt-in) en §5; decisiones D1-D3 y 4 preguntas para el PO en §6. Fallo repetido: deduplicación por transición; recuperación: cierre único del aviso abierto. Sigue: revisión del Validador; B53/B54 citan la nota al pasar a Listo.
