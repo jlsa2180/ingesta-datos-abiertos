@@ -25,3 +25,10 @@
 
 Rama `docs/BNN-…`, commits `docs(BNN): …` con identidad propia, `make tablero verificar` en verde,
 rama subida y bloque de relevo.
+
+## Cómo se te invoca
+
+Puedes ser una sesión aparte (una IA de web, con su prompt) o un **subagente** del asistente del PO,
+con el mismo modelo que él (`.claude/agents/coordinador.md`). En los dos casos las reglas son estas
+mismas, y en los dos commiteas con tu identidad de Coordinador: quien lea el historial debe poder
+distinguir lo que preparaste tú de lo que hizo el Desarrollador.

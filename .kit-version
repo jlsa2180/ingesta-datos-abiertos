@@ -1,5 +1,5 @@
 {
-  "version": "1.17.0",
+  "version": "1.18.0",
   "origen": "https://github.com/jlsa2180/kit-proyecto-nuevo.git",
   "actualizado": "2026-10-03",
   "gestionados": [
@@ -43,6 +43,7 @@
     "ganchos/pre-push",
     "kit.mk",
     "scripts/atlas.py",
+    "scripts/despachar.py",
     "scripts/github.py",
     "scripts/kit.py",
     "scripts/seg_base.py",

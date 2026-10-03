@@ -1,0 +1,24 @@
+{
+  "_ayuda": "Cómo despacha el Asistente del PO a cada rol (make despachar R=rol P=fichero). En 'comando', {prompt} se sustituye por la ruta del fichero con el mensaje, {modelo} por el modelo elegido y {cwd} por la raíz del repo. Vacío o sin comando = ese rol no se despacha: se le pega el mensaje a mano.",
+  "_despacho": "El PO aprueba una vez por tarjeta. Aprobar, fusionar, publicar y cerrar fase NUNCA se despachan: son del PO.",
+  "desarrollador": {
+    "_comentario": "zcode (Z.AI) en modo yolo: escribe, prueba y commitea solo; los ganchos de git son el límite.",
+    "modelo": "GLM-5.3-Flash",
+    "comando": ["zcode", "-p", "@{prompt}", "--cwd", "{cwd}", "--mode", "yolo"],
+    "tope_minutos": 45,
+    "exigir_rama_propia": true
+  },
+  "validador": {
+    "_comentario": "Modelo según el modo de revisión: ligera para texto o UI, completa para núcleo, datos o seguridad.",
+    "modelo": "claude-sonnet-5",
+    "modelo_completa": "claude-opus-5-5",
+    "comando": ["claude", "-p", "@{prompt}", "--model", "{modelo}", "--permission-mode", "acceptEdits"],
+    "tope_minutos": 30,
+    "exigir_rama_propia": false
+  },
+  "coordinador": {
+    "_comentario": "No se despacha por CLI: corre como subagente del mismo modelo que lleva al Asistente del PO (.claude/agents/coordinador.md).",
+    "modelo": "subagente del asistente",
+    "comando": []
+  }
+}
