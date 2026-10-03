@@ -6,11 +6,11 @@
 
 ## Tarea autorizada actual (En curso)
 
-- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit · GLM 5.3 Flash · desde 2026-10-03 · [tarjeta](tarjetas/B49-mantenimiento-corregir-notas-de-v0-4-0-y-soporte-d.md)
+- —
 
 ## En revisión
 
-- —
+- **B49** — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit · ronda 1
 
 ## Bloqueadas
 

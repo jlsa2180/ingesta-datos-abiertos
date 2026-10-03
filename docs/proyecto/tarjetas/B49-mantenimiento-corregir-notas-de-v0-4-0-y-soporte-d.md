@@ -1,6 +1,6 @@
 # B49 — mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: tecnica
 FASE: F01
 PRIORIDAD: 10
@@ -131,3 +131,17 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   ⏱ proceso: 20 min · 📖 leídos: ESTADO, CHANGELOG 0.4.0, §Cambios de B18/B25/B26/B37,
   seg_base.py, seguimiento.py y reglas de release/trazabilidad · ⚠️ fricción: el kit carece de
   comando para corregir metadatos de una versión ya etiquetada
+
+- 2026-10-03 · Implementado y en revisión. Kit 1.15.0 publicado primero en su repo (commit
+  `5b46615`, push a `main`): `Tarjeta.cambios()` une los renglones indentados de continuación,
+  `make fe-erratas V=X.Y.Z` idempotente y 6 pruebas nuevas (la regresión falla con 1.14.3 y pasa
+  con la corrección; la dorada usa cuatro tarjetas equivalentes a B18/B25/B26/B37). Traído aquí
+  solo con `make actualizar-kit` + `make registrar-kit`. §Cambios de B37 con la nota factual del
+  criterio 5 y fe de erratas de v0.4.0 generada con el kit en dos pasadas byte a byte iguales:
+  4 tarjetas, 8 notas completas, un solo bloque delimitado, entrada histórica intacta.
+  `v0.4.0^{commit}` sigue en `599e8cf0138bb844d5b93c0eba301652c52fbcc0` y el objeto anotado en
+  `2eb52bf6ce832e4bf15e1405ea605c5249bfed8f`; sin `tag -f`, rebase, amend ni push forzado.
+  ⏱ proceso: 75 min · 📖 leídos: ESTADO, B49, §Cambios de B18/B25/B26/B37, ficha de Desarrollador,
+  kit.mk, seg_base.py, seguimiento.py, test_kit.py, CHANGELOG 0.4.0 · ⚠️ fricción: B48 (el kit
+  asume `.git` directorio) obliga a `CI=1` en `make estado/verificar` dentro de worktrees; su
+  arreglo no se toca en esta tarjeta
