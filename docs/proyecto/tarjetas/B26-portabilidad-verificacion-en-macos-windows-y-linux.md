@@ -14,7 +14,7 @@ CIERRE: 2026-10-01
 RAMA: feat/B26-portabilidad
 BLOQUEO: —
 APROBADO: PO · 2026-10-01
-VERSION: —
+VERSION: v0.4.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

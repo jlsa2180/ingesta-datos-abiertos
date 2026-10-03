@@ -14,7 +14,7 @@ CIERRE: 2026-10-03
 RAMA: test/B37-p11-fuentes-reales
 BLOQUEO: —
 APROBADO: PO · 2026-10-03
-VERSION: —
+VERSION: v0.4.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada

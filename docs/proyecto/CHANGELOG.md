@@ -8,6 +8,21 @@ Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versionado 
 
 <!-- RELEASES -->
 
+## [0.4.0] — 2026-10-03
+
+### Añadido
+
+- `docs/proyecto/plan-interfaz.md` — plan de la interfaz final: inventario verificable (B18)
+- tarjetas hijas B38–B45 en Backlog con DoR completo (B38–B39 deuda/preparación de F01; (B18)
+- `config.secretos` (B25, NFR5): credenciales de cada origen cifradas en local (B25)
+- `Repositorio.guardar_credenciales`/`leer_credenciales`: cifrar antes de (B25)
+- workflow propio `.github/workflows/portabilidad.yml` con jobs separados sobre (B26)
+
+### Seguridad
+
+- formato de credenciales estricto y CANÓNICO (el sobre solo vale en su (B25)
+- ausencia de texto claro demostrada por P08 (`tests/integracion/test_seguridad.py`) (B25)
+
 ## [0.3.0] — 2026-09-29
 
 ### Añadido

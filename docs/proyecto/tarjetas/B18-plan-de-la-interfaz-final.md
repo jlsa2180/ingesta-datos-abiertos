@@ -14,7 +14,7 @@ CIERRE: 2026-09-29
 RAMA: docs/B18-ejecutar-plan-interfaz
 BLOQUEO: —
 APROBADO: PO · 2026-09-29
-VERSION: —
+VERSION: v0.4.0
 
 <!--
 ESTADO: Backlog | Listo | En curso | En revisión | Bloqueada | Hecho | Descartada
