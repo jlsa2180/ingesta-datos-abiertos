@@ -2,7 +2,7 @@
 
 ESTADO: Backlog
 TIPO: defecto
-FASE: F01
+FASE: F02
 PRIORIDAD: 10
 CUBRE: —
 PRUEBAS: —
@@ -83,3 +83,6 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   `feat/B26-portabilidad` fija `"avisar_version_kit": false` en `seguimiento.config.json` (clave
   prevista por el kit) para desactivar solo esa comprobación; revertir al corregirse B48.
 - 2026-10-03 · Decisión del PO: B48 se tratará en una próxima versión del kit, no de forma retroactiva en 1.15.0. Permanece en Backlog sin autorización de implementación; F01 sigue abierta mientras se revisa su acta.
+- 2026-10-03 · Decisión del PO al atender el acta: reasignada de F01 a F02. No cambia su
+  estado ni se autoriza su implementación; se mantiene la mitigación documentada hasta una versión
+  futura del kit.

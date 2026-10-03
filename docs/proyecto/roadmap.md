@@ -8,14 +8,16 @@
 | Fase | Nombre | Estado | Inicio | Fin previsto | Cierra CE | Versión | Acta |
 |---|---|---|---|---|---|---|---|
 | F00 | Definición y decisiones | cerrada | 2026-09-16 | 2026-09-23 | — | — | [F00](fases/F00-acta.md) |
-| F01 | MVP núcleo de ingesta | en curso | 2026-09-23 | 2026-11-04 | CE2 (parcial) | v0.1.0 | — |
-| F02 | Robustez y salud | pendiente | — | — | CE2 | v0.2.0 | — |
-| F03 | Escala y base de conocimiento | pendiente | — | — | CE1 | v0.3.0 | — |
-| F04 | Interfaz para no técnicos | pendiente | — | — | CE3 | v0.4.0 | — |
-| F05 | Agente interno | pendiente | — | — | — | v0.5.0 | — |
+| F01 | MVP núcleo de ingesta | en curso | 2026-09-23 | 2026-11-04 | CE2 (parcial) | v0.4.0 | [borrador](fases/F01-acta.md) |
+| F02 | Robustez y salud | pendiente | — | — | CE2 | por decidir | — |
+| F03 | Escala y base de conocimiento | pendiente | — | — | CE1 | por decidir | — |
+| F04 | Interfaz para no técnicos | pendiente | — | — | CE3 | por decidir | — |
+| F05 | Agente interno | pendiente | — | — | — | por decidir | — |
 | F06 | Edición empresarial y comercialización (opcional) | pendiente | — | — | — | v1.x | — |
 
 Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores a la actual son hipótesis: sus fechas se fijan al planificarlas.
+Las versiones previstas originalmente para F02–F04 ya fueron consumidas por entregas incrementales
+de F01; sus siguientes versiones se decidirán al planificar cada fase, sin reutilizar etiquetas.
 
 ## F00 — Definición y decisiones (sin código de producto)
 
@@ -29,7 +31,7 @@ Estado: `pendiente` · `en curso` (solo una) · `cerrada`. Las fases posteriores
 
 **Objetivo:** datos fluyendo solos, por las tres vías.
 **Alcance:** esqueleto del repo y helpers de prueba (B19); plano de control SQLite + destinos por origen `sqlite_interna` y `csv` + exportación CSV (B21, ADR-0005); ejecución y detección de cambios por hash (B20); historial auditable de rutas de extracción (B30, previo a B09); scheduler por origen (B22); seguridad local (B25) y portabilidad (B26); conectores API JSON (B09), CKAN (B10), ficheros CSV/Excel (B13) y tablas HTML (B12), con validación real abreviada en P11 (B37; el PO redujo la semana prevista el 2026-10-02, con observaciones obligatorias); web local mínima (B23) e historial de ejecuciones (B24); carpetas (B16); exportación/importación de configuración (B15); plan de la interfaz final (B18).
-**Cierra:** CE2 parcial aceptado por el PO el 2026-10-03 (P01/P12/P13 automatizados más P11 abreviado; un cambio posterior real queda para una aceptación nueva, sin reinterpretar B37; la alerta es de F02) · NFR2, NFR4, NFR6, NFR7.
+**Cierra:** CE2 parcial aceptado por el PO el 2026-10-03 (P01/P12/P13 automatizados más P11 abreviado; un cambio posterior real queda para una aceptación nueva, sin reinterpretar B37; la alerta es de F02) · NFR1, NFR2, NFR4, NFR5, NFR6, NFR7. NFR1 se acredita con P04 sobre el commit `9cf37da`; NFR5, con P08/B25.
 **Pruebas:** criterios de entrada/salida y casos obligatorios en [plan-pruebas.md](plan-pruebas.md) §5.
 **Criterio de salida:** 3–5 fuentes reales de tipos distintos (al menos una API, un fichero y una tabla web) con ingestas programadas observadas bajo el criterio abreviado de P11; la detección de cambios se acredita con P01/P12/P13 automatizados. No se afirma que P11 demostrara un cambio posterior real ni siete días continuos.
 

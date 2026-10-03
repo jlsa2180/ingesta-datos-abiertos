@@ -36,21 +36,32 @@
 
 | ID | Qué verifica | Verifica | Nivel | Tipo | Automatizado en / guion | Fase | Estado |
 |---|---|---|---|---|---|---|---|
-| P01 | Un cambio en la fuente produce una ejecución `ok_con_cambios` con filas nuevas/cambiadas/eliminadas correctas | CE2 | e2e | funcional | `tests/e2e/test_cambio_detectado.py` | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
+| P01 | Un cambio en la fuente produce una ejecución `ok_con_cambios` con filas nuevas/cambiadas/eliminadas correctas | CE2 | e2e | funcional | `tests/e2e/test_cambio_detectado.py` | F01 | pasa |
 | P02 | 10 fuentes reales de los 3 tipos ingiriéndose 4 semanas sin intervención | CE1 | aceptación | funcional | guion §6 (paso 3) + historial | F03 | pendiente |
 | P03 | Persona no técnica registra un origen en ≤ 15 min solo con la documentación | CE3 | aceptación | usabilidad | guion §6 (paso 4) | F04 | pendiente |
-| P04 | Instala y ejecuta una ingesta en macOS, Windows y Linux | NFR1 | aceptación | portabilidad | `aceptacion/P04.md` + guion §6 (paso 2) | F01 | pasa (B26, 2026-10-01, commit `9cf37da`) |
-| P05 | Ningún texto de UI en duro; es/en completos | NFR2 | unitario | i18n | `tests/unit/test_i18n.py` (claves de plantilla vs catálogos) | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
+| P04 | Instala y ejecuta una ingesta en macOS, Windows y Linux | NFR1 | aceptación | portabilidad | `aceptacion/P04.md` + guion §6 (paso 2) | F01 | pasa |
+| P05 | Ningún texto de UI en duro; es/en completos | NFR2 | unitario | i18n | `tests/unit/test_i18n.py` (claves de plantilla vs catálogos) | F01 | pasa |
 | P06 | Ingesta de 50 MB ≤ 5 min; web ≤ 200 ms con 100 orígenes; ingesta en segundo plano | NFR3 | carga | rendimiento | `make carga` | F03 | pendiente |
-| P07 | Corte a mitad de ingesta deja la versión anterior intacta; el fallo de una fuente no afecta a otras | NFR4 | integración | fiabilidad | `tests/integracion/test_transaccion.py` | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
-| P08 | Credenciales cifradas en reposo; ninguna petición saliente salvo a las fuentes | NFR5 | integración | seguridad | `tests/integracion/test_seguridad.py` | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
-| P09 | Límites de producto leídos de `Configuracion`; cambiar un valor cambia el comportamiento | NFR6 | unitario | configuración | `tests/unit/test_configuracion.py` | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
-| P10 | Cada ejecución queda consultable (inicio, fin, resultado, cambios, error) desde la web | NFR7 | e2e | observabilidad | `tests/e2e/test_historial.py` | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
-| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios; observación abreviada por decisión del PO el 02/10 | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pasa con observaciones: 21 ejecuciones correctas/origen en <72 h, no 168 h; 51 intervalos saltados/origen (ver `aceptacion/P11.md`) |
-| P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
-| P13 | Dos orígenes iguales, uno con destino `sqlite_interna` y otro `csv`: mismos conteos de filas nuevas/cambiadas/eliminadas; un corte a mitad deja el CSV anterior intacto | CE2 | integración | funcional | `tests/integracion/test_destinos.py` | F01 | pasa (ratificación conjunta PO 2026-10-03; 244 pruebas dirigidas en verde) |
+| P07 | Corte a mitad de ingesta deja la versión anterior intacta; el fallo de una fuente no afecta a otras | NFR4 | integración | fiabilidad | `tests/integracion/test_transaccion.py` | F01 | pasa |
+| P08 | Credenciales cifradas en reposo; ninguna petición saliente salvo a las fuentes | NFR5 | integración | seguridad | `tests/integracion/test_seguridad.py` | F01 | pasa |
+| P09 | Límites de producto leídos de `Configuracion`; cambiar un valor cambia el comportamiento | NFR6 | unitario | configuración | `tests/unit/test_configuracion.py` | F01 | pasa |
+| P10 | Cada ejecución queda consultable (inicio, fin, resultado, cambios, error) desde la web | NFR7 | e2e | observabilidad | `tests/e2e/test_historial.py` | F01 | pasa |
+| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios; observación abreviada por decisión del PO el 02/10 | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pasa con observaciones |
+| P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pasa |
+| P13 | Dos orígenes iguales, uno con destino `sqlite_interna` y otro `csv`: mismos conteos de filas nuevas/cambiadas/eliminadas; un corte a mitad deja el CSV anterior intacto | CE2 | integración | funcional | `tests/e2e/test_cambio_detectado.py` + `tests/integracion/test_destinos.py` | F01 | pasa |
 
 Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de regresión; las tarjetas citan en `PRUEBAS:` los casos que crean o deben pasar.
+
+### Evidencia de ratificación de F01 (2026-10-03)
+
+- P01, P05, P07, P08, P09, P10, P12 y P13 fueron ratificados conjuntamente por el PO tras
+  244 pruebas dirigidas en verde; el portero completo reunió 827 pruebas y 98 % de cobertura.
+- P04 corresponde exactamente al commit `9cf37da` de B26. Los tres jobs ejecutaron ese mismo SHA;
+  los detalles y enlaces están en `aceptacion/P04.md`.
+- P11 conserva su doble resultado: el criterio original **NO CUMPLE** y el criterio abreviado del
+  PO `pasa con observaciones`. Hubo 21 ejecuciones correctas, 0 errores y 1 versión por origen en
+  71 h 26 min, pero faltaron 51 de 72 intervalos por origen y no se observó un cambio posterior
+  real. No acredita 168 horas ni continuidad semanal; ver `aceptacion/P11.md`.
 
 ## 5. Criterios de entrada y salida por fase
 
