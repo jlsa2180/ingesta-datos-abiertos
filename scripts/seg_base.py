@@ -121,11 +121,34 @@ class Tarjeta:
         return len(self.veredictos)
 
     def cambios(self) -> list[tuple[str, str]]:
-        out = []
-        for ln in self.seccion("Cambios").splitlines():
-            m = re.match(r"^-\s*(Añadido|Cambiado|Corregido|Eliminado|Seguridad):\s*(.+)$", ln.strip())
-            if m and not vacio(m.group(2)):
-                out.append((m.group(1), m.group(2)))
+        """Entradas de §Cambios como pares (tipo, texto). Una entrada empieza en la viñeta
+        `- Tipo:` y sus renglones indentados de continuación se le unen hasta la siguiente
+        viñeta, encabezado o línea en blanco; el espacio sobrante se normaliza y el Markdown
+        inline se conserva. Los marcadores de plantilla (…, AAAA) y las líneas sin entrada
+        (campos auxiliares y su detalle, listas de otras secciones) no lo son."""
+        txt = re.sub(r"<!--.*?-->", "", self.seccion("Cambios"), flags=re.S)  # la ayuda no son valores
+        rx = re.compile(r"^- (Añadido|Cambiado|Corregido|Eliminado|Seguridad):(?:\s+(.*))?$")
+        out: list[tuple[str, str]] = []
+        entrada: list[str] = []
+
+        def cerrar() -> None:
+            if entrada and (m := rx.match(entrada[0])):
+                trozos = [m.group(2) or "", *[r.strip() for r in entrada[1:]]]
+                texto = re.sub(r"\s+", " ", " ".join(trozos)).strip()
+                # marcadores de plantilla; sin la regla de corchetes de vacio(), que en una
+                # entrada real es contenido legítimo (p. ej. `[project].dependencies`)
+                if texto and texto not in {"—", "-"} and "…" not in texto and "AAAA" not in texto:
+                    out.append((m.group(1), texto))
+            entrada.clear()
+
+        for ln in txt.splitlines():
+            empieza = rx.match(ln)
+            corta = not ln.strip() or ln.lstrip()[:1] in {"-", "#"}
+            if empieza or (entrada and corta):
+                cerrar()
+            if empieza or (entrada and not corta):
+                entrada.append(ln)
+        cerrar()
         return out
 
     def poner(self, campo: str, valor: str) -> None:

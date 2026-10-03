@@ -1,7 +1,7 @@
 # Comandos del KIT (gestionado: `make actualizar-kit` lo sobrescribe; no lo edites aquí).
 PY ?= python3
 SEG = $(PY) scripts/seguimiento.py
-.PHONY: panel verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release cierre-fase \
+.PHONY: panel verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release fe-erratas cierre-fase \
         respaldo probar-restauracion atlas atlas-check atlas-cambios ganchos ganchos-estado \
         actualizar-kit registrar-kit version-kit github-activar github-configurar github-estado
 
@@ -47,6 +47,9 @@ aprobar: ## Solo el PO: cierra una tarjeta aprobada: make aprobar B=B02 [FUSIONA
 # --- Entregas ---
 release: ## Publica: make release V=0.1.0 (CHANGELOG desde tarjetas Hecho)
 	$(SEG) release $(V)
+
+fe-erratas: ## Corrige las notas de una versión ya etiquetada: make fe-erratas V=0.4.0 (bloque idempotente)
+	$(SEG) fe-erratas $(V)
 
 cierre-fase: ## Cierra fase: make cierre-fase F=F01 (histórico, mapa de cambios, métricas, borrador de acta)
 	$(SEG) cierre-fase $(F)
