@@ -3,19 +3,19 @@
 > Se genera con `make tablero` desde [tarjetas/](tarjetas/). Para cambiar algo, edita la tarjeta.
 > Qué toca ahora y alertas: [ESTADO.md](ESTADO.md). Límites WIP: Listo ≤ 5 · En curso ≤ 2 · En revisión ≤ 2.
 
-## En curso (0/2)
+## En curso (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B49](tarjetas/B49-mantenimiento-corregir-notas-de-v0-4-0-y-soporte-d.md) | mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit | tecnica | F01 | — | — | GLM 5.3 Flash | 2026-10-03 | 2026-10-03 | — |  |
 
 ## En revisión (0/2)
 
 —
 
-## Listo (1/5)
+## Listo (0/5)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B49](tarjetas/B49-mantenimiento-corregir-notas-de-v0-4-0-y-soporte-d.md) | mantenimiento: corregir notas de v0.4.0 y soporte de cambios multilinea del kit | tecnica | F01 | — | — | — | 2026-10-03 | — | — |  |
+—
 
 ## Backlog (18)
 
