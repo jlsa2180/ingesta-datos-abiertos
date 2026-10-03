@@ -1,9 +1,9 @@
 # B14 — Estudiar changedetection.io antes del monitor de salud
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: docs
 FASE: F02
-PRIORIDAD: 30
+PRIORIDAD: 10
 CUBRE: CE2, R1
 PRUEBAS: —
 RESPONSABLE: Coordinador + Desarrollador
@@ -30,13 +30,15 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Extraer lecciones de changedetection.io para el monitor de salud
-- **Contexto:** analisis-mercado.md DM3
-- **Ficheros:** docs/proyecto/ (nota corta o ADR)
+- **Objetivo:** Decidir qué patrones de changedetection.io sirven al monitor de salud y las alertas locales de F02.
+- **Contexto:** `analisis-mercado.md` DM3; SUB-nucleo §CHANGE-MAP «Cambiar estados finales o conteos»; SUB-catalogo §`calcular_estado_origen`; API-nucleo-ejecutar-ingesta, INTF-catalogo-origenes y CONTRACT-cambios-por-hash. El hash ya opera por fila; B53/B54 usarán esta nota antes de implementar.
+- **Ficheros:** nota breve nueva bajo `docs/proyecto/` (o propuesta de ADR si la decisión cambia una interfaz de largo plazo); referencia desde esta tarjeta.
 - **Criterios de aceptación:**
-  1. nota con ideas a reutilizar, qué no aplica e implicaciones (del hash por página al hash por fila)
-- **No-objetivos:** no implementar nada
-- **Cómo probar:** revisión de la nota
+  1. Comparar detección, historial de salud, deduplicación y recuperación de avisos con la ingesta local por fila; separar ideas reutilizables de las inaplicables.
+  2. Recomendar un canal de aviso local verificable sin revisar logs, sin salida de red por defecto, y especificar qué pasa al reiniciar, repetir el mismo fallo y recuperarse.
+  3. Dejar decisiones y preguntas para B53/B54 con referencias concretas al atlas y a CE2/NFR5/NFR7; no presentar una hipótesis como función existente.
+- **No-objetivos:** no implementar monitor, conectores ni avisos; no asumir que changedetection.io persiste o compara filas como este producto.
+- **Cómo probar:** revisión de la nota contra los tres criterios y las interfaces citadas; `make verificar test`.
 
 ## Revisión
 
@@ -64,3 +66,5 @@ Veredicto: pendiente
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
+
+- 2026-10-03 · Brief completado para F02. Orden propuesto: antes de B53/B54; la prioridad final corresponde al PO.

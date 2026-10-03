@@ -49,6 +49,12 @@
 | P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios; observación abreviada por decisión del PO el 02/10 | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pasa con observaciones |
 | P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pasa |
 | P13 | Dos orígenes iguales, uno con destino `sqlite_interna` y otro `csv`: mismos conteos de filas nuevas/cambiadas/eliminadas; un corte a mitad deja el CSV anterior intacto | CE2 | integración | funcional | `tests/e2e/test_cambio_detectado.py` + `tests/integracion/test_destinos.py` | F01 | pasa |
+| P14 | Peticiones HTTP de orígenes del mismo dominio respetan cortesía compartida; una tabla respeta `robots.txt` sin hacer la petición prohibida | NFR5, NFR6, R2 | integración | cortesía | `tests/integracion/test_{json_api,archivo,ckan,tabla_html}.py` con cliente/reloj falsos | F02 | pendiente |
+| P15 | Fallo transitorio recupera con reintentos y backoff acotados; agotamiento y errores definitivos dejan una sola ejecución segura sin publicación parcial | CE2, NFR4, NFR6 | integración | fiabilidad | `tests/integracion/test_{json_api,archivo,ckan,tabla_html}.py` + `tests/e2e/test_cambio_detectado.py` | F02 | pendiente |
+| P16 | HTML con estructura alterada se diagnostica como tal y no altera versión ni mapeo; estructura restaurada recupera | CE2, R1 | e2e | caos ligero | `tests/e2e/test_ingesta_tabla_html.py` con fixture alterada | F02 | pendiente |
+| P17 | La salud muestra fallo, retraso/misfire, pausa y recuperación, incluso tras reinicio, desde evidencia persistida | CE2, NFR7, R8 | integración | observabilidad | pruebas de puerto de salud, programación y web | F02 | pendiente |
+| P18 | Rotura estructural y retraso generan aviso sin logs, sin duplicados; recuperación cierra el incidente y la evidencia persiste tras reinicio | CE2, NFR5, NFR7 | e2e | alertas | pruebas con notificador falso + fixture HTML alterada | F02 | pendiente |
+| P19 | Diez orígenes reales en programación durante catorce días completos, con un cambio posterior real reflejado en ≤ 1 ciclo y fallos avisados | CE2, R8 | aceptación | funcional | `aceptacion/P19.md` + guion §6 (paso 5) | F02 | pendiente |
 
 Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de regresión; las tarjetas citan en `PRUEBAS:` los casos que crean o deben pasar.
 
@@ -69,7 +75,7 @@ Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de
 |---|---|---|---|
 | F00 | — | PoC B02 con veredicto; esqueleto B19 con `make lint test` verde | — |
 | F01 | helpers listos (reloj inyectable, respx, fixtures de las 5 fuentes) | casos obligatorios en *pasa*; 0 defectos bloqueantes; cobertura núcleo ≥ 80 % | P01, P04, P05, P07, P08, P09, P10, P11, P12, P13 |
-| F02 | F01 cerrada | caos ligero: fixture de HTML cambiado → se detecta la rotura y se avisa | + casos de salud (a definir) |
+| F02 | F01 cerrada | P14–P18 en pasa; caos ligero: fixture HTML alterada → rotura y aviso; P19 acredita diez orígenes reales durante catorce días completos y un cambio posterior real, sin huecos de cadencia no explicados | P01, P07–P10, P14–P19 |
 | F03 | F02 cerrada | carga de ~200 orígenes sin degradación | P02, P06 |
 | F04 | F03 cerrada | e2e de UI con Playwright + guion del PO | P03 |
 | F05 | F04 cerrada | dataset de evaluación del agente (frase → configuración JSON esperada) | a definir |
@@ -82,6 +88,7 @@ Reglas: todo CE/NFR tiene al menos un caso; cada bug corregido añade un caso de
 | 2 | Instalar desde cero en macOS, Windows y Linux y ejecutar una ingesta | funciona igual en los tres | P04 |
 | 3 | Mantener 10 fuentes 4 semanas | sin intervención manual | P02 |
 | 4 | Pedir a una persona no técnica que registre un origen con la documentación | ≤ 15 min, sin ayuda | P03 |
+| 5 | En un anfitrión siempre activo, observar al menos diez orígenes públicos de varios tipos durante catorce días completos desde su primera ejecución programada correcta; inspeccionar la salud/avisos, documentar cada intervalo y cotejar un cambio posterior real de una fuente con la ejecución siguiente | sin recuperación manual ni huecos no explicados; cambio real reflejado en ≤ 1 ciclo con versión y conteos; fallo avisado sin logs; si el cambio no ocurre o no se puede fechar, no se declara CE2 completo | P19 |
 
 ## 7. Gestión de defectos
 

@@ -18,7 +18,9 @@
 
 ## Siguientes en Listo
 
-- —
+- **B14** — Estudiar changedetection.io antes del monitor de salud · prioridad 10
+- **B50** — Extender la cortesía HTTP por dominio y robots.txt · prioridad 20
+- **B52** — Detectar cambios estructurales en tablas HTML · prioridad 40
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -30,7 +32,7 @@
 |---|---|
 | Avance F02 (trabajo / tiempo) | 0 % / — |
 | Semáforo (SPI) | ⚪ sin datos — |
-| Fin previsto → previsión | — → 2026-10-05 (—) |
+| Fin previsto → previsión | — → 2026-10-13 (—) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
@@ -52,11 +54,11 @@
 
 | Tipo | ID |
 |---|---|
-| Tarjeta | B50 |
+| Tarjeta | B56 |
 | ADR | ADR-0006 |
 | Decisión | D12 |
 | Objetivo | O4 |
 | Criterio de éxito | CE4 |
 | NFR | NFR8 |
 | Riesgo | R9 |
-| Caso de prueba | P14 |
+| Caso de prueba | P20 |

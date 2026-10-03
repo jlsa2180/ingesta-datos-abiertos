@@ -41,6 +41,20 @@ de F01; sus siguientes versiones se decidirán al planificar cada fase, sin reut
 **Alcance:** monitor de salud + alertas (tras B14); rate limiting, backoff y `robots.txt`; reintentos y gestión de errores; detección de cambios de estructura en scraping.
 **Criterio de salida:** 10+ fuentes estables durante 2 semanas; un fallo de fuente se notifica sin revisar logs.
 
+**Plan propuesto al PO (2026-10-03; fecha y versión aún por decidir):** fin el **2026-10-30**, versión **v0.5.0**. La planificación usa las 2–4 semanas de F02 y reserva del 16 al 30 de octubre para catorce días completos de observación en un anfitrión siempre activo. Si la implementación, el anfitrión o un cambio posterior real llegan más tarde, se desplaza la fecha; el cierre depende de la evidencia y del acta, no del calendario.
+
+| Orden propuesto | Tarjeta | Dependencia y resultado esperado |
+|---|---|---|
+| 1 | B14 | Estudio breve de changedetection.io; fija la recomendación del canal local y precede B53/B54. |
+| 2 | B50 | Cortesía HTTP por dominio y robots.txt; extiende la protección ya existente de `tabla_html` a las demás peticiones que corresponda. |
+| 3 | B51 | Reintentos, backoff y errores; depende de B50 para que cada intento respete la cortesía. |
+| 4 | B52 | Rotura estructural de tabla HTML detectable con fixture; puede prepararse en paralelo con B50 y alimenta B53/B54. |
+| 5 | B53 | Salud persistente y cadencia omitida; depende de B14 y B52. |
+| 6 | B54 | Avisos de fallo y recuperación; depende de B14 y B53. |
+| 7 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54. |
+
+B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. El WIP inicial propuesto es B14/B50/B52 en Listo (tres tarjetas); B51 y B53–B55 esperan sus dependencias. El PO fija prioridades definitivas y decide si adopta la fecha, la versión y el canal de aviso. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
+
 ## F03 — Escala y base de conocimiento (~2–4 semanas)
 
 **Objetivo:** cientos de fuentes sin degradación.

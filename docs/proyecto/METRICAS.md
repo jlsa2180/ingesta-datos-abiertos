@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-03 | +10 d | ⚪ |
 | F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-03 | +0 d | ⚪ |
-| F02 Robustez y salud | en curso | 0/2 | 0 % | — | — | — | 2026-10-05 | — | ⚪ sin datos |
+| F02 Robustez y salud | en curso | 0/8 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
 | F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-08 | — | ⚪ sin datos |
 | F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-17 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
@@ -47,7 +47,7 @@ Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 9
 | Retrabajo (tarjetas con >1 ronda de revisión) | 39 % |
 | Rondas de revisión por tarjeta (media) | 1.5 |
 | Defectos abiertos / cerrados | 1 / 2 |
-| Casos de prueba por estado | pasa: 9, pasa con observaciones: 1, pendiente: 3 |
+| Casos de prueba por estado | pasa: 9, pasa con observaciones: 1, pendiente: 9 |
 
 ## Por implementador (persona / modelo de IA)
 
