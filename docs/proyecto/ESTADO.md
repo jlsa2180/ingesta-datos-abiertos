@@ -2,7 +2,7 @@
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F01 — MVP núcleo de ingesta · **Última versión:** v0.4.0 · **Último diario:** [2026-10-03](diario/2026-10-03.md)
+**Fase actual:** F02 — Robustez y salud · **Última versión:** v0.4.0 · **Último diario:** [2026-10-03](diario/2026-10-03.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -28,9 +28,9 @@
 
 | Indicador | Valor |
 |---|---|
-| Avance F01 (trabajo / tiempo) | 100 % / 24 % |
-| Semáforo (SPI) | 🟢 4.20 |
-| Fin previsto → previsión | 2026-11-04 → 2026-10-03 (-32 d) |
+| Avance F02 (trabajo / tiempo) | 0 % / — |
+| Semáforo (SPI) | ⚪ sin datos — |
+| Fin previsto → previsión | — → 2026-10-05 (—) |
 | Throughput (media 4 sem.) | 5.2 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |

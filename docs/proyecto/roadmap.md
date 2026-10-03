@@ -8,8 +8,8 @@
 | Fase | Nombre | Estado | Inicio | Fin previsto | Cierra CE | Versión | Acta |
 |---|---|---|---|---|---|---|---|
 | F00 | Definición y decisiones | cerrada | 2026-09-16 | 2026-09-23 | — | — | [F00](fases/F00-acta.md) |
-| F01 | MVP núcleo de ingesta | en curso | 2026-09-23 | 2026-11-04 | CE2 (parcial) | v0.4.0 | [borrador](fases/F01-acta.md) |
-| F02 | Robustez y salud | pendiente | — | — | CE2 | por decidir | — |
+| F01 | MVP núcleo de ingesta | cerrada | 2026-09-23 | 2026-10-03 | CE2 (parcial) | v0.4.0 | [F01](fases/F01-acta.md) |
+| F02 | Robustez y salud | en curso | 2026-10-03 | por decidir | CE2 | por decidir | — |
 | F03 | Escala y base de conocimiento | pendiente | — | — | CE1 | por decidir | — |
 | F04 | Interfaz para no técnicos | pendiente | — | — | CE3 | por decidir | — |
 | F05 | Agente interno | pendiente | — | — | — | por decidir | — |

@@ -7,8 +7,8 @@
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
 | F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-03 | +10 d | ⚪ |
-| F01 MVP núcleo de ingesta | en curso | 23/23 | 100 % | 24 % | 4.20 | 2026-11-04 | 2026-10-03 | -32 d | 🟢 |
-| F02 Robustez y salud | pendiente | 0/2 | 0 % | — | — | — | 2026-10-05 | — | ⚪ sin datos |
+| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-03 | +0 d | ⚪ |
+| F02 Robustez y salud | en curso | 0/2 | 0 % | — | — | — | 2026-10-05 | — | ⚪ sin datos |
 | F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-08 | — | ⚪ sin datos |
 | F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-17 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
