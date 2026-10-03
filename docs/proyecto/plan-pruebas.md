@@ -46,7 +46,7 @@
 | P08 | Credenciales cifradas en reposo; ninguna petición saliente salvo a las fuentes | NFR5 | integración | seguridad | `tests/integracion/test_seguridad.py` | F01 | pendiente |
 | P09 | Límites de producto leídos de `Configuracion`; cambiar un valor cambia el comportamiento | NFR6 | unitario | configuración | `tests/unit/test_configuracion.py` | F01 | pendiente |
 | P10 | Cada ejecución queda consultable (inicio, fin, resultado, cambios, error) desde la web | NFR7 | e2e | observabilidad | `tests/e2e/test_historial.py` | F01 | pendiente |
-| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | pendiente |
+| P11 | 3–5 fuentes reales (API, fichero, tabla web) en programación con detección de cambios | CE2 | aceptación | funcional | guion §6 (paso 1) | F01 | no pasa: corte anticipado del PO el 02/10, sin siete días (ver `aceptacion/P11.md`) |
 | P12 | Invariantes del hash: mismo contenido → mismo hash; orden de filas irrelevante si se declara; cambio de una celda → cambio detectado | CE2 | unitario | propiedades | `tests/unit/test_hash.py` (hypothesis) | F01 | pendiente |
 | P13 | Dos orígenes iguales, uno con destino `sqlite_interna` y otro `csv`: mismos conteos de filas nuevas/cambiadas/eliminadas; un corte a mitad deja el CSV anterior intacto | CE2 | integración | funcional | `tests/integracion/test_destinos.py` | F01 | pendiente |
 
