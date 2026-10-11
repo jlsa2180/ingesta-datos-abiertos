@@ -5,9 +5,9 @@
   "_limites": "Los despachos van en serie. Aprobar, fusionar, publicar, cerrar fase y cambiar el alcance no se despachan nunca: son del PO.",
 
   "coordinador": {
-    "_comentario": "ChatGPT por la CLI de Codex. Alternativa: subagente del propio asistente (.claude/agents/coordinador.md), poniendo 'comando': [].",
+    "_comentario": "ChatGPT por la CLI de Codex, con esfuerzo de razonamiento BAJO: preparar tarjetas y vigilar el flujo no necesita más, y así responde rápido. Para una planificación difícil, cambia model_reasoning_effort a medium o high en esta línea. Alternativa: subagente del propio asistente (.claude/agents/coordinador.md), poniendo 'comando': [].",
     "modelo": "gpt-5.6-sol",
-    "comando": ["codex", "exec", "-m", "{modelo}", "-C", "{cwd}", "--sandbox", "workspace-write", "@{prompt}"],
+    "comando": ["codex", "exec", "-m", "{modelo}", "-c", "model_reasoning_effort=\"low\"", "-C", "{cwd}", "--sandbox", "workspace-write", "@{prompt}"],
     "modelo_forzable": true,
     "tope_minutos": 25,
     "exigir_rama_propia": false
@@ -24,8 +24,8 @@
   },
 
   "validador": {
-    "_comentario": "Claude. MODO=completa (núcleo, datos, seguridad) sube a Opus; por defecto Sonnet para texto y UI.",
-    "modelo": "claude-sonnet-5",
+    "_comentario": "Claude. Sonnet 5.5 por defecto; MODO=completa sube a Opus 5.5 para núcleo, datos o seguridad.",
+    "modelo": "claude-sonnet-5-5",
     "modelo_completa": "claude-opus-5-5",
     "comando": ["claude", "-p", "@{prompt}", "--model", "{modelo}", "--permission-mode", "acceptEdits"],
     "modelo_forzable": true,
