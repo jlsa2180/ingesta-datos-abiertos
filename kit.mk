@@ -72,8 +72,8 @@ atlas-cambios: ## Rutas cambiadas respecto a main, agrupadas por subsistema
 	$(PY) scripts/atlas.py --cambios $(or $(REF),origin/main)
 
 # --- Despacho a los otros roles de IA ---
-despachar: ## Envía un mensaje a un rol: make despachar R=rol P=fichero MODELO=... [MODO=completa] [SIMULAR=1]
-	$(PY) scripts/despachar.py $(R) $(P) $(if $(filter completa,$(MODO)),--completa) \
+despachar: ## Envía un mensaje a un rol: make despachar R=rol P=fichero MODELO=... [MODO=completa|grande] [SIMULAR=1]
+	$(PY) scripts/despachar.py $(R) $(P) $(if $(MODO),--modo "$(MODO)") \
 	  $(if $(SIMULAR),--simular) $(if $(MODELO),--modelo "$(MODELO)")
 
 # --- Ganchos de git (valen para cualquier agente o editor) ---

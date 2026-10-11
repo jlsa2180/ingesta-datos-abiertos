@@ -1,7 +1,7 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "origen": "https://github.com/jlsa2180/kit-proyecto-nuevo.git",
-  "actualizado": "2026-10-03",
+  "actualizado": "2026-10-11",
   "gestionados": [
     ".claude/README.md",
     ".claude/agents/asistente-po.md",

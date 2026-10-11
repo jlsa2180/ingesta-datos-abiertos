@@ -22,9 +22,18 @@
 
 ## Despacho a los otros roles
 
-El PO no pega mensajes: el asistente los envía. Los comandos y modelos de cada rol están en
-`agentes.config.json`; el Coordinador no va por CLI, corre como **subagente del mismo modelo** que
-lleva al asistente.
+El PO no pega mensajes: el asistente los envía. Qué herramienta y qué modelo atiende cada rol está en
+`agentes.config.json`, que es del proyecto:
+
+| Rol | Herramienta | Modelo por defecto | Otro modo |
+|---|---|---|---|
+| Coordinador | `codex` (ChatGPT) | `gpt-5.6-sol` | o como **subagente** del asistente, si se deja `comando: []` |
+| Desarrollador | `zcode` (Z.AI) | `GLM-5.3-Flash` | `MODO=grande` → `GLM-5.3` |
+| Validador | `claude` | `claude-sonnet-5` | `MODO=completa` → `claude-opus-5-5` |
+| Asistente del PO | Claude Code | el de esta sesión | — |
+
+`MODO=x` busca el campo `modelo_x` del rol; si no existe, **no se envía nada**, para que una errata no
+acabe mandando la tarjeta a un modelo que el PO no confirmó.
 
 **El PO confirma siempre a qué modelo se envía.** La aprobación de la tarjeta incluye la lista
 completa de despachos previstos con **rol, modelo y tope de tiempo** (por ejemplo: Desarrollador
@@ -34,6 +43,10 @@ sea el mismo rol, requiere una confirmación nueva**.
 
 **Los agentes van en serie, nunca en paralelo.** Un cerrojo lo impide: dos agentes escribiendo en el
 mismo árbol de trabajo se pisan y el resultado no es atribuible a ninguno.
+
+**Cuando la herramienta no permite elegir el modelo** (`modelo_forzable: false`, hoy el caso de
+`zcode`), el despacho lo avisa: lo confirmado se registra, pero el modelo efectivo es el que tenga
+seleccionado la herramienta. El asistente lo dice en claro en vez de dar por buena la etiqueta.
 
 **Una aprobación por tarjeta.** El asistente enseña el mensaje del Desarrollador y la lista de
 despachos, el PO dice sí, y a partir de ahí el asistente encadena sin volver a preguntar:

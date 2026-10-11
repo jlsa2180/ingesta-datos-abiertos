@@ -2,7 +2,9 @@
 """Despacha un mensaje a un rol de IA por línea de comandos, con tope de tiempo y registro.
 
     make despachar R=desarrollador P=.git/despachos/B19.txt MODELO=GLM-5.3-Flash
-    make despachar R=validador P=… MODO=completa MODELO=claude-opus-5-5
+    make despachar R=desarrollador P=… MODO=grande   MODELO=GLM-5.3
+    make despachar R=validador     P=… MODO=completa MODELO=claude-opus-5-5
+    make despachar R=coordinador   P=… MODELO=gpt-5.6-sol
     make despachar R=desarrollador P=… SIMULAR=1    # enseña el comando exacto, sin ejecutar
 
 Lo usa el Asistente del PO después de que el PO apruebe el mensaje (una aprobación por tarjeta).
@@ -36,6 +38,19 @@ def agentes() -> dict:
     return {k: v for k, v in json.loads(f.read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 
+def modelo_de(rol: str, conf: dict, modo: str) -> str:
+    """Sin MODO, el modelo base; con MODO=x, el campo modelo_x. Un MODO que no existe no se envía:
+    así una errata nunca acaba mandando la tarjeta a un modelo que el PO no confirmó."""
+    if not modo:
+        return conf.get("modelo", "")
+    clave = f"modelo_{modo}"
+    if clave not in conf:
+        modos = sorted(k[7:] for k in conf if k.startswith("modelo_"))
+        sys.exit(f"El rol '{rol}' no tiene MODO={modo} (tiene: {', '.join(modos) or 'ninguno'}). "
+                 "Sin MODO se usa su modelo por defecto.")
+    return conf[clave]
+
+
 def comando(rol: str, prompt: Path, modo: str) -> tuple[list[str], dict]:
     a = agentes()
     if rol not in a:
@@ -44,7 +59,7 @@ def comando(rol: str, prompt: Path, modo: str) -> tuple[list[str], dict]:
     plantilla = conf.get("comando") or []
     if not plantilla:
         sys.exit(f"El rol '{rol}' no se despacha por CLI: {conf.get('_comentario', 'mírate agentes.config.json')}")
-    modelo = conf.get("modelo_completa" if modo == "completa" else "modelo", "")
+    modelo = modelo_de(rol, conf, modo)
     cmd = [p.replace("{prompt}", str(prompt)).replace("{modelo}", modelo).replace("{cwd}", str(RAIZ))
            for p in plantilla]
     return cmd, conf
@@ -82,13 +97,17 @@ def despachar(rol: str, prompt: Path, modo: str, simular: bool, confirmado: str)
     cmd, conf = comando(rol, prompt, modo)
     texto = prompt.read_text(encoding="utf-8")
     cmd = [p.replace("@" + str(prompt), texto) for p in cmd]   # el prompt va como argumento, no como ruta
-    modelo = conf.get("modelo_completa" if modo == "completa" else "modelo", "")
+    modelo = modelo_de(rol, conf, modo)
     comprobaciones(conf, cmd, simular, modelo, confirmado)
 
     visible = [("<mensaje de %d líneas>" % len(texto.splitlines())) if p == texto else p for p in cmd]
     print(f"Rol: {rol} · modelo: {modelo} · "
           f"tope: {conf.get('tope_minutos', 30)} min · rama: {git('rev-parse', '--abbrev-ref', 'HEAD').strip()}")
     print("Comando: " + " ".join(visible))
+    if not conf.get("modelo_forzable", True):
+        print(f"OJO: {cmd[0]} no acepta elegir el modelo por línea de comandos. '{modelo}' es lo que el "
+              "PO confirmó y lo que queda registrado, pero el efectivo es el que tenga configurado la "
+              "herramienta. Compruébalo en su interfaz antes de encadenar varias tarjetas.")
     if simular:
         print("\n--- mensaje que se enviaría ---\n" + texto)
         print("--- fin del mensaje (SIMULAR=1: no se ha ejecutado) ---")
@@ -133,8 +152,10 @@ def main() -> int:
     modelo = ""
     if "--modelo" in a and len(a) > a.index("--modelo") + 1:
         modelo = a[a.index("--modelo") + 1]
-    return despachar(a[0], Path(a[1]), "completa" if "--completa" in a else "ligera",
-                     "--simular" in a, modelo)
+    modo = ""
+    if "--modo" in a and len(a) > a.index("--modo") + 1:
+        modo = a[a.index("--modo") + 1]
+    return despachar(a[0], Path(a[1]), modo, "--simular" in a, modelo)
 
 
 if __name__ == "__main__":
