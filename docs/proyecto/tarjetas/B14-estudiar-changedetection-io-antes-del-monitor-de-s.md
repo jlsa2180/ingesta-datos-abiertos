@@ -70,6 +70,21 @@ Hallazgos:
 Veredicto: CAMBIOS
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude Sonnet 5.5   Modo: ligera (tarjeta docs; solo el diff de d59b3a4 contra la ronda 1)   Commit/rama revisada: d59b3a4 · docs/B14-estudiar-changedetection
+Verificación: make verificar no se pudo ejecutar en esta sesión (el sandbox pidió aprobación y no se concedió); el diff toca solo 2 ficheros .md (estudio y tarjeta), sin código, atlas ni ficheros del kit. Se confía en el portero de la ronda 1 y en el de la entrega; el PO puede relanzarlo.
+Criterios de la tarjeta: 1, 2 y 3 cumplidos (el 3 ya no presenta hipótesis como función existente)
+Hallazgos de la ronda 1:
+ 1. ATENDIDO. §3.1 retirada; la deduplicación por transición queda como propuesta propia (nota tras §3, §5 y D2); §3 renumerada 1-6 sin huecos.
+ 2. ATENDIDO. §5 «Consecuencia contractual» contrastada: CONTRATOS.md (CONTRACT-sin-texto-claro-ni-telemetria) veta cliente HTTP fuera de SUB-fuentes y módulos de red de stdlib; el cerco `CercoRed` de tests/integracion/test_seguridad.py (P08) parchea connect/send/DNS sin exención de loopback, así que «incluida localhost» se sostiene; DEPENDENCIAS.md existe y es el inventario contrastado.
+ 3. ATENDIDO. D1 reescrita y legible; cita `programacion` del Origen (definicion-tecnica.md §Modelo de datos, coincide), API-nucleo-programador (existe en INTERFACES.md) y `CLAVE_MISFIRE_GRACIA = "misfire_gracia_segundos"` en src/ingesta/config/limites.py:12; distingue la clave nueva de la existente. Nota para B53 incorporada.
+ 4. ATENDIDO. §1 corregido en (a) snapshot solo si hay cambio o primera toma, (b) `filter_failure_notification_send` y umbral 0, (c) «segundo snapshot». Coherente con lo que la ronda 1 contrastó en worker.py/Watch.py (no se vuelven a descargar las fuentes).
+ 5. ATENDIDO. Fila de reordenación de §2 marcada «Hipótesis propia».
+Notas para B53/B54: ATENDIDAS como preguntas 5 (categorías de aviso antes del puerto) y 6 (dónde vive la cola de reintento), y enlazada la 6 desde §5.
+Regresiones: ninguna. Referencia cruzada de §6 pregunta 3 actualizada de §3.6 a §3.5 (correcta tras renumerar); los demás «§5»/«§6» siguen válidos; no hay otros enlaces entrantes al estudio fuera de la tarjeta; referencias al atlas intactas. Nota de proceso (no bloquea): el commit d59b3a4 lo firma el asistente-po por limitación del sandbox del Desarrollador, declarado en su mensaje.
+Veredicto: VISTO BUENO (decisión de aprobar y mover a Hecho: del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
