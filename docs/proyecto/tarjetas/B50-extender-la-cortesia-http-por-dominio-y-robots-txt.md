@@ -101,6 +101,28 @@ Hallazgos:
 Veredicto: VISTO BUENO
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude Sonnet 5.5   Modo: ligera   Commit/rama revisada: 93c811f (feat/B50-cortesia-http-robots; diff 1e98d45..HEAD: 8321042 + 93c811f)
+Verificación: make verificar test → verde (0 errores, mismos 5 avisos ajenos a B50; ATLAS: OK, con
+  atlas generado cuadrado; gitleaks sin secretos; 886 passed, cobertura total 98 %, _cortesia.py 100 %).
+Criterios de la tarjeta: cumplidos, sin regresión. El diff de src solo toca dominio_de y el
+  constructor de FuenteTablaHtml; la composición no pasa nunca cortesía y reloj/espera a la vez
+  (composicion.py solo inyecta cortesia). Pruebas de robots (criterio 2), P08/P09 y P14 siguen en verde.
+Checklist de lineamientos: ✓ 1-8
+Seguimiento de la ronda 1:
+  1. RESUELTO. dominio_de = urlsplit(url).hostname or "": minúsculas, sin userinfo, sin puerto;
+     sin autoridad (file://) sigue agrupando en "" como antes. tests/unit/test_cortesia.py cubre las
+     cinco variantes (mayúsculas, :443, usuario@, combinación con :8443), el caso file:// y que dos
+     grafías del mismo dominio comparten turno (una única espera de 0,5 s, reloj falso). Matiz
+     aceptable: puertos distintos del mismo host comparten turno (se debe cortesía al servidor).
+  2. RESUELTO. FuenteTablaHtml lanza ErrorConfiguracion al construir si cortesia va junto a
+     reloj o espera (mensaje "excluyentes", sin datos sensibles); docstring actualizado; prueba
+     test_la_cortesia_inyectada_excluye_el_par_reloj_espera_propio cubre ambos parámetros.
+  3-4. Sin cambios: siguen siendo notas para el Coordinador/B51 (plan-pruebas P14; global a 1 s).
+Hallazgos nuevos: Ninguno
+Veredicto: VISTO BUENO   (la aprobación es decisión del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
