@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +45,9 @@ def modelo_de(rol: str, conf: dict, modo: str) -> str:
     así una errata nunca acaba mandando la tarjeta a un modelo que el PO no confirmó."""
     if not modo:
         return conf.get("modelo", "")
+    if not conf.get("modelo_forzable", True):
+        sys.exit(f"'{rol}' usa una herramienta que no permite elegir el modelo, así que MODO={modo} no "
+                 f"haría nada: cambiarlo ahí es solo una etiqueta. {conf.get('_como_cambiar_de_modelo', '')}".strip())
     clave = f"modelo_{modo}"
     if clave not in conf:
         modos = sorted(k[7:] for k in conf if k.startswith("modelo_"))
@@ -65,9 +70,29 @@ def comando(rol: str, prompt: Path, modo: str) -> tuple[list[str], dict]:
     return cmd, conf
 
 
+def entorno_de(conf: dict) -> tuple[dict, list[str]]:
+    """Variables de entorno del rol. ${VAR} se toma del entorno real: las claves nunca se
+    guardan en el repositorio."""
+    env, faltan = dict(os.environ), []
+    for k, v in (conf.get("entorno") or {}).items():
+        m = re.fullmatch(r"\$\{([A-Z0-9_]+)\}", str(v))
+        if m:
+            if not os.environ.get(m.group(1)):
+                faltan.append(m.group(1))
+                continue
+            env[k] = os.environ[m.group(1)]
+        else:
+            env[k] = str(v)
+    return env, faltan
+
+
 def comprobaciones(conf: dict, cmd: list[str], simular: bool, modelo: str, confirmado: str) -> None:
     """Al simular se avisa; al despachar de verdad se para."""
     problemas = []
+    faltan = entorno_de(conf)[1]
+    if faltan:
+        problemas.append("Falta la variable de entorno " + ", ".join(faltan)
+                         + f": este rol la necesita ({conf.get('_entorno_ayuda', 'mírate agentes.config.json')}).")
     if not confirmado:
         problemas.append(f"Falta MODELO: el PO confirma siempre a qué modelo se envía "
                          f"(aquí sería '{modelo}'). Añade MODELO={modelo}.")
@@ -138,6 +163,7 @@ def ejecutar(cmd: list[str], conf: dict, log: Path, texto: str, visible: list[st
         fh.flush()
         try:
             return subprocess.run(cmd, cwd=RAIZ, stdout=fh, stderr=subprocess.STDOUT,
+                                  env=entorno_de(conf)[0],
                                   timeout=conf.get("tope_minutos", 30) * 60).returncode
         except subprocess.TimeoutExpired:
             fh.write(f"\n\n[CORTADO por el tope de {conf.get('tope_minutos', 30)} min]\n")
