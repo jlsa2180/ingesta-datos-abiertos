@@ -13,6 +13,7 @@ import httpx
 from ._config import (
     ErrorConfiguracion,
     ErrorLectura,
+    _rate_limit_de,
     _rechazar_claves_desconocidas,
     _timeout_de,
 )
@@ -100,15 +101,3 @@ def _selector_de(config: Mapping[str, Any]) -> str:
     if not isinstance(selector, str) or not selector.strip():
         raise ErrorConfiguracion(f"selector debe ser un selector CSS no vacío: {selector!r}")
     return selector
-
-
-def _rate_limit_de(origen: OrigenTablaHtml) -> float | None:
-    """El rate limit de cortesía, en peticiones máximas por segundo; sin él no hay espera."""
-    rate = (origen.cortesia or {}).get("rate_limit")
-    if rate is None:
-        return None
-    if isinstance(rate, bool) or not isinstance(rate, (int, float)) or rate <= 0:
-        raise ErrorConfiguracion(
-            f"cortesia.rate_limit debe ser un número positivo de peticiones por segundo: {rate!r}"
-        )
-    return float(rate)

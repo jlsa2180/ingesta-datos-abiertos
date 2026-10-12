@@ -5,13 +5,12 @@
 # persistencia para nada: el límite `tamano_maximo_fuente` llega inyectado de
 # `Configuracion` al construirlo. Con la cortesía del origen: consulta el
 # robots.txt del mismo origen con un User-Agent identificable, aplica
-# `cortesia.timeout` a ambas peticiones y respeta `cortesia.rate_limit` por
-# dominio con reloj y espera inyectables.
+# `cortesia.timeout` a ambas peticiones y respeta `cortesia.rate_limit` (o el
+# global heredado) por dominio con reloj y espera inyectables, compartidos con
+# los demás conectores por la `CortesiaPorDominio` inyectada.
 
-import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
@@ -25,6 +24,7 @@ from ._config_tabla_html import (
     OrigenTablaHtml,
     validar_configuracion,
 )
+from ._cortesia import CortesiaPorDominio
 from ._robots import permite, reglas_de, url_robots
 from ._tabla_sencilla import cabecera_de, celdas_de, seleccion_de, tabla_de
 from .json_api import MOTIVACION_AUTOMATICA
@@ -36,9 +36,10 @@ class FuenteTablaHtml:
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo
     importa). Cliente HTTP, puerto del catálogo, User-Agent identificable, límite
     ``tamano_maximo_fuente`` (positivo, desde ``Configuracion``: B22 lo cableará)
-    y el par reloj/espera de la cortesía se inyectan al construir: nada consulta
-    persistencia aquí. Detalle completo en CONTRACT-tabla-html-declarativa
-    (docs/atlas/CONTRATOS.md); resumen del recorrido de cada ``leer``:
+    y la cortesía por dominio compartida —o su par reloj/espera— se inyectan al
+    construir: nada consulta persistencia aquí. Detalle completo en
+    CONTRACT-tabla-html-declarativa (docs/atlas/CONTRATOS.md); resumen del
+    recorrido de cada ``leer``:
 
     - la configuración se valida entera antes del primer HTTP
       (``validar_configuracion``, con el validador de mapeos de B13);
@@ -53,7 +54,10 @@ class FuenteTablaHtml:
       cliente inyectado (por petición, sin mutar el del llamador);
     - ``cortesia.rate_limit`` (peticiones máximas por segundo) espacia por
       dominio las peticiones de robots y de página con el reloj y la espera
-      inyectados; sin rate limit declarado no hay espera artificial;
+      inyectados; sin rate limit declarado hereda el global
+      ``rate_limit_default_por_dominio`` que viaja en la ``CortesiaPorDominio``
+      (compartida por la composición con los demás conectores, también entre
+      orígenes concurrentes); sin ninguno no hay espera artificial;
     - el HTML se parsea con selectolax y el selector debe resolver exactamente
       una ``<table>`` sencilla: una única fila de cabecera ``<th>`` y filas de
       datos ``<td>`` sin rowspan/colspan (cabeceras vacías o duplicadas, spans,
@@ -76,6 +80,7 @@ class FuenteTablaHtml:
         origen_cambio: str = "sistema",
         reloj: Callable[[], float] | None = None,
         espera: Callable[[float], None] | None = None,
+        cortesia: CortesiaPorDominio | None = None,
     ) -> None:
         if (
             isinstance(tamano_maximo_fuente, bool)
@@ -101,9 +106,9 @@ class FuenteTablaHtml:
         self._actor = actor
         self._motivacion = motivacion
         self._origen_cambio = origen_cambio
-        self._reloj = reloj or time.monotonic
-        self._espera = espera or time.sleep
-        self._ultimo_por_dominio: dict[str, float] = {}
+        # la cortesía inyectada (compartida) manda; si no, una propia con el par
+        # reloj/espera dado (time.monotonic/time.sleep por defecto)
+        self._cortesia = cortesia or CortesiaPorDominio(reloj=reloj, espera=espera)
 
     def leer(self, origen: OrigenTablaHtml) -> Iterable[Mapping[str, object]]:
         """Descarga robots.txt y página del origen y entrega una fila por ``<tr>`` de datos.
@@ -226,23 +231,13 @@ class FuenteTablaHtml:
     def _esperar_turno(self, url: str, rate_limit: float | None) -> None:
         """Espacia las peticiones por dominio según ``rate_limit`` (peticiones por segundo).
 
-        Si al dominio ya se le pidió algo, espera con el reloj y la espera
-        inyectados lo que falte para cumplir el intervalo; sin rate limit
-        declarado no introduce ninguna espera artificial. La marca se toma
-        después de la espera: mide el momento real de la petición.
+        Delega en la cortesía por dominio compartida (B50): el rate limit del
+        origen manda y, si no declara ninguno, hereda el global que viaja en el
+        objeto; sin ninguno no introduce espera artificial. El turno se reserva
+        bajo cerrojo, así que robots y página —y los orígenes concurrentes del
+        mismo dominio— quedan espaciados aunque esperen en hilos distintos.
         """
-        if rate_limit is None:
-            return
-        dominio = urlsplit(url).netloc
-        intervalo = 1.0 / rate_limit
-        ahora = self._reloj()
-        ultimo = self._ultimo_por_dominio.get(dominio)
-        if ultimo is not None:
-            falta = intervalo - (ahora - ultimo)
-            if falta > 0:
-                self._espera(falta)
-                ahora = self._reloj()
-        self._ultimo_por_dominio[dominio] = ahora
+        self._cortesia.esperar_turno(url, rate_limit)
 
     def _entregar_campos(
         self,

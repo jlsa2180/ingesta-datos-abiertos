@@ -24,6 +24,7 @@ from ._config import (
     _ruta_texto,
     validar_configuracion,
 )
+from ._cortesia import CortesiaPorDominio
 
 # Motivación del flujo automático (``origen_cambio="sistema"`` sin motivación
 # declarada): el catálogo la exige siempre en el cambio de ruta (B30), y con ella
@@ -41,6 +42,10 @@ class FuenteJsonApi:
     propio, que se cierra al terminar; sin puerto no se toca el catálogo. El timeout
     de cortesía del origen se aplica en cada petición, tanto con el cliente propio
     como con uno inyectado (se pasa por petición, sin mutar el cliente del llamador).
+    La cortesía por dominio (B50) espacia cada petición según ``cortesia.rate_limit``
+    del origen o el global ``rate_limit_default_por_dominio`` que viaja en la
+    ``CortesiaPorDominio`` inyectada: la composición comparte una instancia entre
+    todos los conectores, también entre orígenes concurrentes.
 
     El contexto de auditoría (``actor``, ``motivacion``, ``origen_cambio``) lo aporta
     el llamador y acompaña a cada alta y cambio de ruta que se entrega al catálogo;
@@ -64,6 +69,7 @@ class FuenteJsonApi:
         actor: str = "sistema",
         motivacion: str = "",
         origen_cambio: str = "sistema",
+        cortesia: CortesiaPorDominio | None = None,
     ) -> None:
         if origen_cambio == "sistema" and not motivacion.strip():
             motivacion = MOTIVACION_AUTOMATICA
@@ -75,6 +81,7 @@ class FuenteJsonApi:
         self._actor = actor
         self._motivacion = motivacion
         self._origen_cambio = origen_cambio
+        self._cortesia = cortesia or CortesiaPorDominio()
 
     def leer(self, origen: OrigenJsonApi) -> Iterable[Mapping[str, object]]:
         """Recorre las páginas del origen y entrega una fila por registro.
@@ -133,6 +140,9 @@ class FuenteJsonApi:
             parametros[config.paginacion.parametro_pagina] = pagina
             if config.paginacion.parametro_tamano is not None:
                 parametros[config.paginacion.parametro_tamano] = config.paginacion.tamano_pagina
+        # la cortesía por dominio (B50) espacia cada petición: el rate limit del
+        # origen manda; sin él hereda el global que viaje en la cortesía inyectada
+        self._cortesia.esperar_turno(config.url, config.rate_limit)
         # el timeout de cortesía manda también sobre un cliente inyectado (hallazgo 5):
         # por petición para no mutar el cliente propio del llamador; sin cortesía no se
         # toca nada y manda el timeout del cliente

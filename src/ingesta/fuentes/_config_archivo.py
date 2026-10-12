@@ -14,6 +14,7 @@ from ._config import (
     _CLAVE_TECNICA,
     ErrorConfiguracion,
     ErrorLectura,
+    _rate_limit_de,
     _rechazar_claves_desconocidas,
     _timeout_de,
 )
@@ -42,6 +43,7 @@ class ConfiguracionArchivo:
     codificacion: str = "utf-8"
     hoja: str | int | None = None  # solo XLSX: nombre o índice; None = primera hoja
     timeout: httpx.Timeout | None = None
+    rate_limit: float | None = None  # peticiones máximas por segundo, por dominio
 
 
 class OrigenArchivo(Protocol):
@@ -86,6 +88,7 @@ def validar_configuracion(origen: OrigenArchivo) -> ConfiguracionArchivo:
         codificacion=_codificacion_de(declarada) if es_csv else "utf-8",
         hoja=_hoja_de(declarada) if not es_csv else None,
         timeout=_timeout_de(origen),
+        rate_limit=_rate_limit_de(origen),
     )
 
 

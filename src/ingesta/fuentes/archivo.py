@@ -17,7 +17,7 @@ from openpyxl import load_workbook
 
 from ingesta.catalogo import PuertoRutasExtraccion, validar_contexto_cambio
 
-from ._celdas_archivo import sin_relleno, temporal, valor_csv, valor_xlsx
+from ._celdas_archivo import hoja_de, sin_relleno, temporal, valor_csv, valor_xlsx
 from ._config import ErrorConfiguracion, ErrorHttp, ErrorRed, ErrorRespuesta
 from ._config_archivo import (
     FORMATO_CSV,
@@ -27,6 +27,7 @@ from ._config_archivo import (
     _entero_de,
     validar_configuracion,
 )
+from ._cortesia import CortesiaPorDominio
 from .json_api import MOTIVACION_AUTOMATICA
 
 
@@ -41,6 +42,10 @@ class FuenteArchivo:
 
     - la configuración se valida entera antes del primer HTTP (``validar_configuracion``);
       sin autodetección: un CSV con BOM exige declarar ``codificacion: utf-8-sig``;
+    - la cortesía por dominio (B50) espacia la descarga según ``cortesia.rate_limit``
+      del origen o el global ``rate_limit_default_por_dominio`` que viaja en la
+      ``CortesiaPorDominio`` inyectada (la composición comparte una instancia entre
+      todos los conectores, también entre orígenes concurrentes);
     - la descarga va por streaming al temporal que el parser necesita, con el límite
       comprobado contra ``Content-Length`` y también sobre los bytes acumulados;
       en XLSX el límite cubre además el contenido descomprimido (el fichero es un
@@ -67,6 +72,7 @@ class FuenteArchivo:
         actor: str = "sistema",
         motivacion: str = "",
         origen_cambio: str = "sistema",
+        cortesia: CortesiaPorDominio | None = None,
     ) -> None:
         if (
             isinstance(tamano_maximo_fuente, bool)
@@ -87,6 +93,7 @@ class FuenteArchivo:
         self._actor = actor
         self._motivacion = motivacion
         self._origen_cambio = origen_cambio
+        self._cortesia = cortesia or CortesiaPorDominio()
 
     def leer(self, origen: OrigenArchivo) -> Iterable[Mapping[str, object]]:
         """Descarga el fichero del origen y entrega una fila por línea/fila de datos.
@@ -131,8 +138,10 @@ class FuenteArchivo:
         transferir); los bytes acumulados se comprueban en cada chunk y son la
         defensa real cuando la cabecera falta o miente. Un superávit aborta con
         ``ErrorTamano`` antes de parsear; el temporal queda a cero y lo limpia el
-        ``finally`` de ``_recorrer``.
+        ``finally`` de ``_recorrer``. La petición espera su turno de cortesía por
+        dominio (el rate limit del origen, o el global heredado).
         """
+        self._cortesia.esperar_turno(config.url, config.rate_limit)
         # el timeout de cortesía manda también sobre un cliente inyectado (por
         # petición, sin mutar el cliente propio del llamador)
         extra = {"timeout": config.timeout} if config.timeout is not None else {}
@@ -196,8 +205,7 @@ class FuenteArchivo:
             # relleno final no son celdas presentes, se recorta (una celda vacía
             # intermedia o un vacío explícito de CSV siguen siendo celdas)
             brutas = (
-                sin_relleno(fila)
-                for fila in self._hoja_de(libro, config).iter_rows(values_only=True)
+                sin_relleno(fila) for fila in hoja_de(libro, config).iter_rows(values_only=True)
             )
             normalizar = valor_xlsx
         cabecera = self._cabecera_de(brutas, config)
@@ -224,23 +232,6 @@ class FuenteArchivo:
                 f"el XLSX de {config.url} expande {expandido} bytes descomprimidos y "
                 f"supera tamano_maximo_fuente={self._tamano_maximo}"
             )
-
-    @staticmethod
-    def _hoja_de(libro: Any, config: ConfiguracionArchivo) -> Any:
-        if config.hoja is None:
-            return libro.worksheets[0]
-        if isinstance(config.hoja, str):
-            if config.hoja not in libro.sheetnames:
-                raise ErrorRespuesta(
-                    f"la hoja {config.hoja!r} no existe (hojas: {libro.sheetnames})"
-                )
-            return libro[config.hoja]
-        if config.hoja >= len(libro.worksheets):
-            raise ErrorRespuesta(
-                f"el índice de hoja {config.hoja} está fuera de rango "
-                f"({len(libro.worksheets)} hojas)"
-            )
-        return libro.worksheets[config.hoja]
 
     def _cabecera_de(self, brutas: Iterator[Any], config: ConfiguracionArchivo) -> list[str]:
         for numero, celdas in enumerate(brutas):

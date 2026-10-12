@@ -29,10 +29,18 @@ from ingesta.config import (
     CLAVE_FRECUENCIA_MAXIMA,
     CLAVE_FRECUENCIA_MINIMA,
     CLAVE_MISFIRE_GRACIA,
+    CLAVE_RATE_LIMIT_POR_DOMINIO,
     CLAVE_TAMANO_MAXIMO_FUENTE,
     leer_clave_cifrados,
+    leer_rate_limit_por_dominio,
 )
-from ingesta.fuentes import FuenteArchivo, FuenteCkan, FuenteJsonApi, FuenteTablaHtml
+from ingesta.fuentes import (
+    CortesiaPorDominio,
+    FuenteArchivo,
+    FuenteCkan,
+    FuenteJsonApi,
+    FuenteTablaHtml,
+)
 from ingesta.nucleo import Despachador, Fuente, Programador, TrabajosApscheduler
 from ingesta.web import crear_app
 
@@ -47,6 +55,7 @@ _CONFIGURACION_INICIAL = {
     CLAVE_FRECUENCIA_MAXIMA: "86400",
     CLAVE_MISFIRE_GRACIA: "60",
     CLAVE_TAMANO_MAXIMO_FUENTE: "104857600",  # 100 MiB
+    CLAVE_RATE_LIMIT_POR_DOMINIO: "1",  # 1 petición/segundo por dominio
     "versiones_max": "5",
 }
 
@@ -73,7 +82,11 @@ def _sembrar_configuracion(repositorio: Repositorio) -> None:
 
 
 def construir_fuente(
-    origen: OrigenRegistro, repositorio: Repositorio, *, tamano_maximo: int
+    origen: OrigenRegistro,
+    repositorio: Repositorio,
+    *,
+    tamano_maximo: int,
+    cortesia: CortesiaPorDominio | None = None,
 ) -> Fuente:
     """El mapeo tipo → conector real (criterio 6 de B23): el único sitio que ata `catalogo`
     (vía el propio ``Repositorio``, que satisface ``PuertoRutasExtraccion``) a `fuentes`.
@@ -81,18 +94,27 @@ def construir_fuente(
     Recibe siempre el ``Repositorio`` de quien la llama (nunca uno propio guardado en un
     cierre): así el despachador le da la conexión de su tarea y el programador la de su
     operación o ejecución, y ningún conector que hable con el catálogo cruza de hilo.
+    La cortesía por dominio (B50) llega compartida: una sola ``CortesiaPorDominio``
+    para todos los conectores del proceso, de modo que los orígenes concurrentes del
+    mismo dominio —con su ``rate_limit`` propio o con el global heredado— respeten el
+    turno del dominio aunque cada ingesta construya el suyo.
     """
     if origen.tipo == "json_api":
-        return FuenteJsonApi(catalogo=repositorio)
+        return FuenteJsonApi(catalogo=repositorio, cortesia=cortesia)
     if origen.tipo == "ckan":
-        return FuenteCkan(tamano_maximo_fuente=tamano_maximo, catalogo=repositorio)
+        return FuenteCkan(
+            tamano_maximo_fuente=tamano_maximo, catalogo=repositorio, cortesia=cortesia
+        )
     if origen.tipo in ("archivo_csv", "archivo_excel"):
-        return FuenteArchivo(tamano_maximo_fuente=tamano_maximo, catalogo=repositorio)
+        return FuenteArchivo(
+            tamano_maximo_fuente=tamano_maximo, catalogo=repositorio, cortesia=cortesia
+        )
     if origen.tipo == "tabla_html":
         return FuenteTablaHtml(
             tamano_maximo_fuente=tamano_maximo,
             user_agent=USER_AGENT_TABLA_HTML,
             catalogo=repositorio,
+            cortesia=cortesia,
         )
     raise NotImplementedError(f"Sin conector compuesto para el tipo {origen.tipo!r}")
 
@@ -112,11 +134,16 @@ def construir_app(ruta_bd: Path) -> FastAPI:
         _sembrar_configuracion(arranque)
         tamano_maximo = int(arranque.configuracion(CLAVE_TAMANO_MAXIMO_FUENTE))
         misfire_gracia = int(arranque.configuracion(CLAVE_MISFIRE_GRACIA))
+        rate_limit = leer_rate_limit_por_dominio(arranque.configuracion)
+
+    # una sola cortesía para todo el proceso (B50): los turnos por dominio se
+    # comparten entre el despachador, el programador y todos los conectores
+    cortesia = CortesiaPorDominio(rate_limit_por_defecto=rate_limit)
 
     despachador = Despachador(
         repositorio_fabrica=lambda: Repositorio(ruta_bd),
         factoria_fuentes=lambda origen, repo: construir_fuente(
-            origen, repo, tamano_maximo=tamano_maximo
+            origen, repo, tamano_maximo=tamano_maximo, cortesia=cortesia
         ),
     )
 
@@ -126,7 +153,7 @@ def construir_app(ruta_bd: Path) -> FastAPI:
     programador = Programador(
         repositorio_fabrica=lambda: Repositorio(ruta_bd),
         factoria_fuentes=lambda origen, repo: construir_fuente(
-            origen, repo, tamano_maximo=tamano_maximo
+            origen, repo, tamano_maximo=tamano_maximo, cortesia=cortesia
         ),
         trabajos=trabajos,
         clave_dependencias=CLAVE_DEPENDENCIAS,

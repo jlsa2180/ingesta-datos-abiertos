@@ -17,7 +17,14 @@ from fastapi.testclient import TestClient
 
 from ingesta import composicion
 from ingesta.almacenamiento import Repositorio
-from ingesta.fuentes import FuenteArchivo, FuenteCkan, FuenteJsonApi, FuenteTablaHtml
+from ingesta.config import CLAVE_RATE_LIMIT_POR_DOMINIO
+from ingesta.fuentes import (
+    CortesiaPorDominio,
+    FuenteArchivo,
+    FuenteCkan,
+    FuenteJsonApi,
+    FuenteTablaHtml,
+)
 
 REGISTROS = {"datos": [{"pais": "ES", "valor": "1"}, {"pais": "PT", "valor": "2"}]}
 
@@ -152,6 +159,39 @@ def test_construir_fuente_mapea_cada_tipo_al_conector_real(tmp_path, reloj):
         origen_sin_conector = repo.crear_origen("futuro", "socrata")
         with pytest.raises(NotImplementedError):
             composicion.construir_fuente(origen_sin_conector, repo, tamano_maximo=1024)
+
+
+def test_la_cortesia_compartida_y_su_global_llegan_a_todos_los_conectores(tmp_path, reloj):
+    """B50: una sola `CortesiaPorDominio` para todo el proceso, con el global heredado."""
+    with Repositorio(tmp_path / "control.sqlite", reloj=reloj.ahora) as repo:
+        compartida = CortesiaPorDominio(rate_limit_por_defecto=2)
+        conectores = [
+            composicion.construir_fuente(
+                repo.crear_origen(f"o-{tipo}", tipo, url="https://example.org"),
+                repo,
+                tamano_maximo=1024,
+                cortesia=compartida,
+            )
+            for tipo in ("json_api", "ckan", "archivo_csv", "tabla_html")
+        ]
+
+        # la MISMA instancia viaja a todos (los turnos por dominio son comunes) y el
+        # global heredado es el que la composición leyó de Configuracion
+        for conector in conectores:
+            assert conector._cortesia is compartida
+            assert compartida._por_defecto == 2.0
+        # ckan la pasa también a su FuenteArchivo interna (resolución y descarga)
+        assert conectores[1]._archivo._cortesia is compartida
+
+
+def test_la_configuracion_inicial_siembra_el_rate_limit_por_dominio(tmp_path):
+    ruta_bd = tmp_path / "control" / "app.sqlite"
+    with TestClient(composicion.construir_app(ruta_bd)):
+        pass  # el lifespan siembra y arranca: la clave nueva debe existir ya
+
+    with Repositorio(ruta_bd) as repo:
+        sembrada = repo.configuracion(CLAVE_RATE_LIMIT_POR_DOMINIO)
+        assert sembrada is not None and float(sembrada) > 0
 
 
 def test_la_ruta_por_defecto_viene_del_entorno(monkeypatch, tmp_path):

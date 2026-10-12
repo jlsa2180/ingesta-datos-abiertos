@@ -5,7 +5,7 @@ RUTA: src/ingesta/config/
 ESTADO: produccion
 RESPONSABILIDAD: límites y umbrales de producto leídos y validados de la entidad Configuracion (NFR6), sin valores en duro; catálogos i18n es/en y resolución de idioma (NFR2, B23); desde B25, credenciales locales cifradas de forma autenticada (NFR5): serialización canónica, sobre versionado y clave explícita de INGESTA_CLAVE_CIFRADO
 DEPENDE-DE: ninguno (stdlib; el lector de claves de `Configuracion` se inyecta), DEP-cryptography (solo `secretos.py`: AES-256-GCM de PyCA)
-USADO-POR: nucleo (programador B22), fuentes (el límite `tamano_maximo_fuente` llega inyectado a sus conectores, B13), almacenamiento lo consulta para `versiones_max` y usa `secretos` al guardar/leer credenciales (B25), composición (`clave_cifrados` lee la variable del entorno, B25), web (B23 consume `i18n.texto`/`resolver_idioma` para toda cadena visible; nunca `almacenamiento`)
+USADO-POR: nucleo (programador B22), fuentes (los límites `tamano_maximo_fuente` y `rate_limit_default_por_dominio` llegan inyectados a sus conectores, B13/B50), almacenamiento lo consulta para `versiones_max` y usa `secretos` al guardar/leer credenciales (B25), composición (`clave_cifrados` lee la variable del entorno, B25; la composición lee los límites al arrancar y arma la `CortesiaPorDominio` compartida, B50), web (B23 consume `i18n.texto`/`resolver_idioma` para toda cadena visible; nunca `almacenamiento`)
 PROBADO-POR: tests/unit/test_configuracion.py (P09), tests/unit/test_i18n.py (P05), tests/integracion/test_seguridad.py (P08, B25)
 DOCS: definicion-tecnica.md §Modelo de datos (Configuracion) y §Configuración, NFR2, NFR5, NFR6, plan-pruebas.md (P05, P08, P09)
 RIESGO: medio
@@ -16,8 +16,10 @@ VERIFICADO: 2026-09-28
 Convierte los valores de `Configuracion` (texto en el plano de control) en tipos de dominio
 validados y rechaza lo que no vale **nombrando la clave** del error. Las claves que lee hoy:
 `frecuencia_minima`, `frecuencia_maxima` (segundos, límites inclusivos de programación),
-`tamano_maximo_fuente` (bytes, límite de los conectores de archivo) y `misfire_gracia_segundos`
-(margen de retraso tolerado por el scheduler).
+`tamano_maximo_fuente` (bytes, límite de los conectores de archivo), `misfire_gracia_segundos`
+(margen de retraso tolerado por el scheduler) y, desde B50, `rate_limit_default_por_dominio`
+(peticiones máximas por segundo que hereda todo origen sin `cortesia.rate_limit` propio; la
+composición la inyecta en la `CortesiaPorDominio` compartida por los conectores).
 
 Desde B23 también posee los **catálogos i18n** (NFR2): `i18n/es.py` e `i18n/en.py` son
 diccionarios plano clave→texto con exactamente las mismas claves; `i18n.texto(idioma, clave)`
@@ -53,7 +55,7 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
 | Papel | Ficheros |
 |---|---|
 | Fachada (`__all__`) | `__init__.py` |
-| Tipos, lectura y validación de límites | `limites.py` (`ErrorConfiguracion`, `LimitesFrecuencia`, `entero_positivo`, `frecuencia_canonica`, `leer_*`, `validar_intervalo_frecuencia`) |
+| Tipos, lectura y validación de límites | `limites.py` (`ErrorConfiguracion`, `LimitesFrecuencia`, `entero_positivo`, `numero_positivo`, `frecuencia_canonica`, `leer_*`, `validar_intervalo_frecuencia`) |
 | Catálogos i18n (B23) | `i18n/es.py`, `i18n/en.py` (`TEXTOS`), `i18n/__init__.py` (`texto`, `catalogo`, `resolver_idioma`, `ErrorTextoNoTraducido`, `IDIOMA_POR_DEFECTO`, `IDIOMAS_DISPONIBLES`) |
 | Credenciales cifradas (B25) | `secretos.py` (`VARIABLE_CLAVE_CIFRADO`, `VERSION_FORMATO`, `ErrorSecretos`, `ErrorClaveCifrados`, `ErrorCredencial`, `generar_clave`, `leer_clave_cifrados`, `cifrar_credenciales`, `descifrar_credenciales`) |
 
@@ -88,6 +90,10 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
   nombrando las dos claves. CONFIRMADO EN CÓDIGO (`limites.py` `validar_intervalo_frecuencia`,
   `leer_limites_frecuencia`), CONFIRMADO POR PRUEBA (P09: extremos exactos aceptados, un segundo
   fuera rechazado).
+- **Un límite con unidades no enteras usa su propio validador:** `numero_positivo` admite
+  enteros y decimales canónicos (p. ej. `rate_limit_default_por_dominio` en peticiones/segundo,
+  "0.5") y rechaza booleanos, cero, negativos, NaN/Infinity y texto no canónico nombrando la
+  clave y su unidad. CONFIRMADO EN CÓDIGO (`limites.py`), CONFIRMADO POR PRUEBA (P09, B50).
 - **Sin valores por defecto ni en duro:** una clave ausente o mal formada es `ErrorConfiguracion`
   (subclase de `ValueError`) que nombra la clave; quien llama decide si eso detiene el arranque o
   descarta el origen (así lo hace el programador, SUB-nucleo). CONFIRMADO EN CÓDIGO
