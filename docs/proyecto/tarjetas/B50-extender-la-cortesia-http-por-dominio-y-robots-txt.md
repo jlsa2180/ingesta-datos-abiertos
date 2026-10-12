@@ -56,6 +56,51 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Opus 5.5   Modo: completa   Commit/rama revisada: db873cd (feat/B50-cortesia-http-robots; diff main...HEAD: e01c054 + db873cd)
+Verificación: make verificar test → verde (0 errores, 5 avisos ajenos a B50: diarios sin fin-dia,
+  rama B37 sin integrar, ramas integradas; ATLAS: OK; gitleaks sin secretos; 878 passed, cobertura
+  total 98 %, _cortesia.py 100 %). Reproduce lo que afirma §Notas (878 pruebas, verde).
+Criterios de la tarjeta: cumplidos
+  1. CortesiaPorDominio (src/ingesta/fuentes/_cortesia.py) única por proceso desde la composición
+     (despachador y programador comparten la misma instancia); json_api por página, archivo por
+     descarga, ckan en resolución (package_show), descarga delegada (misma instancia pasada a la
+     FuenteArchivo interna, la vista lleva origen.cortesia → mismo rate_limit) y descubrimiento
+     (global), tabla_html en robots y página. Turno reservado bajo cerrojo antes de dormir; la espera
+     ocurre fuera del cerrojo. Reloj y espera inyectables; prueba con dos hilos reales y reloj falso.
+  2. tabla_html conserva _respetar_robots antes de la página (pruebas B12 de denegación, 404 y otros
+     estados intactas y en verde); json_api y archivo prueban que no piden robots.txt; ningún
+     conector añade peticiones a dominios ajenos.
+  3. Global leído con leer_rate_limit_por_dominio/numero_positivo desde Configuracion, sembrado solo
+     si falta (instalaciones existentes también lo reciben); declarado validado antes del primer
+     HTTP, ahora rechaza NaN/infinito; mensajes con clave y valor, sin credenciales. Sin constantes
+     de política en duro en el diff (solo 1.0/vigente y comparaciones con 0).
+  4. P14 en los cuatro test de integración (dominios compartidos, otro dominio, concurrencia,
+     herencia y precedencia, robots permitido/denegado/ausente, cliente y reloj falsos); P08 y P09
+     en verde (P09 añade cambio del global con reinicio).
+  No-objetivos: sin reintentos ni backoff (B51), sin saltar robots, sin red real (respx/espías).
+  hoja_de → _celdas_archivo: cuerpo idéntico (mismo texto de error una vez concatenado), sin
+  import circular (_config_archivo no importa _celdas_archivo); pruebas XLSX en verde.
+Checklist de lineamientos: ✓ 1-8 (2 y 4 con hallazgos menores)
+Hallazgos:
+  1. (menor) dominio_de usa urlsplit(url).netloc en bruto: "DATOS.ejemplo.es", "datos.ejemplo.es:443"
+     y "user@datos.ejemplo.es" cuentan como dominios distintos de "datos.ejemplo.es" y no comparten
+     turno (json_api, archivo y ckan no rechazan userinfo en la URL; una URL de recurso CKAN puede
+     venir con otra capitalización o puerto explícito). Heredado de B12 (no es regresión) y sin
+     exposición: la clave solo vive en memoria. Recomendado: normalizar a hostname en minúsculas +
+     puerto efectivo (sin userinfo) y una prueba. No verificado con script: el sandbox denegó
+     `uv run python` ad hoc; deducido del código.
+  2. (menor) FuenteTablaHtml acepta a la vez `cortesia` y `reloj`/`espera`; con cortesía inyectada
+     el par se ignora en silencio (tabla_html.py:111). Documentar en el docstring o rechazar la
+     combinación.
+  3. (menor) docs/proyecto/plan-pruebas.md sigue con P14 en «pendiente»; si el cambio de estado no
+     corresponde a la revisión de fase (F02), actualizarlo aquí. Nota para el Coordinador.
+  4. (menor, nota para el Coordinador/B51) Con el global sembrado a "1", cada ingesta de tabla_html
+     espera ~1 s entre robots y página y cada página de json_api ~1 s: comportamiento correcto y
+     documentado en §Cambios, pero conviene que el PO lo conozca antes de publicar.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
