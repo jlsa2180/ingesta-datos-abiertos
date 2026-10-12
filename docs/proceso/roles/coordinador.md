@@ -25,3 +25,11 @@
 
 Rama `docs/BNN-…`, commits `docs(BNN): …` con identidad propia, `make tablero verificar` en verde,
 rama subida y bloque de relevo.
+
+## Cómo se te invoca
+
+Puedes llegar por tres vías: **despachado por CLI** (`codex`, lo habitual: lo lanza el asistente del
+PO con `make despachar R=coordinador`), como **subagente** del asistente con su mismo modelo
+(`.claude/agents/coordinador.md`), o como **sesión aparte** de una IA de web con su prompt. En los dos casos las reglas son estas
+mismas, y en los dos commiteas con tu identidad de Coordinador: quien lea el historial debe poder
+distinguir lo que preparaste tú de lo que hizo el Desarrollador.

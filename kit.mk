@@ -1,7 +1,7 @@
 # Comandos del KIT (gestionado: `make actualizar-kit` lo sobrescribe; no lo edites aquí).
 PY ?= python3
 SEG = $(PY) scripts/seguimiento.py
-.PHONY: panel verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release fe-erratas cierre-fase \
+.PHONY: panel despachar ramas verificar tablero estado metricas ids tarjeta adr inicio-dia fin-dia release fe-erratas cierre-fase \
         respaldo probar-restauracion atlas atlas-check atlas-cambios ganchos ganchos-estado \
         actualizar-kit registrar-kit version-kit github-activar github-configurar github-estado
 
@@ -54,6 +54,10 @@ fe-erratas: ## Corrige las notas de una versión ya etiquetada: make fe-erratas 
 cierre-fase: ## Cierra fase: make cierre-fase F=F01 (histórico, mapa de cambios, métricas, borrador de acta)
 	$(SEG) cierre-fase $(F)
 
+# --- Ramas ---
+ramas: ## Ramas vivas frente a integradas: make ramas [LIMPIAR=1] (solo borra las integradas, en local)
+	$(SEG) ramas $(if $(LIMPIAR),--limpiar)
+
 # --- Respaldo ---
 respaldo: ## Empuja todas las ramas y tags a los remotos de respaldo
 	$(SEG) respaldo
@@ -70,6 +74,11 @@ atlas-check: ## Comprobaciones del atlas (incluidas en verificar)
 
 atlas-cambios: ## Rutas cambiadas respecto a main, agrupadas por subsistema
 	$(PY) scripts/atlas.py --cambios $(or $(REF),origin/main)
+
+# --- Despacho a los otros roles de IA ---
+despachar: ## Envía un mensaje a un rol: make despachar R=rol P=fichero MODELO=... [MODO=completa|grande] [SIMULAR=1]
+	$(PY) scripts/despachar.py $(R) $(P) $(if $(MODO),--modo "$(MODO)") \
+	  $(if $(SIMULAR),--simular) $(if $(MODELO),--modelo "$(MODELO)")
 
 # --- Ganchos de git (valen para cualquier agente o editor) ---
 ganchos: ## Activa los ganchos de git de este clon (commit-msg, pre-commit, pre-push)
