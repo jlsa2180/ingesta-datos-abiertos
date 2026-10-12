@@ -1,6 +1,6 @@
 # B14 — Estudiar changedetection.io antes del monitor de salud
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: docs
 FASE: F02
 PRIORIDAD: 10
@@ -10,10 +10,10 @@ RESPONSABLE: Coordinador + Desarrollador
 MODELO: GLM 5.3 Flash (IA, agente Desarrollador)
 CREADA: 2026-09-18
 INICIO: 2026-10-03
-CIERRE: —
+CIERRE: 2026-10-11
 RAMA: —
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-11
 VERSION: —
 
 <!--
