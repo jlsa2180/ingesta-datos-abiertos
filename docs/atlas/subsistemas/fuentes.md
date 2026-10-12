@@ -34,14 +34,20 @@ spans ni tablas anidadas) y el mapeo casa cabeceras visibles normalizadas renomb
 técnicos, con celda vacía como nulo y sin inferencia de tipos. Desde B50 los cuatro conectores HTTP
 comparten la cortesía por dominio (`_cortesia.py`): cada petición espera su turno según el
 `cortesia.rate_limit` del origen o el global `rate_limit_default_por_dominio` heredado de
-`Configuracion`, incluso con orígenes concurrentes del mismo dominio.
+`Configuracion`, incluso con orígenes concurrentes del mismo dominio. Desde B51 existe también
+la política común de reintentos acotados (`_reintentos.py`): clasifica los fallos transitorios
+(timeout, conexión y HTTP 429/5xx), resuelve los intentos adicionales (`cortesia.reintentos`
+del origen sobre el global `reintentos_default`; cero válido) y calcula la espera —backoff
+acotado por tope y presupuesto total, o un `Retry-After` válido en 429/503—, reservando turno
+en cada intento; los conectores todavía no la usan (integración en B56, FUTURO NO IMPLEMENTADO).
 
 **No hace:** ninguna persistencia ni SQL (escribe `almacenamiento`); el mapeo se entrega al
 catálogo por el puerto `PuertoRutasExtraccion` inyectado — crear lo que falta y actualizar
 solo `ruta_extraccion` de lo existente, con el contexto de auditoría que aporta el
-llamador—; programación (B22); reintentos, POST ni autenticación (no-objetivos de B09/B13/B10,
-F02); el límite de tamaño no se consulta aquí: llega inyectado al construir el conector;
-conector socrata (tarjeta B11).
+llamador—; programación (B22); reintentos en los conectores (la política común vive en
+`_reintentos.py` desde B51 y se integra en B56), POST ni autenticación (no-objetivos de
+B09/B13/B10, F02); el límite de tamaño no se consulta aquí: llega inyectado al construir el
+conector; conector socrata (tarjeta B11).
 
 ## Ficheros por papel
 
@@ -55,6 +61,7 @@ Detalle completo: `awk -F '\t' '$2=="fuentes"' docs/atlas/generado/ARCHIVOS.tsv`
 | Conector ckan | `ckan.py` (`FuenteCkan`, descubrimiento `package_search`, resolución `package_show` por ids estables, delegación en FuenteArchivo) |
 | Conector tabla_html | `tabla_html.py` (`FuenteTablaHtml`, robots.txt del origen, cortesía por dominio, límites de descarga y entrega del mapeo) |
 | Cortesía compartida (privado) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`: turnos por dominio con reloj/espera inyectables y global heredado, seguros para hilos) |
+| Política de reintentos (privado, B51) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`: fallos transitorios, intentos adicionales del origen sobre el global y backoff acotado por tope y presupuesto con `Retry-After` válido en 429/503, turno en cada intento; sin integrar aún, B56) |
 | Tabla sencilla (privado) | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`: selector único, estructura válida y texto normalizado sobre el árbol de selectolax) |
 | Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_config_tabla_html.py` (`ErrorRobots`, `validar_configuracion` de tabla_html, protocolo `OrigenTablaHtml`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
 | Robots.txt (privado) | `_robots.py` (`url_robots`, `reglas_de`, `permite`: subconjunto mínimo de RFC 9309) |
@@ -88,6 +95,7 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 | Cambiar la evaluación de robots.txt | `_robots.py` (`reglas_de`, `permite`, `url_robots`), `tabla_html.py` (`_respetar_robots`, `_descargar_robots`) | test_tabla_html (permitido/denegado/ausente, grupo específico sobre comodín, patrón más largo y anclas, User-Agent en ambas peticiones) | CONTRACT-tabla-html-declarativa | peticiones contra la voluntad del sitio; bloqueos por robots mal evaluado |
 | Cambiar los límites y la cortesía de tabla_html | `tabla_html.py` (`_bytes_de`, `_esperar_turno`, `FuenteTablaHtml.__init__`) | test_tabla_html (Content-Length excesivo, chunks sin cabecera, límite justo, timeout con cliente inyectado, rate limit con reloj falso y por dominio) | CONTRACT-tabla-html-declarativa | descargas incontroladas o rachas de peticiones al mismo dominio |
 | Cambiar la cortesía por dominio compartida (B50) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`), `json_api.py` (`_pagina`), `archivo.py` (`_descargar`), `ckan.py` (`_accion`, delegación), `tabla_html.py` (`_esperar_turno`), `composicion.py` (`construir_fuente`) | test_json_api/test_archivo/test_ckan/test_tabla_html (dominios compartidos, concurrencia, herencia del global, declarado sobre global, sin robots ajenos), test_configuracion (la clave) | CONTRACT-tabla-html-declarativa, NFR6 | rachas al mismo dominio entre conectores o hilos; un valor de política en duro |
+| Cambiar la política de reintentos (B51) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`), `_config.py` (`ErrorHttp`: `estado`, `retry_after`), la fachada de `fuentes` | test_cortesia (transitorios, reintentos del origen, Retry-After, tope, presupuesto, validación antes del primer HTTP), test_configuracion (las claves) | NFR6, R2 | reintentar fallos no transitorios; esperas sin acotar; un `Retry-After` abusivo; valores en duro |
 | Cambiar el parseo y la entrega de tabla_html | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`), `tabla_html.py` (`_entregar_campos`), `_config_tabla_html.py` (`ErrorRobots`) | test_tabla_html (selector cero/múltiple/no-table, cabeceras vacías/duplicadas, filas irregulares, spans, anidadas, mapeo huérfano sin catálogo, entrega con contexto), e2e test_ingesta_tabla_html | CONTRACT-tabla-html-declarativa, INTF-catalogo-rutas-extraccion | tablas complejas parseadas mal; altas a medias o mapeo desfasado |
 | Añadir un conector (socrata…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
 

@@ -12,6 +12,10 @@ CLAVE_FRECUENCIA_MAXIMA = "frecuencia_maxima"
 CLAVE_TAMANO_MAXIMO_FUENTE = "tamano_maximo_fuente"
 CLAVE_MISFIRE_GRACIA = "misfire_gracia_segundos"
 CLAVE_RATE_LIMIT_POR_DOMINIO = "rate_limit_default_por_dominio"
+CLAVE_REINTENTOS_DEFECTO = "reintentos_default"
+CLAVE_REINTENTO_BASE = "reintento_base_segundos"
+CLAVE_REINTENTO_TOPE = "reintento_tope_segundos"
+CLAVE_REINTENTO_PRESUPUESTO = "reintento_presupuesto_segundos"
 
 # El intervalo canónico es texto decimal ASCII: sin signo, sin decimales, sin espacios
 # (un "3600.0" o un " 60 " no son canónicos).
@@ -26,29 +30,48 @@ class ErrorConfiguracion(ValueError):
     """Un límite o umbral de Configuracion falta o no vale; el mensaje nombra la clave."""
 
 
-def entero_positivo(clave: str, valor: object) -> int:
-    """Convierte un valor canónico (entero positivo, texto decimal) a entero de dominio.
+def _entero_canonico(clave: str, valor: object) -> int:
+    """El entero canónico (propio o texto decimal) de ``valor``; sin acotar el signo.
 
-    Rechaza ausentes, booleanos, decimales, cero, negativos y texto no decimal con un
-    error que nombra la clave (criterio 1 de B22). ``bool`` se comprueba antes que
-    ``int`` porque en Python ``True`` es un entero.
+    Rechaza ausentes, booleanos, decimales y texto no decimal con un error que nombra
+    la clave. ``bool`` se comprueba antes que ``int`` porque en Python ``True`` es un
+    entero.
     """
     if valor is None:
         raise ErrorConfiguracion(f"{clave}: falta en Configuracion (NFR6: nada en duro)")
     if isinstance(valor, bool):
-        raise ErrorConfiguracion(f"{clave}: un booleano no es un entero positivo: {valor!r}")
+        raise ErrorConfiguracion(f"{clave}: un booleano no es un entero: {valor!r}")
     if isinstance(valor, float):
         raise ErrorConfiguracion(f"{clave}: no se admiten decimales, solo enteros: {valor!r}")
     if isinstance(valor, int):
-        entero = valor
-    elif isinstance(valor, str) and _DECIMAL.fullmatch(valor):
-        entero = int(valor)
-    else:
-        raise ErrorConfiguracion(
-            f"{clave}: se esperaba un entero positivo (texto decimal), no {valor!r}"
-        )
+        return valor
+    if isinstance(valor, str) and _DECIMAL.fullmatch(valor):
+        return int(valor)
+    raise ErrorConfiguracion(f"{clave}: se esperaba un entero (texto decimal), no {valor!r}")
+
+
+def entero_positivo(clave: str, valor: object) -> int:
+    """Convierte un valor canónico (entero positivo, texto decimal) a entero de dominio.
+
+    Rechaza ausentes, booleanos, decimales, cero, negativos y texto no decimal con un
+    error que nombra la clave (criterio 1 de B22).
+    """
+    entero = _entero_canonico(clave, valor)
     if entero <= 0:
         raise ErrorConfiguracion(f"{clave}: debe ser un entero positivo, no {entero}")
+    return entero
+
+
+def entero_no_negativo(clave: str, valor: object) -> int:
+    """Convierte un valor canónico a entero de dominio admitiendo el cero.
+
+    Para recuentos donde cero expresa «ninguno» (p. ej. ``reintentos_default``, B51:
+    cero reintentos adicionales). Mismos rechazos que ``entero_positivo`` salvo el
+    cero, que es válido; los negativos siguen fuera.
+    """
+    entero = _entero_canonico(clave, valor)
+    if entero < 0:
+        raise ErrorConfiguracion(f"{clave}: no puede ser negativo, no {entero}")
     return entero
 
 
@@ -148,3 +171,34 @@ def leer_rate_limit_por_dominio(leer_clave: Callable[[str], object]) -> float:
     mal formada es un error que la nombra.
     """
     return numero_positivo(CLAVE_RATE_LIMIT_POR_DOMINIO, leer_clave(CLAVE_RATE_LIMIT_POR_DOMINIO))
+
+
+def leer_reintentos_defecto(leer_clave: Callable[[str], object]) -> int:
+    """Los reintentos ADICIONALES que hereda todo origen sin ``cortesia.reintentos`` (B51).
+
+    Cero es válido (no se reintenta); una clave ausente o mal formada es un error que
+    la nombra (NFR6).
+    """
+    return entero_no_negativo(CLAVE_REINTENTOS_DEFECTO, leer_clave(CLAVE_REINTENTOS_DEFECTO))
+
+
+def leer_reintento_base(leer_clave: Callable[[str], object]) -> float:
+    """La base del backoff exponencial entre reintentos, en segundos (B51, NFR6).
+
+    El primer reintento espera la base, el siguiente el doble, y así hasta el tope.
+    """
+    return numero_positivo(CLAVE_REINTENTO_BASE, leer_clave(CLAVE_REINTENTO_BASE))
+
+
+def leer_reintento_tope(leer_clave: Callable[[str], object]) -> float:
+    """El tope de cualquier espera de reintento (backoff o Retry-After), en segundos (B51)."""
+    return numero_positivo(CLAVE_REINTENTO_TOPE, leer_clave(CLAVE_REINTENTO_TOPE))
+
+
+def leer_reintento_presupuesto(leer_clave: Callable[[str], object]) -> float:
+    """El presupuesto total de esperas de reintento de una petición, en segundos (B51).
+
+    Acota la suma del backoff y los ``Retry-After`` de un mismo intento lógico: no
+    incluye las esperas de cortesía (esas las gobierna el rate limit de B50).
+    """
+    return numero_positivo(CLAVE_REINTENTO_PRESUPUESTO, leer_clave(CLAVE_REINTENTO_PRESUPUESTO))

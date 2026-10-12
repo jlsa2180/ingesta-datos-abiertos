@@ -17,9 +17,15 @@ Convierte los valores de `Configuracion` (texto en el plano de control) en tipos
 validados y rechaza lo que no vale **nombrando la clave** del error. Las claves que lee hoy:
 `frecuencia_minima`, `frecuencia_maxima` (segundos, límites inclusivos de programación),
 `tamano_maximo_fuente` (bytes, límite de los conectores de archivo), `misfire_gracia_segundos`
-(margen de retraso tolerado por el scheduler) y, desde B50, `rate_limit_default_por_dominio`
+(margen de retraso tolerado por el scheduler), desde B50 `rate_limit_default_por_dominio`
 (peticiones máximas por segundo que hereda todo origen sin `cortesia.rate_limit` propio; la
-composición la inyecta en la `CortesiaPorDominio` compartida por los conectores).
+composición la inyecta en la `CortesiaPorDominio` compartida por los conectores) y, desde B51,
+las de la política común de reintentos: `reintentos_default` (intentos ADICIONALES que hereda
+todo origen sin `cortesia.reintentos` propio; cero es válido) y `reintento_base_segundos`,
+`reintento_tope_segundos` y `reintento_presupuesto_segundos` (base, tope y presupuesto total
+del backoff, en segundos). Las consume la política de reintentos de `fuentes`
+(`_reintentos.py`); su integración en la composición y los conectores es B56 (FUTURO, NO
+IMPLEMENTADO).
 
 Desde B23 también posee los **catálogos i18n** (NFR2): `i18n/es.py` e `i18n/en.py` son
 diccionarios plano clave→texto con exactamente las mismas claves; `i18n.texto(idioma, clave)`
@@ -55,7 +61,7 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
 | Papel | Ficheros |
 |---|---|
 | Fachada (`__all__`) | `__init__.py` |
-| Tipos, lectura y validación de límites | `limites.py` (`ErrorConfiguracion`, `LimitesFrecuencia`, `entero_positivo`, `numero_positivo`, `frecuencia_canonica`, `leer_*`, `validar_intervalo_frecuencia`) |
+| Tipos, lectura y validación de límites | `limites.py` (`ErrorConfiguracion`, `LimitesFrecuencia`, `entero_positivo`, `entero_no_negativo`, `numero_positivo`, `frecuencia_canonica`, `leer_*`, `validar_intervalo_frecuencia`) |
 | Catálogos i18n (B23) | `i18n/es.py`, `i18n/en.py` (`TEXTOS`), `i18n/__init__.py` (`texto`, `catalogo`, `resolver_idioma`, `ErrorTextoNoTraducido`, `IDIOMA_POR_DEFECTO`, `IDIOMAS_DISPONIBLES`) |
 | Credenciales cifradas (B25) | `secretos.py` (`VARIABLE_CLAVE_CIFRADO`, `VERSION_FORMATO`, `ErrorSecretos`, `ErrorClaveCifrados`, `ErrorCredencial`, `generar_clave`, `leer_clave_cifrados`, `cifrar_credenciales`, `descifrar_credenciales`) |
 
@@ -94,6 +100,12 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
   enteros y decimales canónicos (p. ej. `rate_limit_default_por_dominio` en peticiones/segundo,
   "0.5") y rechaza booleanos, cero, negativos, NaN/Infinity y texto no canónico nombrando la
   clave y su unidad. CONFIRMADO EN CÓDIGO (`limites.py`), CONFIRMADO POR PRUEBA (P09, B50).
+- **Cero válido solo donde el dominio lo dice (B51):** los recuentos cuyo cero significa
+  «ninguno» (`reintentos_default`: cero reintentos adicionales) usan `entero_no_negativo`;
+  mismos rechazos que `entero_positivo` (booleanos, decimales, negativos, no canónico) salvo
+  el cero. Las duraciones del backoff (`reintento_base_segundos`, `reintento_tope_segundos`,
+  `reintento_presupuesto_segundos`) son `numero_positivo` en segundos. CONFIRMADO EN CÓDIGO
+  (`limites.py`), CONFIRMADO POR PRUEBA (test_configuracion.py, B51).
 - **Sin valores por defecto ni en duro:** una clave ausente o mal formada es `ErrorConfiguracion`
   (subclase de `ValueError`) que nombra la clave; quien llama decide si eso detiene el arranque o
   descarta el origen (así lo hace el programador, SUB-nucleo). CONFIRMADO EN CÓDIGO
