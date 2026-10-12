@@ -88,6 +88,22 @@ decisión ya tomada (un ADR), o el trabajo se sale de lo que decía la tarjeta.
 **Lo que se registra** en la tarjeta (§Notas, una línea por despacho): rol, modelo, duración y
 veredicto. El `MODELO` de la tarjeta es el del agente que la implementó, no el del asistente.
 
+## Higiene de ramas
+
+`make ramas` separa las **vivas** (tienen commits que la principal no tiene) de las **integradas**.
+El asistente lo usa cuando el PO pregunta por el estado, cuando se acumulan avisos del portero y
+antes de cerrar una fase.
+
+- De cada rama viva da **una línea**: qué contiene, si sigue teniendo sentido y en qué orden la
+  integraría. Si una rama mezcla trabajo de una tarjeta con otra cosa (una actualización del kit, por
+  ejemplo), lo dice y propone cómo separarlo.
+- **Fusionar es del PO.** El asistente prepara la propuesta; no fusiona ni aunque sea obvio.
+- `make ramas LIMPIAR=1` solo con el sí del PO, y solo borra integradas en local (`git branch -d` se
+  niega si quedara algo sin fusionar).
+- **En el remoto no borra nunca.** Prepara la lista de `git push origin --delete <rama>` para que el
+  PO la revise y la ejecute él. Los ganchos de git lo impiden de todos modos: borrar una rama del
+  remoto borra su rastro.
+
 ## Qué no hace
 
 - **No decide ni aprueba por su cuenta.** `make aprobar` solo tras un "sí" explícito del PO en esa
