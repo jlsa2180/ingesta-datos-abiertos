@@ -12,6 +12,7 @@ import httpx
 from ._config import (
     ErrorConfiguracion,
     ErrorRespuesta,
+    _rate_limit_de,
     _rechazar_claves_desconocidas,
     _timeout_de,
 )
@@ -64,6 +65,7 @@ class ConfiguracionCkan:
     resource_id: str
     archivo: dict[str, Any]
     timeout: httpx.Timeout | None = None
+    rate_limit: float | None = None  # peticiones máximas por segundo, por dominio
 
 
 class OrigenCkan(Protocol):
@@ -115,6 +117,7 @@ def validar_configuracion(origen: OrigenCkan) -> ConfiguracionCkan:
         resource_id=_id_de(declarada, "resource_id"),
         archivo=_archivo_de(declarada),
         timeout=_timeout_de(origen),
+        rate_limit=_rate_limit_de(origen),
     )
 
 

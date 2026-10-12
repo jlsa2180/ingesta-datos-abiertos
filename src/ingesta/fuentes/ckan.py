@@ -23,6 +23,7 @@ from ._config_ckan import (
     validar_configuracion,
     validar_descubrimiento,
 )
+from ._cortesia import CortesiaPorDominio
 from ._sobre_ckan import (
     ACCION_BUSCAR,
     ACCION_MOSTRAR,
@@ -46,13 +47,17 @@ class FuenteCkan:
     """Conector de portales CKAN con descubrimiento y selección por id (B10).
 
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo
-    importa). Cliente HTTP, puerto del catálogo y límite ``tamano_maximo_fuente``
-    se inyectan al construir y viajan juntos a la ``FuenteArchivo`` interna, que
-    asume toda la descarga y el parseo (streaming, límites, normalización y
-    entrega auditada del mapeo): aquí solo se descubre y se resuelve. El
-    ``timeout`` de cortesía de la búsqueda se inyecta al construir (sin origen
-    que lo declare); la resolución y la descarga usan el ``cortesia.timeout``
-    del origen, igual que B09/B13.
+    importa). Cliente HTTP, puerto del catálogo, cortesía por dominio y límite
+    ``tamano_maximo_fuente`` se inyectan al construir y viajan juntos a la
+    ``FuenteArchivo`` interna, que asume toda la descarga y el parseo (streaming,
+    límites, normalización y entrega auditada del mapeo): aquí solo se descubre y
+    se resuelve. El ``timeout`` de cortesía de la búsqueda se inyecta al construir
+    (sin origen que lo declare); la resolución y la descarga usan el
+    ``cortesia.timeout`` del origen, igual que B09/B13. La cortesía por dominio
+    (B50) espacia la resolución y cada descarga: el rate limit del origen manda,
+    sin él hereda el global que viaja en la ``CortesiaPorDominio`` compartida, y
+    la descarga puede caer en un dominio distinto del portal (cada uno con su
+    turno propio).
 
     - ``descubrir`` recibe la URL base del portal (http/https, SIN el endpoint
       ``/api/3/action``), una consulta no vacía y un límite entero positivo, y
@@ -76,7 +81,11 @@ class FuenteCkan:
         motivacion: str = "",
         origen_cambio: str = "sistema",
         timeout: httpx.Timeout | None = None,
+        cortesia: CortesiaPorDominio | None = None,
     ) -> None:
+        # la MISMA cortesía gobierna la resolución y la descarga delegada: los
+        # turnos por dominio (y el global heredado) viajan con el objeto compartido
+        self._cortesia = cortesia or CortesiaPorDominio()
         # el límite y el contexto de auditoría los valida FuenteArchivo al
         # construirse: un solo criterio para ambos conectores (el mismo que B13)
         self._archivo = FuenteArchivo(
@@ -86,6 +95,7 @@ class FuenteCkan:
             actor=actor,
             motivacion=motivacion,
             origen_cambio=origen_cambio,
+            cortesia=self._cortesia,
         )
         self._cliente = cliente
         self._timeout = timeout
@@ -108,6 +118,7 @@ class FuenteCkan:
             ACCION_BUSCAR,
             {"q": config.consulta, "rows": config.limite},
             config.timeout,
+            None,  # sin origen que declare rate limit: hereda el global de la cortesía
         )
         return datasets_de(documento)
 
@@ -141,6 +152,7 @@ class FuenteCkan:
             ACCION_MOSTRAR,
             {"id": config.dataset_id},
             config.timeout,
+            config.rate_limit,
         )
         resultado = sobre_de(documento, ACCION_MOSTRAR)
         if resultado.get("id") != config.dataset_id:
@@ -175,16 +187,20 @@ class FuenteCkan:
         accion: str,
         parametros: dict[str, str | int],
         timeout: httpx.Timeout | None,
+        rate_limit: float | None,
     ) -> Any:
         """Ejecuta una acción de la API de CKAN y devuelve el documento JSON.
 
         Construye ``GET <base>/api/3/action/<accion>`` con los parámetros dados.
-        Los fallos de red, HTTP no 2xx y JSON malformado se traducen a la
-        jerarquía de errores de ``fuentes`` sin incluir el cuerpo completo.
+        La petición espera su turno de cortesía por dominio (el rate limit del
+        origen, o el global heredado). Los fallos de red, HTTP no 2xx y JSON
+        malformado se traducen a la jerarquía de errores de ``fuentes`` sin
+        incluir el cuerpo completo.
         """
         cliente_propio = self._cliente is None
         cliente = self._cliente or httpx.Client()
         url = f"{url_base}/api/3/action/{accion}"
+        self._cortesia.esperar_turno(url, rate_limit)
         extra = {"timeout": timeout} if timeout is not None else {}
         try:
             try:

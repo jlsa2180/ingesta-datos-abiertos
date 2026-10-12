@@ -156,13 +156,13 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 ### API-config-limites
 
 - ID: API-config-limites
-- RUTA: src/ingesta/config/limites.py:24
+- RUTA: src/ingesta/config/limites.py:29
 - ESTADO: experimental
-- FIRMA: `entero_positivo(clave, valor) -> int`, `frecuencia_canonica(clave, valor) -> str`, `leer_limites_frecuencia(leer_clave) -> LimitesFrecuencia`, `validar_intervalo_frecuencia(intervalo, limites)`, `leer_tamano_maximo_fuente(leer_clave) -> int`, `leer_misfire_gracia(leer_clave) -> int`; tipos: `ErrorConfiguracion(ValueError)`, `LimitesFrecuencia` (congelado); claves: `CLAVE_FRECUENCIA_MINIMA`, `CLAVE_FRECUENCIA_MAXIMA`, `CLAVE_TAMANO_MAXIMO_FUENTE`, `CLAVE_MISFIRE_GRACIA`
+- FIRMA: `entero_positivo(clave, valor) -> int`, `numero_positivo(clave, valor) -> float`, `frecuencia_canonica(clave, valor) -> str`, `leer_limites_frecuencia(leer_clave) -> LimitesFrecuencia`, `validar_intervalo_frecuencia(intervalo, limites)`, `leer_tamano_maximo_fuente(leer_clave) -> int`, `leer_misfire_gracia(leer_clave) -> int`, `leer_rate_limit_por_dominio(leer_clave) -> float`; tipos: `ErrorConfiguracion(ValueError)`, `LimitesFrecuencia` (congelado); claves: `CLAVE_FRECUENCIA_MINIMA`, `CLAVE_FRECUENCIA_MAXIMA`, `CLAVE_TAMANO_MAXIMO_FUENTE`, `CLAVE_MISFIRE_GRACIA`, `CLAVE_RATE_LIMIT_POR_DOMINIO`
 - PROPOSITO: convertir los valores de la entidad `Configuracion` en tipos de dominio validados (NFR6: nada en duro), rechazando lo no válido con errores que nombran la clave.
-- ENTRADAS / SALIDAS: un lector de claves inyectable (p. ej. `Repositorio.configuracion`) y valores crudos; enteros de dominio y errores `ErrorConfiguracion`.
-- PRECONDICIONES: las claves leídas existen y están en forma canónica (entero positivo en texto decimal para segundos; `tamano_maximo_fuente` en bytes).
-- ERRORES: `ErrorConfiguracion` nombrando la clave para ausentes, booleanos, decimales, cero, negativos, texto no decimal y `frecuencia_minima > frecuencia_maxima`.
+- ENTRADAS / SALIDAS: un lector de claves inyectable (p. ej. `Repositorio.configuracion`) y valores crudos; enteros y números de dominio y errores `ErrorConfiguracion`.
+- PRECONDICIONES: las claves leídas existen y están en forma canónica (entero positivo en texto decimal para segundos; número positivo para `rate_limit_default_por_dominio`, en peticiones/segundo; `tamano_maximo_fuente` en bytes).
+- ERRORES: `ErrorConfiguracion` nombrando la clave para ausentes, booleanos, cero, negativos, texto no canónico, no finitos y `frecuencia_minima > frecuencia_maxima`.
 - EFECTOS: ninguno (funciones puras sobre el lector inyectado).
 - USADO-POR: nucleo/programador (límites de programación y gracia de vencidos); el `tamano_maximo_fuente` llega inyectado a `FuenteArchivo` (B13) compuesto desde aquí.
 - PROBADO-POR: tests/unit/test_configuracion.py (P09: cambiar un valor cambia la aceptación y el límite inyectado sin tocar código)
@@ -179,7 +179,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ESTADO: produccion
 - FIRMA: `Fuente` (Protocol): `leer(origen: OrigenRegistro) -> Iterable[Mapping[str, object]]`
 - PROPOSITO: lo que nucleo le pide a un conector: recorrer las filas crudas de un origen, sin persistir nada.
-- IMPLEMENTACIONES: `FuenteJsonApi` (B09, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/json_api.py:36`), `FuenteArchivo` (B13, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/archivo.py:34`), `FuenteCkan` (B10, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/ckan.py:99`, delega en `FuenteArchivo` tras resolver el recurso en CKAN), `FuenteTablaHtml` (B12, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/tabla_html.py:33`, consulta el robots.txt del origen y aplica la cortesía antes de pedir el HTML); socrata (FUTURO, NO IMPLEMENTADO); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
+- IMPLEMENTACIONES: `FuenteJsonApi` (B09, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/json_api.py:37`), `FuenteArchivo` (B13, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/archivo.py:34`), `FuenteCkan` (B10, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/ckan.py:46`, delega en `FuenteArchivo` tras resolver el recurso en CKAN), `FuenteTablaHtml` (B12, CONFIRMADO EN CÓDIGO, `src/ingesta/fuentes/tabla_html.py:33`, consulta el robots.txt del origen y aplica la cortesía antes de pedir el HTML); desde B50 los cuatro comparten la cortesía por dominio (`CortesiaPorDominio` inyectada por la composición, `src/ingesta/fuentes/_cortesia.py`); socrata (FUTURO, NO IMPLEMENTADO); en pruebas, `FuenteFalsa` y `FuenteQueFalla`.
 - COMO-EXTENDER: implementar `leer` con la firma dada; al ser un protocolo estructural, los conectores no importan nucleo para satisfacerlo.
 - ENTRADAS / SALIDAS: el origen registrado; mapeos columna→valor JSON-serializables (nulos y tipos conservados por el conector).
 - ERRORES: cualquier excepción de la extracción la registra `ejecutar_ingesta` cerrando la ejecución en `error`; la fila que falte un campo de `Origen.clave` o traiga valores no serializables provoca ese camino.

@@ -11,11 +11,10 @@
 
 —
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B50](tarjetas/B50-extender-la-cortesia-http-por-dominio-y-robots-txt.md) | Extender la cortesía HTTP por dominio y robots.txt | funcionalidad | F02 | NFR5, NFR6, R2 | P14, P08, P09 | — | 2026-10-03 | — | — |  |
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | — | 2026-10-03 | — | — |  |
 
 ## Backlog (21)
@@ -44,11 +43,12 @@
 | [B55](tarjetas/B55-aceptar-f02-con-diez-fuentes-y-un-cambio-posterior.md) | Aceptar F02 con diez fuentes y un cambio posterior real | funcionalidad | F02 | CE2, R1, R2, R8 | P19, P11, P18 | — | 2026-10-03 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (1)
+## Hecho (2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B14](tarjetas/B14-estudiar-changedetection-io-antes-del-monitor-de-s.md) | Estudiar changedetection.io antes del monitor de salud | docs | F02 | CE2, R1 | — | GLM 5.3 Flash (IA, agente Desarrollador) | 2026-09-18 | 2026-10-03 | 2026-10-11 | ✓ |
+| [B50](tarjetas/B50-extender-la-cortesia-http-por-dominio-y-robots-txt.md) | Extender la cortesía HTTP por dominio y robots.txt | funcionalidad | F02 | NFR5, NFR6, R2 | P14, P08, P09 | GLM 5.3 Flash | 2026-10-03 | 2026-10-11 | 2026-10-12 | ✓ |
 
 ## Histórico
 

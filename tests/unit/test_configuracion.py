@@ -9,16 +9,19 @@ from httpx import Response
 from ingesta.config import (
     CLAVE_FRECUENCIA_MINIMA,
     CLAVE_MISFIRE_GRACIA,
+    CLAVE_RATE_LIMIT_POR_DOMINIO,
     CLAVE_TAMANO_MAXIMO_FUENTE,
     ErrorConfiguracion,
     entero_positivo,
     frecuencia_canonica,
     leer_limites_frecuencia,
     leer_misfire_gracia,
+    leer_rate_limit_por_dominio,
     leer_tamano_maximo_fuente,
+    numero_positivo,
     validar_intervalo_frecuencia,
 )
-from ingesta.fuentes import ErrorTamano, FuenteArchivo
+from ingesta.fuentes import CortesiaPorDominio, ErrorTamano, FuenteArchivo
 
 
 class ConfiguracionEnMemoria:
@@ -149,3 +152,98 @@ def test_misfire_gracia_se_lee_de_configuracion():
     assert leer_misfire_gracia(config) == 60
     with pytest.raises(ErrorConfiguracion, match=CLAVE_MISFIRE_GRACIA):
         leer_misfire_gracia(ConfiguracionEnMemoria())
+
+
+# -- rate_limit_default_por_dominio: la cortesía que heredan los orígenes (B50, P09)
+
+
+@pytest.mark.parametrize(
+    "valor, esperado",
+    [("1", 1.0), ("0.5", 0.5), (2, 2.0), (0.25, 0.25), ("10", 10.0)],
+)
+def test_acepta_el_rate_limit_entero_o_decimal_positivo(valor, esperado):
+    assert numero_positivo(CLAVE_RATE_LIMIT_POR_DOMINIO, valor) == esperado
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [
+        None,
+        True,
+        False,
+        0,
+        "0",
+        -1,
+        "-0.5",
+        0.0,
+        -0.25,
+        float("nan"),
+        float("inf"),
+        "1h",
+        "",
+        " 1",
+        "1.",
+        ".5",
+        "1e-3",
+        "٦٠",
+        [],
+    ],
+)
+def test_rechaza_un_rate_limit_ausente_no_canonico_o_no_positivo(valor):
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_RATE_LIMIT_POR_DOMINIO):
+        numero_positivo(CLAVE_RATE_LIMIT_POR_DOMINIO, valor)
+
+
+def test_leer_rate_limit_por_dominio_exige_la_clave_nominandola():
+    assert (
+        leer_rate_limit_por_dominio(ConfiguracionEnMemoria(rate_limit_default_por_dominio="2"))
+        == 2.0
+    )
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_RATE_LIMIT_POR_DOMINIO):
+        leer_rate_limit_por_dominio(ConfiguracionEnMemoria())
+
+
+def test_cambiar_el_rate_limit_global_cambia_la_espera_sin_tocar_codigo(respx_mock):
+    reloj = RelojCortesia()
+    config = ConfiguracionEnMemoria(rate_limit_default_por_dominio="2")
+
+    # como la composición: el global se lee UNA vez al construir la cortesía
+    cortesia = CortesiaPorDominio(
+        rate_limit_por_defecto=leer_rate_limit_por_dominio(config),
+        reloj=reloj.ahora,
+        espera=reloj.dormir,
+    )
+    fuente = FuenteArchivo(tamano_maximo_fuente=10_000, cortesia=cortesia)
+
+    assert len(descargar(respx_mock, fuente, 100)) == 1  # primer turno: sin espera
+    assert len(descargar(respx_mock, fuente, 100)) == 1  # mismo dominio: hereda el global
+    assert reloj.esperas == [0.5]
+
+    config.valores[CLAVE_RATE_LIMIT_POR_DOMINIO] = "1"  # solo cambia Configuracion
+    # al rearmar (reinicio), la cortesía nueva lee el valor vigente de la tabla
+    rearriba = FuenteArchivo(
+        tamano_maximo_fuente=10_000,
+        cortesia=CortesiaPorDominio(
+            rate_limit_por_defecto=leer_rate_limit_por_dominio(config),
+            reloj=reloj.ahora,
+            espera=reloj.dormir,
+        ),
+    )
+    assert len(descargar(respx_mock, rearriba, 100)) == 1  # reinicio: primer turno
+    assert len(descargar(respx_mock, rearriba, 100)) == 1
+    assert reloj.esperas == [0.5, 1.0]  # ahora el intervalo heredado es de 1 segundo
+
+
+class RelojCortesia:
+    """Monótono falso para la cortesía: dormir avanza el tiempo, sin demoras reales."""
+
+    def __init__(self) -> None:
+        self.momento = 0.0
+        self.esperas: list[float] = []
+
+    def ahora(self) -> float:
+        return self.momento
+
+    def dormir(self, segundos: float) -> None:
+        self.esperas.append(segundos)
+        self.momento += segundos

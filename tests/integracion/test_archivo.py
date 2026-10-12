@@ -16,6 +16,7 @@ from openpyxl import Workbook
 from ingesta.almacenamiento import OrigenRegistro
 from ingesta.fuentes import (
     MOTIVACION_AUTOMATICA,
+    CortesiaPorDominio,
     ErrorConfiguracion,
     ErrorDato,
     ErrorHttp,
@@ -700,3 +701,94 @@ def test_sin_cortesia_el_cliente_inyectado_conserva_su_timeout_propio():
     list(FuenteArchivo(tamano_maximo_fuente=LIMITE, cliente=cliente).leer(origen()))
 
     assert cliente.timeouts == [None]
+
+
+# -- cortesía HTTP por dominio compartida (B50, P14) ------------------------------
+
+
+OTRA_URL = "https://owid.test/muestras/otra.csv"
+URL_AJENA = "https://otros.test/datos.csv"
+
+
+class RelojCortesia:
+    """Monótono falso para la cortesía: dormir avanza el tiempo, sin demoras reales."""
+
+    def __init__(self) -> None:
+        self.momento = 0.0
+        self.esperas: list[float] = []
+
+    def ahora(self) -> float:
+        return self.momento
+
+    def dormir(self, segundos: float) -> None:
+        self.esperas.append(segundos)
+        self.momento += segundos
+
+
+def test_el_rate_limit_del_origen_espacia_cada_descarga_con_reloj_falso(respx_mock):
+    fichero(respx_mock, CSV_BYTES)
+    reloj = RelojCortesia()
+    conector = FuenteArchivo(
+        tamano_maximo_fuente=LIMITE,
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+    )
+
+    assert list(conector.leer(origen(cortesia={"rate_limit": 2})))
+    assert list(conector.leer(origen(cortesia={"rate_limit": 2})))
+
+    assert reloj.esperas == [0.5]  # la segunda descarga del dominio espera su turno
+
+
+def test_dos_fuentes_de_archivo_del_mismo_dominio_comparten_el_turno(respx_mock):
+    respx_mock.get(URL).mock(return_value=Response(200, content=CSV_BYTES))
+    respx_mock.get(OTRA_URL).mock(return_value=Response(200, content=CSV_BYTES))
+    respx_mock.get(URL_AJENA).mock(return_value=Response(200, content=CSV_BYTES))
+    reloj = RelojCortesia()
+    # el global por defecto (2 p/s) manda: los tres orígenes van sin rate limit propio
+    compartida = CortesiaPorDominio(
+        rate_limit_por_defecto=2, reloj=reloj.ahora, espera=reloj.dormir
+    )
+
+    list(FuenteArchivo(tamano_maximo_fuente=LIMITE, cortesia=compartida).leer(origen(id="o1")))
+    list(
+        FuenteArchivo(tamano_maximo_fuente=LIMITE, cortesia=compartida).leer(
+            origen(id="o2", url=OTRA_URL)
+        )
+    )
+    # otro dominio: no hereda la espera del primero
+    list(
+        FuenteArchivo(tamano_maximo_fuente=LIMITE, cortesia=compartida).leer(
+            origen(id="o3", url=URL_AJENA, cortesia={})
+        )
+    )
+
+    assert reloj.esperas == [0.5]
+
+
+def test_el_rate_limit_global_se_hereda_y_el_declarado_manda(respx_mock):
+    fichero(respx_mock, CSV_BYTES)
+    respx_mock.get(OTRA_URL).mock(return_value=Response(200, content=CSV_BYTES))
+    reloj = RelojCortesia()
+    # una cortesía compartida con global 2 p/s: quien no declara, hereda
+    compartida = CortesiaPorDominio(
+        rate_limit_por_defecto=2, reloj=reloj.ahora, espera=reloj.dormir
+    )
+    heredada = FuenteArchivo(tamano_maximo_fuente=LIMITE, cortesia=compartida)
+    declarada = FuenteArchivo(tamano_maximo_fuente=LIMITE, cortesia=compartida)
+
+    list(heredada.leer(origen(id="o1")))
+    list(heredada.leer(origen(id="o2", url=OTRA_URL)))
+    # este origen SÍ declara 0.25 p/s: manda el suyo (intervalo 4 s) sobre el global
+    list(declarada.leer(origen(id="o3", url=OTRA_URL, cortesia={"rate_limit": 0.25})))
+
+    assert reloj.esperas == [0.5, 4.0]  # 0,5 s heredados + 4 s del turno declarado
+
+
+def test_una_descarga_de_archivo_no_consulta_robots(respx_mock):
+    fichero(respx_mock, CSV_BYTES)
+
+    list(FuenteArchivo(tamano_maximo_fuente=LIMITE).leer(origen(cortesia={"rate_limit": 2})))
+
+    # su tipo de acceso no requiere robots.txt: ni una solicitud al dominio ajeno
+    assert respx_mock.calls
+    assert all("robots.txt" not in str(llamada.request.url) for llamada in respx_mock.calls)

@@ -82,6 +82,7 @@ class ConfiguracionJsonApi:
     paginacion: Paginacion | None
     mapeo: dict[str, tuple[str | int, ...]] | None
     timeout: httpx.Timeout | None = None
+    rate_limit: float | None = None  # peticiones máximas por segundo, por dominio
 
 
 class OrigenJsonApi(Protocol):
@@ -115,6 +116,7 @@ def validar_configuracion(origen: OrigenJsonApi) -> ConfiguracionJsonApi:
         paginacion=_paginacion_de(origen.configuracion_extraccion),
         mapeo=_mapeo_de(origen.configuracion_extraccion),
         timeout=_timeout_de(origen),
+        rate_limit=_rate_limit_de(origen),
     )
 
 
@@ -273,6 +275,32 @@ def _timeout_de(origen: OrigenJsonApi) -> httpx.Timeout | None:
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ErrorConfiguracion(f"cortesia.timeout no válido: {timeout!r}")
     return httpx.Timeout(timeout)
+
+
+def _rate_limit_validado(clave: str, valor: object) -> float | None:
+    """Un rate limit de cortesía (peticiones máximas por segundo); ``None`` si no se declara.
+
+    Común a los cuatro conectores HTTP: la misma regla para el ``rate_limit``
+    declarado en el origen y para el global ``rate_limit_default_por_dominio``
+    que la composición inyecta (el que falta lo hereda, nada en duro).
+    """
+    if valor is None:
+        return None
+    if (
+        isinstance(valor, bool)
+        or not isinstance(valor, (int, float))
+        or not math.isfinite(valor)
+        or valor <= 0
+    ):
+        raise ErrorConfiguracion(
+            f"{clave} debe ser un número positivo de peticiones por segundo: {valor!r}"
+        )
+    return float(valor)
+
+
+def _rate_limit_de(origen: OrigenJsonApi) -> float | None:
+    """El rate limit de cortesía declarado en el origen; sin él, hereda el global."""
+    return _rate_limit_validado("cortesia.rate_limit", (origen.cortesia or {}).get("rate_limit"))
 
 
 def _es_escalar(valor: Any) -> bool:

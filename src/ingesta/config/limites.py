@@ -2,6 +2,7 @@
 # duro. Este módulo no toca SQL ni HTTP: recibe un lector de claves (el puerto que
 # aporta `Repositorio.configuracion`, inyectable en pruebas).
 
+import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -10,10 +11,15 @@ CLAVE_FRECUENCIA_MINIMA = "frecuencia_minima"
 CLAVE_FRECUENCIA_MAXIMA = "frecuencia_maxima"
 CLAVE_TAMANO_MAXIMO_FUENTE = "tamano_maximo_fuente"
 CLAVE_MISFIRE_GRACIA = "misfire_gracia_segundos"
+CLAVE_RATE_LIMIT_POR_DOMINIO = "rate_limit_default_por_dominio"
 
 # El intervalo canónico es texto decimal ASCII: sin signo, sin decimales, sin espacios
 # (un "3600.0" o un " 60 " no son canónicos).
 _DECIMAL = re.compile(r"[0-9]+")
+
+# Un número positivo canónico admite parte decimal: "1" o "0.5"; sin signo, sin
+# espacios y sin exponente (un "1e-3" o un " 1 " no son canónicos).
+_DECIMAL_REAL = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 
 
 class ErrorConfiguracion(ValueError):
@@ -104,3 +110,41 @@ def leer_misfire_gracia(leer_clave: Callable[[str], object]) -> int:
     clave, el arranque del programador falla nombrándola (NFR6).
     """
     return entero_positivo(CLAVE_MISFIRE_GRACIA, leer_clave(CLAVE_MISFIRE_GRACIA))
+
+
+def numero_positivo(clave: str, valor: object) -> float:
+    """Convierte un número positivo canónico a flotante de dominio (unidades en la clave).
+
+    Para límites que no son enteros (p. ej. ``rate_limit_default_por_dominio``, en
+    peticiones por segundo, admite 0.5). Acepta enteros, flotantes finitos y su texto
+    decimal ASCII; rechaza ausentes, booleanos, cero, negativos, NaN/Infinity y texto
+    no canónico con un error que nombra la clave. ``bool`` se comprueba antes que
+    ``int`` porque en Python ``True`` es un entero.
+    """
+    if valor is None:
+        raise ErrorConfiguracion(f"{clave}: falta en Configuracion (NFR6: nada en duro)")
+    if isinstance(valor, bool):
+        raise ErrorConfiguracion(f"{clave}: un booleano no es un número positivo: {valor!r}")
+    if isinstance(valor, int):
+        numero = float(valor)
+    elif isinstance(valor, float):
+        if not math.isfinite(valor):
+            raise ErrorConfiguracion(f"{clave}: no se admiten NaN ni infinitos: {valor!r}")
+        numero = valor
+    elif isinstance(valor, str) and _DECIMAL_REAL.fullmatch(valor):
+        numero = float(valor)
+    else:
+        raise ErrorConfiguracion(f"{clave}: se esperaba un número positivo, no {valor!r}")
+    if numero <= 0:
+        raise ErrorConfiguracion(f"{clave}: debe ser un número positivo, no {numero}")
+    return numero
+
+
+def leer_rate_limit_por_dominio(leer_clave: Callable[[str], object]) -> float:
+    """El rate limit global por dominio (peticiones máximas por segundo, NFR6).
+
+    Es el valor que hereda todo origen sin ``cortesia.rate_limit`` propio y llega
+    inyectado a los conectores: aquí no hay valor por defecto; una clave ausente o
+    mal formada es un error que la nombra.
+    """
+    return numero_positivo(CLAVE_RATE_LIMIT_POR_DOMINIO, leer_clave(CLAVE_RATE_LIMIT_POR_DOMINIO))

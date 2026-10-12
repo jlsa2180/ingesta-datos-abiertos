@@ -23,6 +23,7 @@ from ._config_tabla_html import (
     ErrorRobots,
     OrigenTablaHtml,
 )
+from ._cortesia import CortesiaPorDominio
 from ._sobre_ckan import DatasetDescubierto, RecursoDescubierto
 from .archivo import (
     ConfiguracionArchivo,
@@ -44,6 +45,7 @@ __all__ = [
     "ConfiguracionCkan",
     "ConfiguracionJsonApi",
     "ConfiguracionTablaHtml",
+    "CortesiaPorDominio",
     "DatasetDescubierto",
     "ErrorConfiguracion",
     "ErrorDato",

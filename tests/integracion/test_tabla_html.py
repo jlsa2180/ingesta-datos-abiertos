@@ -13,6 +13,7 @@ from httpx import Response
 from ingesta.almacenamiento import OrigenRegistro
 from ingesta.fuentes import (
     MOTIVACION_AUTOMATICA,
+    CortesiaPorDominio,
     ErrorConfiguracion,
     ErrorHttp,
     ErrorRed,
@@ -299,6 +300,14 @@ def test_el_conector_exige_limite_y_agente_identificable_al_construirse():
         FuenteTablaHtml(tamano_maximo_fuente=LIMITE, user_agent="   ")
 
 
+def test_la_cortesia_inyectada_excluye_el_par_reloj_espera_propio():
+    compartida = CortesiaPorDominio()
+    with pytest.raises(ErrorConfiguracion, match="excluyentes"):
+        fuente(cortesia=compartida, reloj=lambda: 0.0)
+    with pytest.raises(ErrorConfiguracion, match="excluyentes"):
+        fuente(cortesia=compartida, espera=lambda segundos: None)
+
+
 def test_un_robots_que_deniega_impide_pedir_la_pagina(respx_mock):
     robots_con(respx_mock, b"User-agent: ingesta-bot\nDisallow: /wiki/\n")
     ruta = pagina(respx_mock)
@@ -460,6 +469,62 @@ def test_el_rate_limit_cuenta_por_dominio():
     assert cliente.urls == [URL_ROBOTS, URL, "https://datos.test/robots.txt", otra]
     # cada dominio espacia sus dos peticiones: la página espera detrás de su robots
     assert reloj.esperas == [0.5, 0.5]
+
+
+def test_el_rate_limit_global_se_hereda_para_robots_y_pagina(respx_mock):
+    robots_ausente(respx_mock)
+    pagina(respx_mock)
+    reloj = RelojCortesia()
+
+    filas = list(
+        fuente(
+            cortesia=CortesiaPorDominio(
+                rate_limit_por_defecto=2, reloj=reloj.ahora, espera=reloj.dormir
+            )
+        ).leer(origen(cortesia={}))
+    )
+
+    assert filas == ESPERADAS
+    # el origen sin rate limit propio hereda el global: la página espera a su robots
+    assert reloj.esperas == [0.5]
+
+
+def test_dos_tablas_del_mismo_dominio_comparten_la_cortesia_inyectada():
+    otra = "https://wikipedia.test/wiki/Otra_lista"
+    cliente = ClienteEspia(
+        [
+            SimpleNamespace(status_code=404, headers={}, iter_bytes=lambda: iter([])),
+            SimpleNamespace(
+                status_code=200,
+                headers={"content-length": str(len(HTML))},
+                iter_bytes=lambda: iter([HTML]),
+            ),
+            # segundo origen, MISMO dominio: su robots espera detrás de la primera página
+            SimpleNamespace(status_code=404, headers={}, iter_bytes=lambda: iter([])),
+            SimpleNamespace(
+                status_code=200,
+                headers={"content-length": str(len(HTML))},
+                iter_bytes=lambda: iter([HTML]),
+            ),
+        ]
+    )
+    reloj = RelojCortesia()
+    compartida = CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir)
+
+    list(
+        fuente(cliente=cliente, cortesia=compartida).leer(
+            origen(id="o1", cortesia={"rate_limit": 2})
+        )
+    )
+    list(
+        fuente(cliente=cliente, cortesia=compartida).leer(
+            origen(id="o2", url=otra, cortesia={"rate_limit": 2})
+        )
+    )
+
+    assert cliente.urls == [URL_ROBOTS, URL, URL_ROBOTS, otra]
+    # tres turnos concedidos detrás del primero: el estado vive en la cortesía común
+    assert reloj.esperas == [0.5, 0.5, 0.5]
 
 
 def test_el_limite_por_content_length_y_por_chunks_cubre_robots_y_pagina(respx_mock):

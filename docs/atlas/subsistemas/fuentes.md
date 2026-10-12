@@ -31,7 +31,10 @@ tabla_html valida URL sin credenciales, selector CSS y mapeo antes del primer HT
 espera inyectables) y descarga robots y página por streaming con el límite `tamano_maximo_fuente`;
 el selector debe resolver una única `<table>` sencilla (cabecera `<th>` única, datos `<td>` sin
 spans ni tablas anidadas) y el mapeo casa cabeceras visibles normalizadas renombrándolas a nombres
-técnicos, con celda vacía como nulo y sin inferencia de tipos.
+técnicos, con celda vacía como nulo y sin inferencia de tipos. Desde B50 los cuatro conectores HTTP
+comparten la cortesía por dominio (`_cortesia.py`): cada petición espera su turno según el
+`cortesia.rate_limit` del origen o el global `rate_limit_default_por_dominio` heredado de
+`Configuracion`, incluso con orígenes concurrentes del mismo dominio.
 
 **No hace:** ninguna persistencia ni SQL (escribe `almacenamiento`); el mapeo se entrega al
 catálogo por el puerto `PuertoRutasExtraccion` inyectado — crear lo que falta y actualizar
@@ -51,6 +54,7 @@ Detalle completo: `awk -F '\t' '$2=="fuentes"' docs/atlas/generado/ARCHIVOS.tsv`
 | Conector archivo | `archivo.py` (`FuenteArchivo`, límites de descarga y del XLSX descomprimido, parsers CSV/XLSX, resolución y entrega del mapeo) |
 | Conector ckan | `ckan.py` (`FuenteCkan`, descubrimiento `package_search`, resolución `package_show` por ids estables, delegación en FuenteArchivo) |
 | Conector tabla_html | `tabla_html.py` (`FuenteTablaHtml`, robots.txt del origen, cortesía por dominio, límites de descarga y entrega del mapeo) |
+| Cortesía compartida (privado) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`: turnos por dominio con reloj/espera inyectables y global heredado, seguros para hilos) |
 | Tabla sencilla (privado) | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`: selector único, estructura válida y texto normalizado sobre el árbol de selectolax) |
 | Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_config_tabla_html.py` (`ErrorRobots`, `validar_configuracion` de tabla_html, protocolo `OrigenTablaHtml`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
 | Robots.txt (privado) | `_robots.py` (`url_robots`, `reglas_de`, `permite`: subconjunto mínimo de RFC 9309) |
@@ -83,6 +87,7 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 | Cambiar la validación declarativa de tabla_html | `_config_tabla_html.py` (`validar_configuracion`) | test_tabla_html (config inválida antes de HTTP sin llamadas) | CONTRACT-tabla-html-declarativa | HTTP inútil a fuentes de terceros; config rota aceptada |
 | Cambiar la evaluación de robots.txt | `_robots.py` (`reglas_de`, `permite`, `url_robots`), `tabla_html.py` (`_respetar_robots`, `_descargar_robots`) | test_tabla_html (permitido/denegado/ausente, grupo específico sobre comodín, patrón más largo y anclas, User-Agent en ambas peticiones) | CONTRACT-tabla-html-declarativa | peticiones contra la voluntad del sitio; bloqueos por robots mal evaluado |
 | Cambiar los límites y la cortesía de tabla_html | `tabla_html.py` (`_bytes_de`, `_esperar_turno`, `FuenteTablaHtml.__init__`) | test_tabla_html (Content-Length excesivo, chunks sin cabecera, límite justo, timeout con cliente inyectado, rate limit con reloj falso y por dominio) | CONTRACT-tabla-html-declarativa | descargas incontroladas o rachas de peticiones al mismo dominio |
+| Cambiar la cortesía por dominio compartida (B50) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`), `json_api.py` (`_pagina`), `archivo.py` (`_descargar`), `ckan.py` (`_accion`, delegación), `tabla_html.py` (`_esperar_turno`), `composicion.py` (`construir_fuente`) | test_json_api/test_archivo/test_ckan/test_tabla_html (dominios compartidos, concurrencia, herencia del global, declarado sobre global, sin robots ajenos), test_configuracion (la clave) | CONTRACT-tabla-html-declarativa, NFR6 | rachas al mismo dominio entre conectores o hilos; un valor de política en duro |
 | Cambiar el parseo y la entrega de tabla_html | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`), `tabla_html.py` (`_entregar_campos`), `_config_tabla_html.py` (`ErrorRobots`) | test_tabla_html (selector cero/múltiple/no-table, cabeceras vacías/duplicadas, filas irregulares, spans, anidadas, mapeo huérfano sin catálogo, entrega con contexto), e2e test_ingesta_tabla_html | CONTRACT-tabla-html-declarativa, INTF-catalogo-rutas-extraccion | tablas complejas parseadas mal; altas a medias o mapeo desfasado |
 | Añadir un conector (socrata…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
 
@@ -162,16 +167,26 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 - En tabla_html, la cortesía manda sobre robots y página por igual: la URL se
   rechaza si lleva credenciales, el User-Agent identificable se inyecta al
   construir (no hay valor por defecto: el llamador se identifica), `cortesia.rate_limit`
-  se expresa en peticiones máximas por segundo y espacia por dominio con reloj y
-  espera inyectables (`time.monotonic`/`time.sleep` por defecto); sin rate limit
-  no hay espera artificial. El robots.txt (subconjunto mínimo de RFC 9309 en
-  `_robots.py`) se consulta ANTES del HTML: denegación → `ErrorRobots` sin pedir
-  la página, ausente (404) → se continúa, otro estado/timeout/red → jerarquía de
-  errores. El selector debe resolver exactamente una `<table>` sencilla y TODO el
-  mapeo se resuelve contra la cabecera normalizada tras validar la tabla completa
-  (pequeña por alcance y límite): la entrega al catálogo no llega nunca con filas
-  inválidas por descubrir — CONFIRMADO POR PRUEBA (test_tabla_html,
-  test_ingesta_tabla_html).
+  se expresa en peticiones máximas por segundo; el robots.txt (subconjunto mínimo
+  de RFC 9309 en `_robots.py`) se consulta ANTES del HTML: denegación →
+  `ErrorRobots` sin pedir la página, ausente (404) → se continúa, otro
+  estado/timeout/red → jerarquía de errores. El selector debe resolver exactamente
+  una `<table>` sencilla y TODO el mapeo se resuelve contra la cabecera
+  normalizada tras validar la tabla completa (pequeña por alcance y límite): la
+  entrega al catálogo no llega nunca con filas inválidas por descubrir —
+  CONFIRMADO POR PRUEBA (test_tabla_html, test_ingesta_tabla_html).
+- Desde B50 la cortesía por dominio es COMPARTIDA entre los cuatro conectores
+  (json_api, archivo, ckan y tabla_html): la composición construye UNA
+  `CortesiaPorDominio` (`_cortesia.py`) con el global
+  `rate_limit_default_por_dominio` de `Configuracion` y se la inyecta a todos
+  (a la `FuenteArchivo` delegada de ckan incluida), de modo que los turnos por
+  dominio se respetan entre orígenes e hilos concurrentes (reserva bajo cerrojo,
+  reloj y espera inyectables). Cada petición espera según el `cortesia.rate_limit`
+  de su origen y, sin él, según el global heredado; sin ninguno no hay espera
+  artificial. Solo tabla_html consulta robots.txt: los demás conectores no añaden
+  solicitudes a dominios ajenos — CONFIRMADO EN CÓDIGO (`_cortesia.py`,
+  `composicion.py`), CONFIRMADO POR PRUEBA (test_json_api, test_archivo,
+  test_ckan, test_tabla_html).
 - Pruebas sin red: `respx` sirve las fixtures versionadas de `tests/fixtures/` (en
   archivo, un cliente de streaming falso cubre los caminos que respx no puede
   reproducir, como la cabecera Content-Length ausente); regrabar una fixture real

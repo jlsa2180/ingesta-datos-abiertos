@@ -16,6 +16,7 @@ from openpyxl import Workbook
 
 from ingesta.almacenamiento import OrigenRegistro
 from ingesta.fuentes import (
+    CortesiaPorDominio,
     ErrorConfiguracion,
     ErrorHttp,
     ErrorRecurso,
@@ -706,3 +707,91 @@ def test_el_dataset_devuelto_no_puede_ser_otro(respx_mock):
 
     with pytest.raises(ErrorRespuesta, match="se pidió"):
         list(FuenteCkan(tamano_maximo_fuente=LIMITE).leer(origen()))
+
+
+# -- cortesía HTTP por dominio compartida (B50, P14) ------------------------------
+
+
+class RelojCortesia:
+    """Monótono falso para la cortesía: dormir avanza el tiempo, sin demoras reales."""
+
+    def __init__(self) -> None:
+        self.momento = 0.0
+        self.esperas: list[float] = []
+
+    def ahora(self) -> float:
+        return self.momento
+
+    def dormir(self, segundos: float) -> None:
+        self.esperas.append(segundos)
+        self.momento += segundos
+
+
+def test_la_cortesia_espacia_la_resolucion_y_su_descarga_con_reloj_falso(respx_mock):
+    sirven_ckan(
+        respx_mock, shows=[fixture("dataset_poblacion.json")], descargas={URL_CSV: CSV_BYTES}
+    )
+    reloj = RelojCortesia()
+    conector = FuenteCkan(
+        tamano_maximo_fuente=LIMITE,
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+    )
+
+    filas = list(conector.leer(origen(cortesia={"rate_limit": 2})))
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia", "Alemania"]
+    # portal y recurso comparten dominio: la descarga espera detrás del package_show
+    assert reloj.esperas == [0.5]
+
+
+def test_la_descarga_en_otro_dominio_tiene_turno_propio(respx_mock):
+    show = fixture("dataset_poblacion.json")
+    alojamiento = "https://almacen.test/recurso.csv"
+    show["result"]["resources"][1]["url"] = alojamiento
+    sirven_ckan(respx_mock, shows=[show], descargas={alojamiento: CSV_BYTES})
+    reloj = RelojCortesia()
+    conector = FuenteCkan(
+        tamano_maximo_fuente=LIMITE,
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+    )
+
+    filas = list(conector.leer(origen(cortesia={"rate_limit": 2})))
+
+    assert len(filas) == 3
+    # la resolución (hdx.test) y la descarga (almacen.test) son dominios distintos:
+    # cada uno empieza en su turno 0 y no se esperan entre sí
+    assert reloj.esperas == []
+
+
+def test_el_rate_limit_global_se_hereda_en_la_resolucion_y_la_descarga(respx_mock):
+    sirven_ckan(
+        respx_mock, shows=[fixture("dataset_poblacion.json")], descargas={URL_CSV: CSV_BYTES}
+    )
+    reloj = RelojCortesia()
+    conector = FuenteCkan(
+        tamano_maximo_fuente=LIMITE,
+        cortesia=CortesiaPorDominio(
+            rate_limit_por_defecto=2, reloj=reloj.ahora, espera=reloj.dormir
+        ),
+    )
+
+    list(conector.leer(origen(cortesia={})))
+
+    # el origen sin rate limit propio hereda el global: la descarga espera al show
+    assert reloj.esperas == [0.5]
+
+
+def test_el_descubrimiento_hereda_el_rate_limit_global(respx_mock):
+    sirven_ckan(respx_mock, busqueda=fixture("busqueda.json"))
+    reloj = RelojCortesia()
+    conector = FuenteCkan(
+        tamano_maximo_fuente=LIMITE,
+        cortesia=CortesiaPorDominio(
+            rate_limit_por_defecto=2, reloj=reloj.ahora, espera=reloj.dormir
+        ),
+    )
+
+    conector.descubrir(url_base=PORTAL, consulta="salud", limite=5)
+    conector.descubrir(url_base=PORTAL, consulta="salud", limite=5)
+
+    assert reloj.esperas == [0.5]  # la segunda búsqueda del portal espera su turno

@@ -2,6 +2,7 @@
 # versionada de World Bank servida por respx — nunca hay red real.
 
 import json
+import threading
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,6 +15,7 @@ from httpx import Response
 from ingesta.almacenamiento import OrigenRegistro
 from ingesta.fuentes import (
     MOTIVACION_AUTOMATICA,
+    CortesiaPorDominio,
     ErrorConfiguracion,
     ErrorDato,
     ErrorHttp,
@@ -762,3 +764,179 @@ def test_los_errores_de_lectura_son_de_la_familia_error_lectura(respx_mock):
 
     with pytest.raises(ErrorLectura):
         list(FuenteJsonApi().leer(origen(configuracion_extraccion=configuracion())))
+
+
+# -- cortesía HTTP por dominio compartida (B50, P14) ------------------------------
+
+
+OTRA_URL = "https://api.worldbank.test/v2/otro/indicador"
+URL_AJENA = "https://otros.test/datos"
+
+
+class RelojCortesia:
+    """Monótono falso y seguro para hilos: dormir avanza el tiempo, sin demoras reales."""
+
+    def __init__(self) -> None:
+        self._cerrojo = threading.Lock()
+        self.momento = 0.0
+        self.esperas: list[float] = []
+
+    def ahora(self) -> float:
+        with self._cerrojo:
+            return self.momento
+
+    def dormir(self, segundos: float) -> None:
+        with self._cerrojo:
+            self.esperas.append(segundos)
+            self.momento += segundos
+
+
+def una_pagina(respx_mock, url: str) -> None:
+    respx_mock.get(url).mock(
+        side_effect=[
+            Response(200, json=fixture("pagina_1.json")),
+            Response(200, json=fixture("pagina_2.json")),
+            Response(200, json=fixture("pagina_vacia.json")),
+        ]
+    )
+
+
+def test_el_rate_limit_del_origen_espacia_cada_pagina_con_reloj_falso(respx_mock):
+    una_pagina(respx_mock, URL)
+    reloj = RelojCortesia()
+
+    filas = list(
+        FuenteJsonApi(cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir)).leer(
+            origen(configuracion_extraccion=configuracion(), cortesia={"rate_limit": 2})
+        )
+    )
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia", "Alemania"]
+    # 3 peticiones al mismo dominio a 2 peticiones/segundo: la 2ª y la 3ª esperan 0,5 s
+    assert reloj.esperas == [0.5, 0.5]
+    assert reloj.momento == 1.0
+
+
+def test_ninguna_peticion_de_json_api_consulta_robots(respx_mock):
+    una_pagina(respx_mock, URL)
+
+    list(
+        FuenteJsonApi(cortesia=CortesiaPorDominio(rate_limit_por_defecto=2)).leer(
+            origen(configuracion_extraccion=configuracion())
+        )
+    )
+
+    # su tipo de acceso no requiere robots.txt: ni una solicitud al dominio ajeno
+    assert respx_mock.calls
+    assert all("robots.txt" not in str(llamada.request.url) for llamada in respx_mock.calls)
+
+
+def test_dos_fuentes_del_mismo_dominio_comparten_el_turno_de_cortesia(respx_mock):
+    una_pagina(respx_mock, URL)
+    respx_mock.get(OTRA_URL).mock(return_value=Response(200, json=fixture("pagina_1.json")))
+    respx_mock.get(URL_AJENA).mock(return_value=Response(200, json=fixture("pagina_1.json")))
+    reloj = RelojCortesia()
+    compartida = CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir)
+
+    # dos orígenes del MISMO dominio, cada uno con su conector y su rate limit
+    list(
+        FuenteJsonApi(cortesia=compartida).leer(
+            origen(
+                id="o1",
+                url=URL,
+                configuracion_extraccion=configuracion(parametros=None, paginacion=None),
+                cortesia={"rate_limit": 2},
+            )
+        )
+    )
+    list(
+        FuenteJsonApi(cortesia=compartida).leer(
+            origen(
+                id="o2",
+                url=OTRA_URL,
+                configuracion_extraccion=configuracion(parametros=None, paginacion=None),
+                cortesia={"rate_limit": 2},
+            )
+        )
+    )
+    # un tercer origen en OTRO dominio no hereda la espera del primero
+    list(
+        FuenteJsonApi(cortesia=compartida).leer(
+            origen(
+                id="o3",
+                url=URL_AJENA,
+                configuracion_extraccion=configuracion(parametros=None, paginacion=None),
+                cortesia={"rate_limit": 2},
+            )
+        )
+    )
+
+    assert reloj.esperas == [0.5]  # solo el segundo origen del dominio compartido espera
+
+
+def test_origenes_concurrentes_del_mismo_dominio_respetan_el_turno_compartido():
+    reloj = RelojCortesia()
+    compartida = CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir)
+    respuesta = httpx.Response(
+        200, json=fixture("pagina_1.json"), request=httpx.Request("GET", URL)
+    )
+    declarada = configuracion(parametros=None, paginacion=None)
+    resultados: list[list] = []
+
+    def ingesta(id_origen: str) -> None:
+        cliente = ClienteEspia(respuesta)
+        filas = list(
+            FuenteJsonApi(cliente=cliente, cortesia=compartida).leer(
+                origen(id=id_origen, configuracion_extraccion=declarada, cortesia={"rate_limit": 1})
+            )
+        )
+        resultados.append(filas)
+
+    hilos = [threading.Thread(target=ingesta, args=(f"o{n}",)) for n in range(2)]
+    for hilo in hilos:
+        hilo.start()
+    for hilo in hilos:
+        hilo.join()
+
+    # ambas ingestas completan y el dominio concede turnos separados 1 segundo:
+    # solo uno de los dos orígenes espera, quien llegó al segundo turno
+    assert len(resultados) == 2 and all(filas for filas in resultados)
+    assert reloj.esperas == [1.0]
+    assert reloj.momento == 1.0
+
+
+def test_el_rate_limit_global_se_hereda_cuando_el_origen_no_lo_declara(respx_mock):
+    una_pagina(respx_mock, URL)
+    reloj = RelojCortesia()
+
+    list(
+        FuenteJsonApi(
+            cortesia=CortesiaPorDominio(
+                rate_limit_por_defecto=2, reloj=reloj.ahora, espera=reloj.dormir
+            )
+        ).leer(origen(configuracion_extraccion=configuracion(), cortesia={}))
+    )
+
+    assert reloj.esperas == [0.5, 0.5]  # hereda el global sin declararlo el origen
+
+
+def test_el_rate_limit_del_origen_manda_sobre_el_global(respx_mock):
+    respx_mock.get(URL).mock(return_value=Response(200, json=fixture("pagina_1.json")))
+    reloj = RelojCortesia()
+    conector = FuenteJsonApi(
+        cortesia=CortesiaPorDominio(
+            rate_limit_por_defecto=0.25, reloj=reloj.ahora, espera=reloj.dormir
+        )
+    )
+    declarada = configuracion(parametros=None, paginacion=None)
+
+    list(conector.leer(origen(configuracion_extraccion=declarada, cortesia={"rate_limit": 2})))
+    list(conector.leer(origen(configuracion_extraccion=declarada, cortesia={"rate_limit": 2})))
+
+    assert reloj.esperas == [0.5]  # 0,5 s del origen, no los 4 s que impondría el global
+
+
+@pytest.mark.parametrize("mal", [0, -1, True, "1", "1h", float("nan"), float("inf")])
+def test_un_rate_limit_global_no_valido_se_rechaza_al_construir(mal):
+    with pytest.raises(ErrorConfiguracion, match="rate_limit_default_por_dominio"):
+        CortesiaPorDominio(rate_limit_por_defecto=mal)
