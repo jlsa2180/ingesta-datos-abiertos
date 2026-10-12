@@ -300,6 +300,14 @@ def test_el_conector_exige_limite_y_agente_identificable_al_construirse():
         FuenteTablaHtml(tamano_maximo_fuente=LIMITE, user_agent="   ")
 
 
+def test_la_cortesia_inyectada_excluye_el_par_reloj_espera_propio():
+    compartida = CortesiaPorDominio()
+    with pytest.raises(ErrorConfiguracion, match="excluyentes"):
+        fuente(cortesia=compartida, reloj=lambda: 0.0)
+    with pytest.raises(ErrorConfiguracion, match="excluyentes"):
+        fuente(cortesia=compartida, espera=lambda segundos: None)
+
+
 def test_un_robots_que_deniega_impide_pedir_la_pagina(respx_mock):
     robots_con(respx_mock, b"User-agent: ingesta-bot\nDisallow: /wiki/\n")
     ruta = pagina(respx_mock)

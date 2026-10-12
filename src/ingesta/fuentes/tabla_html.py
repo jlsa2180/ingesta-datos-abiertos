@@ -36,8 +36,8 @@ class FuenteTablaHtml:
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo
     importa). Cliente HTTP, puerto del catálogo, User-Agent identificable, límite
     ``tamano_maximo_fuente`` (positivo, desde ``Configuracion``: B22 lo cableará)
-    y la cortesía por dominio compartida —o su par reloj/espera— se inyectan al
-    construir: nada consulta persistencia aquí. Detalle completo en
+    y la cortesía por dominio compartida —o su par reloj/espera, nunca ambos— se
+    inyectan al construir: nada consulta persistencia aquí. Detalle completo en
     CONTRACT-tabla-html-declarativa (docs/atlas/CONTRATOS.md); resumen del
     recorrido de cada ``leer``:
 
@@ -106,8 +106,14 @@ class FuenteTablaHtml:
         self._actor = actor
         self._motivacion = motivacion
         self._origen_cambio = origen_cambio
-        # la cortesía inyectada (compartida) manda; si no, una propia con el par
-        # reloj/espera dado (time.monotonic/time.sleep por defecto)
+        # la cortesía inyectada (compartida) manda; el par reloj/espera solo gobierna
+        # la cortesía propia de la fuente: dar ambos es ambiguo (¿qué pasa con el par?)
+        # y se rechaza al construir en vez de ignorarse sin aviso
+        if cortesia is not None and (reloj is not None or espera is not None):
+            raise ErrorConfiguracion(
+                "cortesia y reloj/espera son excluyentes: el reloj y la espera de la "
+                "cortesía compartida se inyectan en la propia CortesiaPorDominio"
+            )
         self._cortesia = cortesia or CortesiaPorDominio(reloj=reloj, espera=espera)
 
     def leer(self, origen: OrigenTablaHtml) -> Iterable[Mapping[str, object]]:

@@ -15,8 +15,15 @@ from ._config import _rate_limit_validado
 
 
 def dominio_de(url: str) -> str:
-    """El dominio que cuenta para la cortesía: la autoridad (``netloc``) de la URL."""
-    return urlsplit(url).netloc
+    """El dominio que cuenta para la cortesía: host en minúsculas, sin credenciales ni puerto.
+
+    La cortesía se debe al dominio, no al endpoint: `HTTPS://User@DATOS.ejemplo.es:443/`
+    y `https://datos.ejemplo.es/` molestan al mismo servidor y comparten turno.
+    ``hostname`` ya hace esa normalización (minúsculas, sin userinfo, sin puerto,
+    IPv6 sin corchetes); sin autoridad (`file:///tmp/x.csv`) la clave vacía las
+    agrupa entre sí, como antes hacía el ``netloc`` vacío.
+    """
+    return urlsplit(url).hostname or ""
 
 
 class CortesiaPorDominio:
