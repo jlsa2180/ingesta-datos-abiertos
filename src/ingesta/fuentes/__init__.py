@@ -24,6 +24,7 @@ from ._config_tabla_html import (
     OrigenTablaHtml,
 )
 from ._cortesia import CortesiaPorDominio
+from ._reintentos import PoliticaReintentos
 from ._sobre_ckan import DatasetDescubierto, RecursoDescubierto
 from .archivo import (
     ConfiguracionArchivo,
@@ -67,6 +68,7 @@ __all__ = [
     "OrigenJsonApi",
     "OrigenTablaHtml",
     "Paginacion",
+    "PoliticaReintentos",
     "RecursoDescubierto",
     "validar_configuracion",
 ]

@@ -1,17 +1,17 @@
 # B51 — Política común de reintentos acotados
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 30
 CUBRE: CE2, NFR4, NFR6, R2
 PRUEBAS: P09
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
-INICIO: —
+INICIO: 2026-10-12
 CIERRE: —
-RAMA: —
+RAMA: feat/B51-politica-reintentos
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -61,9 +61,25 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: política común de reintentos acotados (`fuentes/_reintentos.py`; en la fachada,
+  `PoliticaReintentos`): clasifica los fallos transitorios (timeout, conexión y HTTP 429/5xx;
+  los demás fallan en el primer intento), resuelve los intentos adicionales con
+  `cortesia.reintentos` del origen sobre el nuevo global `reintentos_default` (cero válido;
+  booleanos, negativos y formatos no canónicos rechazados antes del primer HTTP) y calcula la
+  espera: backoff exponencial acotado por tope y presupuesto total, sustituido por un
+  `Retry-After` válido en 429/503, reservando turno en la `CortesiaPorDominio` de B50 en cada
+  intento. Sin integrar aún en conectores ni núcleo (B56): sin impacto visible todavía.
+- Añadido: claves de `Configuracion` `reintentos_default`, `reintento_base_segundos`,
+  `reintento_tope_segundos` y `reintento_presupuesto_segundos`, con sus lectores en
+  `limites.py` (`entero_no_negativo` nuevo: acepta el cero) y fachada de `ingesta.config`.
+- Cambiado: `ErrorHttp` acepta `estado` y `retry_after` opcionales —portadores que B56
+  rellenará al levantar el error para que la política clasifique; los `raise` actuales no
+  cambian y sin ellos el fallo no es transitorio—.
+- Impacto en comportamiento: ninguno todavía (la política existe y está probada; ningún
+  conector la usa hasta B56).
+- Atlas actualizado: generado (PENDIENTE de `make atlas`: bloqueado por el sandbox) ·
+  subsistemas/fuentes.md · subsistemas/config.md · INTERFACES API-config-limites · CONTRATOS
+  ninguno (los contratos de reintentos llegan con la integración de B56)
 
 ## Notas
 
@@ -72,3 +88,4 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-10-03 · En Backlog hasta que B50 establezca la política de cortesía compartida. Prioridad propuesta, pendiente de decisión del PO.
 - 2026-10-12 · DoR contrastado con B50, código y atlas actuales; pasa a Listo. Riesgo de planificación: abarcar política compartida, cuatro conectores, configuración, composición, atlas y pruebas excede probablemente una sesión de Desarrollo de 45 min; el Coordinador propone al PO partir la ejecución antes de despacharla, sin dividir ni cambiar el alcance de la tarjeta por su cuenta.
 - 2026-10-12 · El PO decide partirla: B51 conserva la política común y queda en Listo; B56 integra los cuatro conectores y el núcleo cuando B51 esté Hecha. El alcance conjunto conserva los cuatro criterios originales.
+- 2026-10-12 · Implementada la política en `_reintentos.py` junto a `_cortesia.py` y probada sin red ni sueño (reloj falso en la cortesía, espera inyectable en ambas: ninguna prueba duerme). Suite completa: 951 pruebas en verde (`uv run pytest`; `make verificar test` queda para el Asistente, el sandbox me bloquea `make` y los scripts del kit). Decisiones de diseño que el Validador debe conocer: (1) el presupuesto acota la SUMA de esperas de reintento (backoff + `Retry-After`), no incluye la cortesía de B50 —esa la gobierna el rate limit—; agotado el presupuesto, el número de intentos no cambia (lo decide solo la configuración de reintentos) y las esperas restantes son cero; (2) `Retry-After` se negocia solo en 429/503 y solo con delay-seconds canónico (una fecha HTTP no es válida: cae al backoff); (3) para que la clasificación vea el código, `ErrorHttp` añade `estado` y `retry_after` opcionales en `_config.py` (fichero no prohibido por la tarjeta, aunque tampoco estaba en su lista de ficheros: lo argumento como portador que el criterio 1 exige); B56 deberá pasarlos al levantar el error; (4) las claves del backoff (base/tope/presupuesto) no figuran aún en `definicion-tecnica.md` §Modelo de datos, que solo nombra `reintentos_default`: que el Coordinador las añada allí; (5) sin sembrar las claves nuevas en la BD, la composición de B56 fallará al leerlas (NFR6: sin valor por defecto): la semilla toca a B56 o a una tarjeta de persistencia.

@@ -41,7 +41,24 @@ class ErrorRed(ErrorLectura):
 
 
 class ErrorHttp(ErrorLectura):
-    """La API respondió un estado HTTP no exitoso."""
+    """La API respondió un estado HTTP no exitoso.
+
+    ``estado`` y ``retry_after`` (el texto crudo de la cabecera) son opcionales y
+    alimentan la política común de reintentos (B51): sin ellos el fallo no es
+    transitorio y no hay espera negociada. Quien levanta el error los rellena con
+    lo que vio en la respuesta; la interpretación la hace solo la política.
+    """
+
+    def __init__(
+        self,
+        mensaje: str,
+        *,
+        estado: int | None = None,
+        retry_after: str | None = None,
+    ) -> None:
+        super().__init__(mensaje)
+        self.estado = estado
+        self.retry_after = retry_after
 
 
 class ErrorRespuesta(ErrorLectura):

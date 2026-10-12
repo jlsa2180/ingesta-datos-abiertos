@@ -9,5 +9,9 @@ tests/integracion/test_seguridad.py	pruebas	src/ingesta/nucleo/ejecutor.py
 tests/integracion/test_seguridad.py	pruebas	src/ingesta/web/ayudas.py
 tests/integracion/test_tabla_html.py	pruebas	src/ingesta/fuentes/_robots.py
 tests/integracion/test_transaccion.py	pruebas	src/ingesta/web/ayudas.py
+tests/unit/test_cortesia.py	pruebas	src/ingesta/fuentes/_config.py
+tests/unit/test_cortesia.py	pruebas	src/ingesta/fuentes/_config_archivo.py
+tests/unit/test_cortesia.py	pruebas	src/ingesta/fuentes/_config_tabla_html.py
 tests/unit/test_cortesia.py	pruebas	src/ingesta/fuentes/_cortesia.py
+tests/unit/test_cortesia.py	pruebas	src/ingesta/fuentes/_reintentos.py
 tests/unit/test_fachada_repositorio.py	pruebas	src/ingesta/almacenamiento/repositorio.py

@@ -27,19 +27,20 @@ src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del hi
 src/ingesta/catalogo/origenes.py	catalogo	codigo	140	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
 src/ingesta/composicion.py	paquete	codigo	229	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
-src/ingesta/config/__init__.py	config	codigo	78	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
+src/ingesta/config/__init__.py	config	codigo	96	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
 src/ingesta/config/i18n/__init__.py	config	codigo	56	Catálogos i18n (NFR2): español e inglés con exactamente las mismas claves. Este paquete
 src/ingesta/config/i18n/en.py	config	codigo	136	English catalog of visible texts (NFR2). Any new key must also be added to `es.py`:
 src/ingesta/config/i18n/es.py	config	codigo	136	Catálogo de textos visibles en español (NFR2). Toda clave nueva debe añadirse también
-src/ingesta/config/limites.py	config	codigo	150	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
+src/ingesta/config/limites.py	config	codigo	204	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
 src/ingesta/config/secretos.py	config	codigo	261	Credenciales cifradas en local (NFR5, B25): un servicio pequeño que serializa
-src/ingesta/fuentes/__init__.py	fuentes	codigo	72	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/fuentes/__init__.py	fuentes	codigo	74	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	73	Helpers de celdas, de hoja y del temporal del conector archivo: lo que CSV y
-src/ingesta/fuentes/_config.py	fuentes	codigo	326	Configuración declarativa del conector json_api: errores, protocolos y la validación
+src/ingesta/fuentes/_config.py	fuentes	codigo	343	Configuración declarativa del conector json_api: errores, protocolos y la validación
 src/ingesta/fuentes/_config_archivo.py	fuentes	codigo	193	Configuración declarativa del conector archivo: errores, protocolos y la validación
 src/ingesta/fuentes/_config_ckan.py	fuentes	codigo	194	Configuración declarativa del conector ckan: errores, protocolos y la validación
 src/ingesta/fuentes/_config_tabla_html.py	fuentes	codigo	103	Configuración declarativa del conector tabla_html: errores, protocolos y la
 src/ingesta/fuentes/_cortesia.py	fuentes	codigo	79	Cortesía HTTP por dominio compartida (B50): espacia las peticiones de TODOS los
+src/ingesta/fuentes/_reintentos.py	fuentes	codigo	165	Política común de reintentos acotados (B51): clasifica qué fallos admiten reintento
 src/ingesta/fuentes/_robots.py	fuentes	codigo	104	Robot Exclusion Protocol para el conector tabla_html: el subconjunto mínimo de
 src/ingesta/fuentes/_sobre_ckan.py	fuentes	codigo	170	El sobre de la API CKAN: validación de `success`/`result`, parseo de los datasets
 src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	144	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
@@ -119,8 +120,8 @@ tests/unit/test_catalogo_bundle.py	pruebas	prueba	444	Reglas puras del bundle (B
 tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto de carpetas (B16): nombres y colisiones canónicas, detección de
 tests/unit/test_catalogo_origenes.py	pruebas	prueba	84	Reglas puras del puerto de orígenes (B23): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
-tests/unit/test_configuracion.py	pruebas	prueba	249	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
-tests/unit/test_cortesia.py	pruebas	prueba	52	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
+tests/unit/test_configuracion.py	pruebas	prueba	298	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
+tests/unit/test_cortesia.py	pruebas	prueba	354	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza

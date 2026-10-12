@@ -10,13 +10,22 @@ from ingesta.config import (
     CLAVE_FRECUENCIA_MINIMA,
     CLAVE_MISFIRE_GRACIA,
     CLAVE_RATE_LIMIT_POR_DOMINIO,
+    CLAVE_REINTENTO_BASE,
+    CLAVE_REINTENTO_PRESUPUESTO,
+    CLAVE_REINTENTO_TOPE,
+    CLAVE_REINTENTOS_DEFECTO,
     CLAVE_TAMANO_MAXIMO_FUENTE,
     ErrorConfiguracion,
+    entero_no_negativo,
     entero_positivo,
     frecuencia_canonica,
     leer_limites_frecuencia,
     leer_misfire_gracia,
     leer_rate_limit_por_dominio,
+    leer_reintento_base,
+    leer_reintento_presupuesto,
+    leer_reintento_tope,
+    leer_reintentos_defecto,
     leer_tamano_maximo_fuente,
     numero_positivo,
     validar_intervalo_frecuencia,
@@ -247,3 +256,43 @@ class RelojCortesia:
     def dormir(self, segundos: float) -> None:
         self.esperas.append(segundos)
         self.momento += segundos
+
+
+# -- reintentos y backoff: la política común acotada (B51, P09)
+
+
+@pytest.mark.parametrize("valor, esperado", [(0, 0), ("0", 0), (2, 2), ("12", 12)])
+def test_acepta_reintentos_cero_y_entero_canonico(valor, esperado):
+    assert entero_no_negativo(CLAVE_REINTENTOS_DEFECTO, valor) == esperado
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [None, True, False, -1, "-1", 1.5, "1.0", "1h", "", " 1", "٦٠", []],
+)
+def test_rechaza_reintentos_booleanos_negativos_y_no_canonicos(valor):
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_REINTENTOS_DEFECTO):
+        entero_no_negativo(CLAVE_REINTENTOS_DEFECTO, valor)
+
+
+def test_leer_reintentos_defecto_exige_la_clave_nominandola():
+    assert leer_reintentos_defecto(ConfiguracionEnMemoria(reintentos_default="2")) == 2
+    assert leer_reintentos_defecto(ConfiguracionEnMemoria(reintentos_default="0")) == 0
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_REINTENTOS_DEFECTO):
+        leer_reintentos_defecto(ConfiguracionEnMemoria())
+
+
+@pytest.mark.parametrize(
+    ("leer", "clave"),
+    [
+        (leer_reintento_base, CLAVE_REINTENTO_BASE),
+        (leer_reintento_tope, CLAVE_REINTENTO_TOPE),
+        (leer_reintento_presupuesto, CLAVE_REINTENTO_PRESUPUESTO),
+    ],
+)
+def test_las_duraciones_del_backoff_son_numeros_positivos_en_segundos(leer, clave):
+    assert leer(ConfiguracionEnMemoria(**{clave: "0.5"})) == 0.5
+    assert leer(ConfiguracionEnMemoria(**{clave: 2})) == 2.0
+    for valor in (None, True, False, 0, "0", -1, "1h", float("nan"), float("inf")):
+        with pytest.raises(ErrorConfiguracion, match=clave):
+            leer(ConfiguracionEnMemoria(**{clave: valor}))
