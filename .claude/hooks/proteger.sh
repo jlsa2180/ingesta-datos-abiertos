@@ -7,6 +7,8 @@ ruta=$(printf '%s' "$entrada" | /usr/bin/python3 -c 'import json,sys;print(json.
 orden=$(printf '%s' "$entrada" | /usr/bin/python3 -c 'import json,sys;print(json.load(sys.stdin).get("tool_input",{}).get("command",""))')
 
 bloquear() { echo "$1" >&2; exit 2; }
+# La raíz del repo: la que diga Claude Code o, si no, la deducida de la ruta de este propio hook.
+raiz=${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." && pwd)}
 
 case "$herramienta" in
   Write|Edit|NotebookEdit)
@@ -17,9 +19,13 @@ case "$herramienta" in
         bloquear "Inventario generado del atlas: se regenera con make atlas." ;;
       */docs/proyecto/historico/*)
         bloquear "Histórico de fases cerradas: no se edita (solo lectura para auditar)." ;;
-      */docs/proceso/*|*/scripts/*|*/ganchos/*|*/kit.mk|*/.kit-version)
-        bloquear "Lo gestiona el kit: cámbialo en el repo del kit y trae la versión con make actualizar-kit." ;;
-    esac ;;
+    esac
+    # Lo gestionado lo decide el kit (lista de .kit-version), no la carpeta: tus scripts son tuyos.
+    rel=${ruta#"$raiz/"}
+    if [ -n "$rel" ] && [ "$rel" != "$ruta" ] && \
+       /usr/bin/python3 "$raiz/scripts/seguimiento.py" es-gestionado "$rel" 2>/dev/null; then
+      bloquear "Lo gestiona el kit: cámbialo en el repo del kit y trae la versión con make actualizar-kit."
+    fi ;;
   Bash)
     case "$orden" in
       *"push --force"*|*"push -f "*|*"push --delete"*|*"rebase "*main*|*"reset --hard"*origin*)

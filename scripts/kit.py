@@ -55,10 +55,25 @@ def copiar(src: Path, dst: Path) -> None:
     shutil.copy2(src, dst)
 
 
-def escribir_version(destino: Path, version: str, origen: str) -> None:
+def escribir_version(destino: Path, version: str, origen: str, gestionados: list[str]) -> None:
+    """Guarda también la lista exacta de ficheros gestionados: los ganchos la usan para no
+    confundir `scripts/seg_base.py` (del kit) con `scripts/despliegue.sh` (del proyecto)."""
     (destino / ".kit-version").write_text(json.dumps(
-        {"version": version, "origen": origen, "actualizado": dt.date.today().isoformat()},
+        {"version": version, "origen": origen, "actualizado": dt.date.today().isoformat(),
+         "gestionados": sorted(gestionados)},
         ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def lista_gestionados(kit: Path, destino: Path) -> list[str]:
+    return [dst.relative_to(destino).as_posix() for _, dst in pares(kit, destino, "gestionados")]
+
+
+def origen_de(kit: Path) -> str:
+    """La URL del repositorio del kit si la tiene; si no, su ruta. Una URL sobrevive a mover
+    la carpeta o a cambiar de equipo; una ruta local, no."""
+    url = subprocess.run(["git", "-C", str(kit), "remote", "get-url", "origin"],
+                         capture_output=True, text=True).stdout.strip()
+    return url or str(kit)
 
 
 def instalar(kit: Path, destino: Path) -> int:
@@ -75,7 +90,7 @@ def instalar(kit: Path, destino: Path) -> int:
             copiar(src, dst)
             n += 1
     version = cargar_manifiesto(kit)["version"]
-    escribir_version(destino, version, str(kit))
+    escribir_version(destino, version, origen_de(kit), lista_gestionados(kit, destino))
     activar_ganchos(destino)
     print(f"Kit {version} instalado en {destino} ({n} ficheros).\nSiguiente: cd {destino} && make setup && "
           "make ganchos && make atlas tablero && git add -A && git commit -m \"chore(F00): instalar kit\"")
@@ -169,7 +184,7 @@ def actualizar(destino: Path, origen: str | None) -> int:
             if not dst.exists():
                 copiar(src, dst)
                 nuevos.append(dst)
-        escribir_version(destino, nueva, origen)
+        escribir_version(destino, nueva, origen, lista_gestionados(kit, destino))
         notas = notas_entre(kit, actual["version"])
     print(f"Kit {actual['version']} → {nueva}: {len(nuevos)} nuevo(s), {len(cambiados)} actualizado(s).")
     for f in nuevos:

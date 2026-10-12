@@ -8,7 +8,9 @@ Uso (normalmente vía make; `make help` lista todo):
     aprobar BNN [--fusionar] [--subir]   (solo el PO) | commit-diario inicio|fin
     release X.Y.Z | fe-erratas X.Y.Z (notas completas de una versión ya etiquetada) | cierre-fase FNN
     respaldo | probar-restauracion
+    ramas [--limpiar]         (ramas integradas frente a vivas; --limpiar borra solo las integradas)
     ganchos [estado]          (activa los ganchos de git en este clon)
+    es-gestionado RUTA        (0 si el fichero lo mantiene el kit; lo usa el hook de Claude Code)
     commit-msg FICHERO | gancho-pre-commit | gancho-pre-push   (los llama git)
 
 Configuración: seguimiento.config.json en la raíz del repo.
@@ -30,7 +32,7 @@ import seg_diario
 import seg_metricas
 import seg_ganchos
 import seg_panel
-from seg_verificar import comprobar as _comprobar
+from seg_verificar import clasificar_ramas, comprobar as _comprobar
 
 SECCIONES_CAMBIO = ["Añadido", "Cambiado", "Corregido", "Eliminado", "Seguridad"]
 
@@ -296,6 +298,43 @@ def aprobar(tid: str, fusionar: bool, subir: bool = False) -> int:
     return 0
 
 
+def ramas(limpiar: bool) -> int:
+    """Separa lo que se puede borrar de lo que es trabajo pendiente. Nunca toca el remoto: borrar allí
+    lo decide el PO (y los ganchos lo impiden a los agentes)."""
+    r = clasificar_ramas()
+    print(f"Rama principal: {r['principal']}\n")
+    print(f"## Vivas ({len(r['vivas'])}) — tienen commits que {r['principal']} no tiene")
+    limite = cfg()["dias_max_rama"]
+    for f in r["vivas"] or []:
+        alerta = " ⚠️ pásala o pártela" if f["dias"] is not None and f["dias"] > limite else ""
+        print(f"  {f['rama']:55} {f['delante']:3} commit(s) · último {f['ultimo']}{alerta}")
+    if not r["vivas"]:
+        print("  —")
+    print(f"\n## Integradas ({len(r['integradas'])}) — no aportan nada que no esté en {r['principal']}")
+    for f in r["integradas"] or []:
+        print(f"  {f['rama']:55} último {f['ultimo']}")
+    if not r["integradas"]:
+        print("  —")
+    if not limpiar:
+        if r["integradas"]:
+            print(f"\nPara borrar las {len(r['integradas'])} integradas: make ramas LIMPIAR=1")
+            print("En el remoto las borras tú, una a una: git push origin --delete <rama>")
+        return 0
+    actual = git("rev-parse", "--abbrev-ref", "HEAD").strip()
+    borradas = 0
+    for f in r["integradas"]:
+        if f["rama"] == actual:
+            print(f"  ! {f['rama']}: es la rama en la que estás; cámbiate y repite")
+            continue
+        if subprocess.run(["git", "branch", "-d", f["rama"]], cwd=RAIZ, capture_output=True).returncode == 0:
+            borradas += 1
+        else:
+            print(f"  ! {f['rama']}: git se ha negado a borrarla; míralo a mano")
+    print(f"\n{borradas} rama(s) borradas en local. El remoto no se toca: "
+          "git push origin --delete <rama> cuando estés seguro.")
+    return 0
+
+
 def commit_diario(momento: str) -> int:
     """Registra el diario del día con el mensaje correcto y lo sube."""
     subprocess.run(["git", "add", cfg()["proyecto"]], cwd=RAIZ, check=True)
@@ -367,6 +406,8 @@ def main() -> int:
         print(seg_panel.panel())
     elif orden == "ganchos":
         return seg_ganchos.estado() if len(a) > 1 and a[1] == "estado" else seg_ganchos.instalar()
+    elif orden == "es-gestionado" and len(a) > 1:
+        return 0 if seg_ganchos.es_gestionado(a[1]) else 1
     elif orden == "gancho-pre-commit":
         return seg_ganchos.pre_commit()
     elif orden == "gancho-pre-push":
@@ -418,6 +459,8 @@ def main() -> int:
         return aprobar(a[1], "--fusionar" in a, "--subir" in a)
     elif orden == "commit-diario" and len(a) > 1:
         return commit_diario(a[1])
+    elif orden == "ramas":
+        return ramas("--limpiar" in a)
     elif orden == "respaldo":
         return respaldo()
     elif orden == "probar-restauracion":
