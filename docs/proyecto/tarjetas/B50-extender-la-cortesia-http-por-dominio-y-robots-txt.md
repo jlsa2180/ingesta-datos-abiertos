@@ -130,6 +130,14 @@ Veredicto: VISTO BUENO
   API-config-limites e INTF-nucleo-fuente · CONTRATOS json-api/archivo/ckan/
   tabla-html-declarativa · LIMITACIONES (ancla de línea) · `generado/`
   regenerado con `make atlas`.
+- Corregido (ronda 2): la clave de cortesía por dominio se normaliza —host en
+  minúsculas, sin credenciales y SIN puerto, porque la cortesía es por dominio
+  y no por endpoint—: `HTTPS://User@DATOS.ejemplo.es:443/` comparte turno con
+  `https://datos.ejemplo.es/` en vez de contar como dominio distinto.
+- Cambiado (ronda 2): `FuenteTablaHtml` rechaza al construir la combinación de
+  `cortesia` inyectada con `reloj`/`espera` propios (`ErrorConfiguracion`);
+  antes el par se ignoraba sin aviso. El reloj y la espera de la cortesía
+  compartida se inyectan en la propia `CortesiaPorDominio`.
 
 ## Notas
 
@@ -161,3 +169,16 @@ Veredicto: VISTO BUENO
   `_celdas_archivo.hoja_de` (sin cambio de comportamiento); resueltos 4 hallazgos
   de lint/format que la sesión previa no pudo correr (imports, 3 líneas largas).
   `make verificar test` en verde: 0 errores y 878 pruebas.
+- 2026-10-12 · Ronda 2: solo los hallazgos menores 1 y 2 (el 3 es de
+  plan-pruebas.md, del Coordinador; el 4, nota para el Coordinador/B51).
+  (1) `dominio_de` ahora devuelve `urlsplit(url).hostname` —minúsculas, sin
+  userinfo, sin puerto: la cortesía es por dominio, no por endpoint, así que el
+  puerto NO forma parte de la clave—, con clave vacía si no hay autoridad (como
+  el `netloc` vacío de antes). (2) `FuenteTablaHtml` rechaza al construir
+  `cortesia` junto a `reloj`/`espera` (`ErrorConfiguracion`, la opción que la
+  revisión prefería): es lo coherente, los otros tres conectores ni aceptan el
+  par. Pruebas: 7 nuevas en `tests/unit/test_cortesia.py` (variantes
+  mayúsculas/puerto/usuario@ parametrizadas, clave vacía y turno compartido
+  entre grafías) + 1 de rechazo en `test_tabla_html.py`. `make atlas`
+  regenerado (líneas de `_cortesia` y la prueba nueva); `make verificar test`
+  en verde. En esta sesión el sandbox SÍ permitió `make`/`uv`.

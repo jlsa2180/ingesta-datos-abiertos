@@ -43,7 +43,7 @@ ContenidoCarpeta	clase	src/ingesta/catalogo/carpetas.py	49	catalogo
 contexto_base	funcion	src/ingesta/web/ayudas.py	13	web
 contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	128	fuentes
 cortesia_exportable	funcion	src/ingesta/catalogo/bundle.py	257	catalogo
-CortesiaPorDominio	clase	src/ingesta/fuentes/_cortesia.py	22	fuentes
+CortesiaPorDominio	clase	src/ingesta/fuentes/_cortesia.py	29	fuentes
 crear_app	funcion	src/ingesta/web/app.py	59	web
 DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
