@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,6 +45,9 @@ def modelo_de(rol: str, conf: dict, modo: str) -> str:
     así una errata nunca acaba mandando la tarjeta a un modelo que el PO no confirmó."""
     if not modo:
         return conf.get("modelo", "")
+    if not conf.get("modelo_forzable", True):
+        sys.exit(f"'{rol}' usa una herramienta que no permite elegir el modelo, así que MODO={modo} no "
+                 f"haría nada: cambiarlo ahí es solo una etiqueta. {conf.get('_como_cambiar_de_modelo', '')}".strip())
     clave = f"modelo_{modo}"
     if clave not in conf:
         modos = sorted(k[7:] for k in conf if k.startswith("modelo_"))
@@ -65,9 +70,54 @@ def comando(rol: str, prompt: Path, modo: str) -> tuple[list[str], dict]:
     return cmd, conf
 
 
+def registro_de(conf: dict) -> tuple[Path, int]:
+    """Fichero donde la herramienta anota el modelo que usa, y su tamaño ahora: así después se leen
+    solo las líneas nuevas. Sirve para comprobar el modelo efectivo cuando no se puede elegir."""
+    r = conf.get("registro_modelo") or {}
+    if not r.get("fichero"):
+        return None, 0
+    f = Path(str(r["fichero"]).replace("{fecha}", dt.date.today().isoformat())).expanduser()
+    return f, (f.stat().st_size if f.exists() else 0)
+
+
+def modelo_efectivo(conf: dict, f: Path, desde: int) -> list[str]:
+    patron = (conf.get("registro_modelo") or {}).get("patron")
+    if not (f and patron and f.exists()):
+        return []
+    with f.open("r", encoding="utf-8", errors="replace") as fh:
+        fh.seek(desde)
+        nuevo = fh.read()
+    vistos = []
+    for m in re.findall(patron, nuevo):
+        if m not in vistos:
+            vistos.append(m)
+    return vistos
+
+
+def entorno_de(conf: dict) -> tuple[dict, list[str]]:
+    """Variables de entorno del rol. ${VAR} se toma del entorno real: las claves nunca se
+    guardan en el repositorio."""
+    env, faltan = dict(os.environ), []
+    for k, v in (conf.get("entorno") or {}).items():
+        valor, falta = str(v), False
+        for nombre in re.findall(r"\$\{([A-Z0-9_]+)\}", valor):
+            if not os.environ.get(nombre):
+                faltan.append(nombre)
+                falta = True
+            else:
+                valor = valor.replace("${" + nombre + "}", os.environ[nombre])
+        if not falta:
+            env[k] = valor
+    return env, faltan
+
+
 def comprobaciones(conf: dict, cmd: list[str], simular: bool, modelo: str, confirmado: str) -> None:
     """Al simular se avisa; al despachar de verdad se para."""
     problemas = []
+    faltan = entorno_de(conf)[1]
+    if faltan:
+        problemas.append("Falta la variable de entorno " + ", ".join(faltan)
+                         + f": este rol la necesita ({conf.get('_entorno_ayuda', 'mírate agentes.config.json')}).")
     if not confirmado:
         problemas.append(f"Falta MODELO: el PO confirma siempre a qué modelo se envía "
                          f"(aquí sería '{modelo}'). Añade MODELO={modelo}.")
@@ -118,6 +168,7 @@ def despachar(rol: str, prompt: Path, modo: str, simular: bool, confirmado: str)
     log = REGISTRO / f"{sello}-{rol}.log"
     CERROJO.write_text(f"{rol} · {modelo} · desde {sello}", encoding="utf-8")
     t0 = time.time()
+    reg, desde = registro_de(conf)
     try:
         codigo = ejecutar(cmd, conf, log, texto, visible)
     finally:
@@ -127,6 +178,14 @@ def despachar(rol: str, prompt: Path, modo: str, simular: bool, confirmado: str)
     print(f"\n{'✓' if codigo == 0 else '✗'} {rol} ({modelo}) terminó con código {codigo} en "
           f"{minutos:.1f} min · registro: {log.relative_to(RAIZ)}")
     print("Últimas líneas:\n  " + "\n  ".join(cola))
+    efectivo = modelo_efectivo(conf, reg, desde)
+    if efectivo:
+        coincide = any(e.lower() == modelo.lower() for e in efectivo)
+        print(f"{'✓' if coincide else '✗'} Modelo efectivo según el registro de la herramienta: "
+              f"{', '.join(efectivo)}" + ("" if coincide else f" — NO es el confirmado ({modelo}). "
+              "Corrígelo en la herramienta o dile al PO con qué se hizo de verdad."))
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(f"\n## Modelo efectivo\n\n{', '.join(efectivo)} (confirmado: {modelo})\n")
     if codigo == 124:
         print("Cortado por tiempo: la tarjeta es demasiado grande o el agente se atascó. Pártela.")
     return codigo
@@ -138,6 +197,7 @@ def ejecutar(cmd: list[str], conf: dict, log: Path, texto: str, visible: list[st
         fh.flush()
         try:
             return subprocess.run(cmd, cwd=RAIZ, stdout=fh, stderr=subprocess.STDOUT,
+                                  env=entorno_de(conf)[0],
                                   timeout=conf.get("tope_minutos", 30) * 60).returncode
         except subprocess.TimeoutExpired:
             fh.write(f"\n\n[CORTADO por el tope de {conf.get('tope_minutos', 30)} min]\n")

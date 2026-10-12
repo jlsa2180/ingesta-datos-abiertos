@@ -47,6 +47,7 @@ def comprobar(tablero_esperado: str) -> tuple[list[str], list[str]]:
     err, av = err + e, av + a
     av += avisos_documentos()
     av += ramas_largas()
+    av += ramas_integradas()
     av += respaldo_pendiente()
     av += version_kit()
     av += ganchos_inactivos()
@@ -224,6 +225,35 @@ def ramas_largas() -> list[str]:
             av.append(f"rama {rama}: {(HOY - fecha(primero[0])).days} días sin integrar "
                       f"(máx. {c['dias_max_rama']}); parte la tarjeta o intégrala")
     return av
+
+
+def clasificar_ramas() -> dict:
+    """Ramas locales: integradas (nada que main no tenga) frente a vivas. Las integradas se pueden
+    borrar sin perder nada; las vivas son trabajo pendiente de fusionar."""
+    c = cfg()
+    principal = c["rama_principal"]
+    fuera = {"integradas": [], "vivas": [], "principal": principal}
+    if not git("rev-parse", "--verify", principal):
+        return fuera
+    for rama in git("for-each-ref", "--format=%(refname:short)", "refs/heads").split():
+        if rama == principal:
+            continue
+        delante = git("rev-list", "--count", f"{principal}..{rama}").strip() or "0"
+        ultimo = fecha(git("log", "-1", "--format=%cs", rama).strip())
+        dias = (HOY - ultimo).days if ultimo else None
+        fila = {"rama": rama, "delante": int(delante), "ultimo": ultimo, "dias": dias}
+        fuera["integradas" if fila["delante"] == 0 else "vivas"].append(fila)
+    fuera["integradas"].sort(key=lambda f: f["ultimo"] or HOY)
+    fuera["vivas"].sort(key=lambda f: f["ultimo"] or HOY)
+    return fuera
+
+
+def ramas_integradas() -> list[str]:
+    n = len(clasificar_ramas()["integradas"])
+    if n >= 5:
+        return [f"{n} ramas locales ya integradas en main ocupan sitio: `make ramas` las lista, "
+                "`make ramas LIMPIAR=1` las borra (solo las integradas)"]
+    return []
 
 
 def respaldo_pendiente() -> list[str]:

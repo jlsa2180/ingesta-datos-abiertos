@@ -27,10 +27,28 @@ El PO no pega mensajes: el asistente los envía. Qué herramienta y qué modelo 
 
 | Rol | Herramienta | Modelo por defecto | Otro modo |
 |---|---|---|---|
-| Coordinador | `codex` (ChatGPT) | `gpt-5.6-sol` | o como **subagente** del asistente, si se deja `comando: []` |
-| Desarrollador | `zcode` (Z.AI) | `GLM-5.3-Flash` | `MODO=grande` → `GLM-5.3` |
-| Validador | `claude` | `claude-sonnet-5` | `MODO=completa` → `claude-opus-5-5` |
+| Coordinador | `codex` (ChatGPT) | `gpt-5.6-sol`, esfuerzo bajo | o **subagente** del asistente, si se deja `comando: []` |
+| Desarrollador | `claude` → API de Z.AI | `GLM-5.3-Flash` | `MODO=grande` → `GLM-5.3` |
+| Desarrollador-zcode | `zcode` | `GLM-5.3` | respaldo; ahí el modelo **no** se elige |
+| Validador | `claude` (suscripción) | `claude-sonnet-5-5` | `MODO=completa` → `claude-opus-5-5` |
 | Asistente del PO | Claude Code | el de esta sesión | — |
+
+**Cómo se ejecuta GLM.** Por la API de Z.AI, conducido por la CLI de `claude`: así es un agente de
+verdad (edita, ejecuta las pruebas, commitea) y el modelo se elige con `--model`. Dos detalles que
+hacen que funcione, y que no se tocan sin entenderlos:
+
+- `CLAUDE_CONFIG_DIR` apunta a una configuración aparte (`~/.claude-glm`). Sin eso, Claude Code usa la
+  sesión de suscripción del PO y Z.AI responde `401`. Con eso, la suscripción queda para el Validador y
+  GLM se paga con la clave.
+- La clave viaja en `ANTHROPIC_AUTH_TOKEN` desde `${ZAI_API_KEY}`, que se lee del entorno: **nunca** se
+  guarda en el repositorio. Si falta, no se despacha y se dice qué variable es.
+
+Los ganchos de `.claude/` del proyecto le siguen aplicando, porque se encuentran por el directorio de
+trabajo: el Desarrollador trabaja con el mismo portero que todos.
+
+Queda `desarrollador-zcode` como respaldo. Ahí el modelo **no** se puede elegir (`zcode` no tiene ese
+parámetro y un `zcode.json` del proyecto se ignora), así que `MODO=` se rechaza y, tras el despacho, el
+comando lee el registro de zcode y dice con qué modelo trabajó de verdad, con ✗ si no es el confirmado.
 
 `MODO=x` busca el campo `modelo_x` del rol; si no existe, **no se envía nada**, para que una errata no
 acabe mandando la tarjeta a un modelo que el PO no confirmó.
@@ -69,6 +87,22 @@ decisión ya tomada (un ADR), o el trabajo se sale de lo que decía la tarjeta.
 
 **Lo que se registra** en la tarjeta (§Notas, una línea por despacho): rol, modelo, duración y
 veredicto. El `MODELO` de la tarjeta es el del agente que la implementó, no el del asistente.
+
+## Higiene de ramas
+
+`make ramas` separa las **vivas** (tienen commits que la principal no tiene) de las **integradas**.
+El asistente lo usa cuando el PO pregunta por el estado, cuando se acumulan avisos del portero y
+antes de cerrar una fase.
+
+- De cada rama viva da **una línea**: qué contiene, si sigue teniendo sentido y en qué orden la
+  integraría. Si una rama mezcla trabajo de una tarjeta con otra cosa (una actualización del kit, por
+  ejemplo), lo dice y propone cómo separarlo.
+- **Fusionar es del PO.** El asistente prepara la propuesta; no fusiona ni aunque sea obvio.
+- `make ramas LIMPIAR=1` solo con el sí del PO, y solo borra integradas en local (`git branch -d` se
+  niega si quedara algo sin fusionar).
+- **En el remoto no borra nunca.** Prepara la lista de `git push origin --delete <rama>` para que el
+  PO la revise y la ejecute él. Los ganchos de git lo impiden de todos modos: borrar una rama del
+  remoto borra su rastro.
 
 ## Qué no hace
 
