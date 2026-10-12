@@ -7,15 +7,16 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (2/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B50](tarjetas/B50-extender-la-cortesia-http-por-dominio-y-robots-txt.md) | Extender la cortesía HTTP por dominio y robots.txt | funcionalidad | F02 | NFR5, NFR6, R2 | P14, P08, P09 | — | 2026-10-03 | — | — |  |
+| [B50](tarjetas/B50-extender-la-cortesia-http-por-dominio-y-robots-txt.md) | Extender la cortesía HTTP por dominio y robots.txt | funcionalidad | F02 | NFR5, NFR6, R2 | P14, P08, P09 | GLM 5.3 Flash | 2026-10-03 | 2026-10-11 | — |  |
+
+## Listo (1/5)
+
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | — | 2026-10-03 | — | — |  |
 
 ## Backlog (21)

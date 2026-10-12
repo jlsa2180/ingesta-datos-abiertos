@@ -1,17 +1,17 @@
 # B50 — Extender la cortesía HTTP por dominio y robots.txt
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 20
 CUBRE: NFR5, NFR6, R2
 PRUEBAS: P14, P08, P09
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
-INICIO: —
+INICIO: 2026-10-11
 CIERRE: —
-RAMA: —
+RAMA: feat/B50-cortesia-http-robots
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -63,12 +63,56 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: cortesía HTTP por dominio compartida (B50): los cuatro conectores
+  (json_api, archivo, ckan —resolución, descarga y descubrimiento— y tabla_html)
+  esperan su turno por dominio antes de cada petición, con la `CortesiaPorDominio`
+  (`src/ingesta/fuentes/_cortesia.py`) que la composición comparte entre todo el
+  proceso: turnos reservados bajo cerrojo, seguros para orígenes concurrentes, con
+  reloj y espera inyectables.
+- Añadido: clave global `rate_limit_default_por_dominio` en `Configuracion`
+  (NFR6), validada con el nuevo `numero_positivo` (admite decimales: "0.5");
+  la composición la siembra a "1" en instalaciones nuevas y la inyecta al arrancar.
+- Impacto en comportamiento: un origen sin `cortesia.rate_limit` propio hereda el
+  global (antes no esperaba); dos orígenes del mismo dominio ya no pueden hacer
+  racha aunque corran en hilos distintos; el rate limit declarado manda sobre el
+  global; un rate limit no válido (incluido NaN/infinito, que se colaba) se
+  rechaza antes del primer HTTP; `tabla_html` sigue consultando el robots.txt del
+  origen antes de la página (denegación: `ErrorRobots` sin descargar, la versión
+  anterior queda intacta) y los demás conectores no añaden solicitudes a dominios
+  ajenos (ninguno consulta robots.txt: probado); sin rate limit declarado ni
+  global no hay espera artificial; sin reintentos ni backoff (B51).
+- Atlas actualizado: subsistemas/fuentes y subsistemas/config · INTERFACES
+  API-config-limites e INTF-nucleo-fuente · CONTRATOS json-api/archivo/ckan/
+  tabla-html-declarativa · LIMITACIONES (ancla de línea) · `generado/`
+  regenerado con `make atlas`.
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-10-03 · Tarjeta preparada para F02. Prioridad propuesta, pendiente de decisión del PO.
+- 2026-10-12 · Implementada en feat/B50-cortesia-http-robots. Decisiones: (1) el
+  global heredado viaja DENTRO de la `CortesiaPorDominio` (un solo objeto inyectado
+  por conector; ckan se lo pasa a su `FuenteArchivo` interna: resolución y descarga
+  comparten turnos, cada URL por su dominio); (2) el turno se RESERVA bajo cerrojo
+  antes de dormir (antes se marcaba tras dormir): el comportamiento secuencial no
+  cambia (las pruebas de B12 siguen en verde) y los hilos concurrentes obtienen
+  turnos separados; (3) `numero_positivo` en `limites.py` para límites con
+  decimales, con la unidad en el mensaje. Pruebas: 878 en verde, incluidas 27
+  nuevas (P14 en los cuatro test de integración + P09 + cableado de composición).
+  ⚠️ Bloqueos de sandbox: no puedo ejecutar `make` (tablero lo regeneró el gancho
+  del kit, pero `make atlas`/`make verificar`/`make lint` quedan sin correr) ni
+  `uv run ruff`/`uv run python`: `docs/atlas/generado/` está DESFASADO hasta que
+  alguien haga `make atlas`, y el lint/format debe pasarlo el portero. Sigue: 1)
+  `make atlas` y subirlo a esta rama; 2) `make verificar test` en verde; 3) Validador.
+- 2026-10-12 · Para el Coordinador: `archivo.py` queda en 409 líneas (> 400 del
+  atlas; aviso no bloqueante). Propongo tarjeta para partir la entrega al catálogo
+  (`_entregar_campos`/`_validar_plan`/`_validar_contexto`/`_rechazar_colision`,
+  hoy duplicada en json_api, archivo y tabla_html) en un módulo privado común.
+  Para B51: el hueco dejado a propósito es reintento/backoff; la cortesía ya
+  queda lista para espaciar también los reintentos.
+- 2026-10-12 · Cierre (relevo de la implementación): `make atlas` regenerado y
+  `archivo.py` recortado a 392 líneas moviendo el resolutor de hoja a
+  `_celdas_archivo.hoja_de` (sin cambio de comportamiento); resueltos 4 hallazgos
+  de lint/format que la sesión previa no pudo correr (imports, 3 líneas largas).
+  `make verificar test` en verde: 0 errores y 878 pruebas.
