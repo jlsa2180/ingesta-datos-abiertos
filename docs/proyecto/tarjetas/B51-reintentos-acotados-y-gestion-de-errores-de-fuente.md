@@ -104,7 +104,7 @@ Veredicto: VISTO BUENO   (técnico; los hallazgos son menores y no exigen otra r
   cambian y sin ellos el fallo no es transitorio—.
 - Impacto en comportamiento: ninguno todavía (la política existe y está probada; ningún
   conector la usa hasta B56).
-- Atlas actualizado: generado (PENDIENTE de `make atlas`: bloqueado por el sandbox) ·
+- Atlas actualizado: generado ·
   subsistemas/fuentes.md · subsistemas/config.md · INTERFACES API-config-limites · CONTRATOS
   ninguno (los contratos de reintentos llegan con la integración de B56)
 
