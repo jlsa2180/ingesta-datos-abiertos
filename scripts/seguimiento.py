@@ -9,6 +9,7 @@ Uso (normalmente vía make; `make help` lista todo):
     release X.Y.Z | fe-erratas X.Y.Z (notas completas de una versión ya etiquetada) | cierre-fase FNN
     respaldo | probar-restauracion
     ganchos [estado]          (activa los ganchos de git en este clon)
+    es-gestionado RUTA        (0 si el fichero lo mantiene el kit; lo usa el hook de Claude Code)
     commit-msg FICHERO | gancho-pre-commit | gancho-pre-push   (los llama git)
 
 Configuración: seguimiento.config.json en la raíz del repo.
@@ -367,6 +368,8 @@ def main() -> int:
         print(seg_panel.panel())
     elif orden == "ganchos":
         return seg_ganchos.estado() if len(a) > 1 and a[1] == "estado" else seg_ganchos.instalar()
+    elif orden == "es-gestionado" and len(a) > 1:
+        return 0 if seg_ganchos.es_gestionado(a[1]) else 1
     elif orden == "gancho-pre-commit":
         return seg_ganchos.pre_commit()
     elif orden == "gancho-pre-push":

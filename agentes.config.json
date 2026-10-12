@@ -1,0 +1,35 @@
+{
+  "_ayuda": "A quién despacha el Asistente del PO (make despachar R=rol P=fichero MODELO=...). En 'comando': @{prompt} se sustituye por el mensaje, {modelo} por el modelo elegido y {cwd} por la raíz del repo.",
+  "_modos": "MODO=x busca el campo 'modelo_x'. Sin MODO se usa 'modelo'. Si MODO no existe para ese rol, no se envía nada.",
+  "_confirmacion": "El PO confirma siempre el modelo: MODELO= es obligatorio y debe coincidir. 'modelo_forzable': false significa que la herramienta NO acepta elegir modelo por línea de comandos (el efectivo es el que tenga configurado); se avisa en cada despacho.",
+  "_limites": "Los despachos van en serie. Aprobar, fusionar, publicar, cerrar fase y cambiar el alcance no se despachan nunca: son del PO.",
+
+  "coordinador": {
+    "_comentario": "ChatGPT por la CLI de Codex, con esfuerzo de razonamiento BAJO: preparar tarjetas y vigilar el flujo no necesita más, y así responde rápido. Para una planificación difícil, cambia model_reasoning_effort a medium o high en esta línea. Alternativa: subagente del propio asistente (.claude/agents/coordinador.md), poniendo 'comando': [].",
+    "modelo": "gpt-5.6-sol",
+    "comando": ["codex", "exec", "-m", "{modelo}", "-c", "model_reasoning_effort=\"low\"", "-C", "{cwd}", "--sandbox", "workspace-write", "@{prompt}"],
+    "modelo_forzable": true,
+    "tope_minutos": 25,
+    "exigir_rama_propia": false
+  },
+
+  "desarrollador": {
+    "_comentario": "GLM por zcode (Z.AI) en modo yolo: escribe, prueba y commitea solo; los ganchos de git son el límite. MODO=grande para GLM-5.3 en tarjetas con diseño de verdad.",
+    "modelo": "GLM-5.3-Flash",
+    "modelo_grande": "GLM-5.3",
+    "comando": ["zcode", "-p", "@{prompt}", "--cwd", "{cwd}", "--mode", "yolo"],
+    "modelo_forzable": false,
+    "tope_minutos": 45,
+    "exigir_rama_propia": true
+  },
+
+  "validador": {
+    "_comentario": "Claude. Sonnet 5.5 por defecto; MODO=completa sube a Opus 5.5 para núcleo, datos o seguridad.",
+    "modelo": "claude-sonnet-5-5",
+    "modelo_completa": "claude-opus-5-5",
+    "comando": ["claude", "-p", "@{prompt}", "--model", "{modelo}", "--permission-mode", "acceptEdits"],
+    "modelo_forzable": true,
+    "tope_minutos": 30,
+    "exigir_rama_propia": false
+  }
+}
