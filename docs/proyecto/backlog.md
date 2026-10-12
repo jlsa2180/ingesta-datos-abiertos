@@ -11,20 +11,20 @@
 
 —
 
-## Listo (1/5)
+## Listo (2/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
+| [B51](tarjetas/B51-reintentos-acotados-y-gestion-de-errores-de-fuente.md) | Reintentos acotados y gestión de errores de fuente | funcionalidad | F02 | CE2, NFR4, NFR6, R2 | P15, P07, P09 | — | 2026-10-03 | — | — |  |
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | — | 2026-10-03 | — | — |  |
 
-## Backlog (21)
+## Backlog (20)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B48](tarjetas/B48-bug-el-kit-falla-en-worktrees-de-git-porque-asume-.md) | bug: el kit falla en worktrees de git porque asume .git como directorio | defecto | F02 | — | — | — | 2026-10-01 | — | — |  |
 | [B38](tarjetas/B38-sistema-visual-base-sin-build-tokens-css-y-estruct.md) | Sistema visual base sin build: tokens CSS y estructura de pagina | funcionalidad | F04 | NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B39](tarjetas/B39-componentes-de-interfaz-reutilizables-en-las-panta.md) | Componentes de interfaz reutilizables en las pantallas existentes | funcionalidad | F04 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
-| [B51](tarjetas/B51-reintentos-acotados-y-gestion-de-errores-de-fuente.md) | Reintentos acotados y gestión de errores de fuente | funcionalidad | F02 | CE2, NFR4, NFR6, R2 | P15, P07, P09 | — | 2026-10-03 | — | — |  |
 | [B27](tarjetas/B27-destino-base-de-datos-externa-por-origen.md) | Destino base de datos externa por origen | funcionalidad | F03 | O1 | P06 | — | 2026-09-22 | — | — |  |
 | [B33](tarjetas/B33-prueba-de-carga-y-rendimiento-de-ingesta-y-web.md) | Prueba de carga y rendimiento de ingesta y web | tecnica | F03 | NFR3 | P06 | — | 2026-09-27 | — | — |  |
 | [B32](tarjetas/B32-validar-ce1-con-diez-fuentes-reales-durante-cuatro.md) | Validar CE1 con diez fuentes reales durante cuatro semanas | funcionalidad | F03 | CE1, O1 | P02 | — | 2026-09-27 | — | — |  |
