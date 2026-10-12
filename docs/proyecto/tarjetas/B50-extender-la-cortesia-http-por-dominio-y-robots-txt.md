@@ -1,6 +1,6 @@
 # B50 — Extender la cortesía HTTP por dominio y robots.txt
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 20
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
 INICIO: 2026-10-11
-CIERRE: —
+CIERRE: 2026-10-12
 RAMA: feat/B50-cortesia-http-robots
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-12
 VERSION: —
 
 <!--
