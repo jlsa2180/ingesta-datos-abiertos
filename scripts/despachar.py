@@ -19,6 +19,7 @@ import datetime as dt
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -94,19 +95,32 @@ def modelo_efectivo(conf: dict, f: Path, desde: int) -> list[str]:
     return vistos
 
 
+def resolver(valor: str) -> str | None:
+    """'${VAR}' se toma del entorno; '!orden' ejecuta esa orden y usa su salida (así una clave puede
+    venir del llavero y no depender de cómo se arrancó la sesión); cualquier otra cosa es literal."""
+    if valor.startswith("!"):
+        try:
+            r = subprocess.run(shlex.split(valor[1:]), capture_output=True, text=True, timeout=15)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout.strip() or None
+    for nombre in re.findall(r"\$\{([A-Z0-9_]+)\}", valor):
+        if not os.environ.get(nombre):
+            return None
+        valor = valor.replace("${" + nombre + "}", os.environ[nombre])
+    return valor
+
+
 def entorno_de(conf: dict) -> tuple[dict, list[str]]:
-    """Variables de entorno del rol. ${VAR} se toma del entorno real: las claves nunca se
-    guardan en el repositorio."""
+    """Variables de entorno del rol. El valor puede ser uno o una lista de alternativas: se usa la
+    primera que se resuelva. Las claves nunca se guardan en el repositorio."""
     env, faltan = dict(os.environ), []
     for k, v in (conf.get("entorno") or {}).items():
-        valor, falta = str(v), False
-        for nombre in re.findall(r"\$\{([A-Z0-9_]+)\}", valor):
-            if not os.environ.get(nombre):
-                faltan.append(nombre)
-                falta = True
-            else:
-                valor = valor.replace("${" + nombre + "}", os.environ[nombre])
-        if not falta:
+        candidatos = v if isinstance(v, list) else [v]
+        valor = next((r for r in (resolver(str(c)) for c in candidatos) if r), None)
+        if valor is None:
+            faltan.append(f"{k} (ninguna fuente dio valor: {', '.join(str(c) for c in candidatos)})")
+        else:
             env[k] = valor
     return env, faltan
 
@@ -116,8 +130,8 @@ def comprobaciones(conf: dict, cmd: list[str], simular: bool, modelo: str, confi
     problemas = []
     faltan = entorno_de(conf)[1]
     if faltan:
-        problemas.append("Falta la variable de entorno " + ", ".join(faltan)
-                         + f": este rol la necesita ({conf.get('_entorno_ayuda', 'mírate agentes.config.json')}).")
+        problemas.append("No puedo resolver " + "; ".join(faltan)
+                         + f". Este rol lo necesita: {conf.get('_entorno_ayuda', 'mírate agentes.config.json')}")
     if not confirmado:
         problemas.append(f"Falta MODELO: el PO confirma siempre a qué modelo se envía "
                          f"(aquí sería '{modelo}'). Añade MODELO={modelo}.")

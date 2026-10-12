@@ -9,7 +9,7 @@
 |---|---|---|---|---|---|---|---|
 | F00 | Definición y decisiones | cerrada | 2026-09-16 | 2026-09-23 | — | — | [F00](fases/F00-acta.md) |
 | F01 | MVP núcleo de ingesta | cerrada | 2026-09-23 | 2026-10-03 | CE2 (parcial) | v0.4.0 | [F01](fases/F01-acta.md) |
-| F02 | Robustez y salud | en curso | 2026-10-03 | por decidir | CE2 | por decidir | — |
+| F02 | Robustez y salud | en curso | 2026-10-03 | 2026-11-13 | CE2 | v0.5.0 | — |
 | F03 | Escala y base de conocimiento | pendiente | — | — | CE1 | por decidir | — |
 | F04 | Interfaz para no técnicos | pendiente | — | — | CE3 | por decidir | — |
 | F05 | Agente interno | pendiente | — | — | — | por decidir | — |
@@ -41,7 +41,7 @@ de F01; sus siguientes versiones se decidirán al planificar cada fase, sin reut
 **Alcance:** monitor de salud + alertas (tras B14); rate limiting, backoff y `robots.txt`; reintentos y gestión de errores; detección de cambios de estructura en scraping.
 **Criterio de salida:** 10+ fuentes estables durante 2 semanas; un fallo de fuente se notifica sin revisar logs.
 
-**Plan propuesto al PO (2026-10-03; fecha y versión aún por decidir):** fin el **2026-10-30**, versión **v0.5.0**. La planificación usa las 2–4 semanas de F02 y reserva del 16 al 30 de octubre para catorce días completos de observación en un anfitrión siempre activo. Si la implementación, el anfitrión o un cambio posterior real llegan más tarde, se desplaza la fecha; el cierre depende de la evidencia y del acta, no del calendario.
+**Plan (2026-10-03; fecha y versión fijadas por el PO el 2026-10-11):** fin el **2026-11-13**, versión **v0.5.0**. Re-planificado con el throughput real de F01: el desarrollo de B14–B54 llega hacia el 23 de octubre y B55 reserva catorce días completos de observación en un anfitrión siempre activo (24/10–6/11), más acta y release. Rango: 6/11 en el mejor caso, 27/11 si falta el cambio posterior real o el anfitrión. Si la implementación, el anfitrión o un cambio posterior real llegan más tarde, se desplaza la fecha; el cierre depende de la evidencia y del acta, no del calendario.
 
 | Orden propuesto | Tarjeta | Dependencia y resultado esperado |
 |---|---|---|
