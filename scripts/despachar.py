@@ -70,6 +70,30 @@ def comando(rol: str, prompt: Path, modo: str) -> tuple[list[str], dict]:
     return cmd, conf
 
 
+def registro_de(conf: dict) -> tuple[Path, int]:
+    """Fichero donde la herramienta anota el modelo que usa, y su tamaño ahora: así después se leen
+    solo las líneas nuevas. Sirve para comprobar el modelo efectivo cuando no se puede elegir."""
+    r = conf.get("registro_modelo") or {}
+    if not r.get("fichero"):
+        return None, 0
+    f = Path(str(r["fichero"]).replace("{fecha}", dt.date.today().isoformat())).expanduser()
+    return f, (f.stat().st_size if f.exists() else 0)
+
+
+def modelo_efectivo(conf: dict, f: Path, desde: int) -> list[str]:
+    patron = (conf.get("registro_modelo") or {}).get("patron")
+    if not (f and patron and f.exists()):
+        return []
+    with f.open("r", encoding="utf-8", errors="replace") as fh:
+        fh.seek(desde)
+        nuevo = fh.read()
+    vistos = []
+    for m in re.findall(patron, nuevo):
+        if m not in vistos:
+            vistos.append(m)
+    return vistos
+
+
 def entorno_de(conf: dict) -> tuple[dict, list[str]]:
     """Variables de entorno del rol. ${VAR} se toma del entorno real: las claves nunca se
     guardan en el repositorio."""
@@ -143,6 +167,7 @@ def despachar(rol: str, prompt: Path, modo: str, simular: bool, confirmado: str)
     log = REGISTRO / f"{sello}-{rol}.log"
     CERROJO.write_text(f"{rol} · {modelo} · desde {sello}", encoding="utf-8")
     t0 = time.time()
+    reg, desde = registro_de(conf)
     try:
         codigo = ejecutar(cmd, conf, log, texto, visible)
     finally:
@@ -152,6 +177,14 @@ def despachar(rol: str, prompt: Path, modo: str, simular: bool, confirmado: str)
     print(f"\n{'✓' if codigo == 0 else '✗'} {rol} ({modelo}) terminó con código {codigo} en "
           f"{minutos:.1f} min · registro: {log.relative_to(RAIZ)}")
     print("Últimas líneas:\n  " + "\n  ".join(cola))
+    efectivo = modelo_efectivo(conf, reg, desde)
+    if efectivo:
+        coincide = any(e.lower() == modelo.lower() for e in efectivo)
+        print(f"{'✓' if coincide else '✗'} Modelo efectivo según el registro de la herramienta: "
+              f"{', '.join(efectivo)}" + ("" if coincide else f" — NO es el confirmado ({modelo}). "
+              "Corrígelo en la herramienta o dile al PO con qué se hizo de verdad."))
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(f"\n## Modelo efectivo\n\n{', '.join(efectivo)} (confirmado: {modelo})\n")
     if codigo == 124:
         print("Cortado por tiempo: la tarjeta es demasiado grande o el agente se atascó. Pártela.")
     return codigo

@@ -16,9 +16,14 @@
 
   "desarrollador": {
     "_comentario": "GLM por zcode (Z.AI) en modo yolo: escribe, prueba y commitea solo; los ganchos de git son el límite.",
-    "_como_cambiar_de_modelo": "zcode no tiene parámetro de modelo: usa el que esté seleccionado en su interfaz (ábrelo y escribe /model). Para elegir el modelo al despachar, usa el rol 'desarrollador-api', que necesita una clave de API de Z.AI en ZAI_API_KEY.",
-    "modelo": "GLM-5.3-Flash",
+    "_como_cambiar_de_modelo": "zcode no tiene parámetro de modelo: usa el que esté seleccionado en su interfaz (ábrelo y escribe /model). Un zcode.json en el proyecto con {\"model\": ...} NO funciona: probado, lo ignora.",
+    "_modelo_declarado": "GLM-5.3 es lo que zcode tiene seleccionado hoy, comprobado en su propio registro. Si lo cambias con /model, cambia también este valor: el despacho lee el registro después de cada envío y avisa si no coinciden.",
+    "modelo": "GLM-5.3",
     "comando": ["zcode", "-p", "@{prompt}", "--cwd", "{cwd}", "--mode", "yolo"],
+    "registro_modelo": {
+      "fichero": "~/.zcode/cli/log/zcode-{fecha}.jsonl",
+      "patron": "GLM-5\\.3(?:-Flash)?"
+    },
     "modelo_forzable": false,
     "tope_minutos": 45,
     "exigir_rama_propia": true
