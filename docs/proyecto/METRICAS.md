@@ -1,4 +1,4 @@
-# Indicadores del proyecto (GENERADO 2026-10-03 — no editar)
+# Indicadores del proyecto (GENERADO 2026-10-11 — no editar)
 
 > `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
 
@@ -6,13 +6,13 @@
 
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
-| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-03 | +10 d | ⚪ |
-| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-03 | +0 d | ⚪ |
-| F02 Robustez y salud | en curso | 0/8 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
-| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-08 | — | ⚪ sin datos |
-| F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-17 | — | ⚪ sin datos |
+| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-11 | +18 d | ⚪ |
+| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-11 | +8 d | ⚪ |
+| F02 Robustez y salud | en curso | 0/8 | 0 % | 20 % | 0.00 | 2026-11-13 | 2026-10-18 | -26 d | 🔴 |
+| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-14 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-20 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
-| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-04 | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-11 | — | ⚪ sin datos |
 
 ## Flujo
 
@@ -25,10 +25,10 @@ WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 31
 
 | Semana (lunes) | Cerradas |
 |---|---|
-| 2026-08-31 |  0 |
 | 2026-09-07 |  0 |
 | 2026-09-14 | ███████ 7 |
 | 2026-09-21 | ██████████████ 14 |
+| 2026-09-28 | ██████████ 10 |
 
 ## Bloqueos
 
