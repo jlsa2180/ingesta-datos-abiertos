@@ -30,8 +30,8 @@
   },
 
   "desarrollador-api": {
-    "_comentario": "Misma IA (GLM) pero con el modelo elegido de verdad: la CLI de Claude apuntada a la API de Z.AI, que habla el protocolo de Anthropic. Aquí MODO=grande SÍ cambia el modelo. Requiere una clave de API creada en z.ai (las credenciales de zcode no sirven: firma sus peticiones con otro esquema).",
-    "_entorno_ayuda": "crea la clave en z.ai y expórtala: export ZAI_API_KEY=...",
+    "_comentario": "NO FUNCIONA TODAVÍA: no lo uses sin probarlo antes con SIMULAR y un envío de prueba. La idea es llamar a GLM con la CLI de Claude apuntada a la API de Z.AI (que habla el protocolo de Anthropic) para poder elegir el modelo de verdad. La clave de API es válida —la API responde a x-api-key y devuelve el modelo pedido—, pero la CLI de Claude recibe '401 token expired or incorrect' tanto con ANTHROPIC_API_KEY como con ANTHROPIC_AUTH_TOKEN: no manda la clave en la cabecera que Z.AI espera. Se deja escrito aquí para no repetir la investigación.",
+    "_entorno_ayuda": "crea la clave en z.ai y expórtala: export ZAI_API_KEY=... (en macOS, mejor desde el llavero)",
     "modelo": "GLM-5.3-Flash",
     "modelo_grande": "GLM-5.3",
     "comando": ["claude", "-p", "@{prompt}", "--model", "{modelo}", "--permission-mode", "acceptEdits"],

@@ -29,18 +29,22 @@ El PO no pega mensajes: el asistente los envía. Qué herramienta y qué modelo 
 |---|---|---|---|
 | Coordinador | `codex` (ChatGPT) | `gpt-5.6-sol`, esfuerzo bajo | o **subagente** del asistente, si se deja `comando: []` |
 | Desarrollador | `zcode` (Z.AI) | `GLM-5.3-Flash` | **no se puede elegir al despachar** (ver abajo) |
-| Desarrollador-api | `claude` → API de Z.AI | `GLM-5.3-Flash` | `MODO=grande` → `GLM-5.3` |
+| Desarrollador-api | `claude` → API de Z.AI | `GLM-5.3-Flash` | **no funciona todavía**: 401 (ver su comentario) |
 | Validador | `claude` | `claude-sonnet-5-5` | `MODO=completa` → `claude-opus-5-5` |
 | Asistente del PO | Claude Code | el de esta sesión | — |
 
 **Cómo se ejecuta GLM, que tiene trampa.** `zcode` no acepta parámetro de modelo: usa el que esté
 seleccionado en su interfaz (`/model`). Por eso su rol tiene `modelo_forzable: false` y `make
-despachar … MODO=grande` **se niega** en vez de fingir que cambia de modelo. Para elegirlo de verdad
-está el rol `desarrollador-api`, que llama a GLM con la CLI de `claude` apuntada a la API de Z.AI (que
-habla el protocolo de Anthropic) y necesita una clave en `ZAI_API_KEY`; sin ella no despacha y dice
-qué variable falta. Las credenciales que guarda `zcode` **no sirven** para eso: firma sus peticiones
-con otro esquema. Si el PO quiere `GLM-5.3` y no hay clave, las opciones son dos y las dices tal cual:
-seleccionarlo en la interfaz de zcode, o crear la clave en z.ai.
+despachar … MODO=grande` **se niega** en vez de fingir que cambia de modelo. El rol `desarrollador-api` intentaba
+resolverlo llamando a GLM desde la CLI de `claude` apuntada a la API de Z.AI, pero **no funciona
+todavía** (401: la CLI no envía la clave en la cabecera que Z.AI espera), y está marcado como tal en la
+configuración. Así que hoy, si el PO quiere otro modelo, lo que se le dice es: **selecciónalo en la
+interfaz de zcode con `/model`**, y después se actualiza el valor declarado en `agentes.config.json`.
+
+Lo que sí hay es **verificación a posteriori**: tras cada despacho, el comando lee el registro que la
+propia herramienta escribe y dice con qué modelo trabajó de verdad, marcándolo con ✗ si no es el que el
+PO confirmó. Si sale ✗, el asistente lo cuenta antes de seguir: la tarjeta tiene que decir en `MODELO`
+lo que de verdad la implementó.
 
 `MODO=x` busca el campo `modelo_x` del rol; si no existe, **no se envía nada**, para que una errata no
 acabe mandando la tarjeta a un modelo que el PO no confirmó.
