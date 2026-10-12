@@ -41,19 +41,20 @@ de F01; sus siguientes versiones se decidirán al planificar cada fase, sin reut
 **Alcance:** monitor de salud + alertas (tras B14); rate limiting, backoff y `robots.txt`; reintentos y gestión de errores; detección de cambios de estructura en scraping.
 **Criterio de salida:** 10+ fuentes estables durante 2 semanas; un fallo de fuente se notifica sin revisar logs.
 
-**Plan (2026-10-03; fecha y versión fijadas por el PO el 2026-10-11):** fin el **2026-11-13**, versión **v0.5.0**. Re-planificado con el throughput real de F01: el desarrollo de B14–B54 llega hacia el 23 de octubre y B55 reserva catorce días completos de observación en un anfitrión siempre activo (24/10–6/11), más acta y release. Rango: 6/11 en el mejor caso, 27/11 si falta el cambio posterior real o el anfitrión. Si la implementación, el anfitrión o un cambio posterior real llegan más tarde, se desplaza la fecha; el cierre depende de la evidencia y del acta, no del calendario.
+**Plan (2026-10-03; fecha y versión fijadas por el PO el 2026-10-11):** fin el **2026-11-13**, versión **v0.5.0**. Re-planificado con el throughput real de F01: el desarrollo de B14–B54 y B56 llega hacia el 23 de octubre y B55 reserva catorce días completos de observación en un anfitrión siempre activo (24/10–6/11), más acta y release. Rango: 6/11 en el mejor caso, 27/11 si falta el cambio posterior real o el anfitrión. Si la implementación, el anfitrión o un cambio posterior real llegan más tarde, se desplaza la fecha; el cierre depende de la evidencia y del acta, no del calendario.
 
 | Orden propuesto | Tarjeta | Dependencia y resultado esperado |
 |---|---|---|
 | 1 | B14 | Estudio breve de changedetection.io; fija la recomendación del canal local y precede B53/B54. |
 | 2 | B50 | Cortesía HTTP por dominio y robots.txt; extiende la protección ya existente de `tabla_html` a las demás peticiones que corresponda. |
-| 3 | B51 | Reintentos, backoff y errores; depende de B50 para que cada intento respete la cortesía. |
-| 4 | B52 | Rotura estructural de tabla HTML detectable con fixture; puede prepararse en paralelo con B50 y alimenta B53/B54. |
-| 5 | B53 | Salud persistente y cadencia omitida; depende de B14 y B52. |
-| 6 | B54 | Avisos de fallo y recuperación; depende de B14 y B53. |
-| 7 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54. |
+| 3 | B51 | Política común de reintentos, backoff y errores; depende de B50 para incorporar la cortesía compartida. |
+| 4 | B52 | Rotura estructural de tabla HTML detectable con fixture; puede prepararse en paralelo con B50/B51 y alimenta B53/B54. |
+| 5 | B56 | Integración de la política en los cuatro conectores y el núcleo, con P15; depende de B51. |
+| 6 | B53 | Salud persistente y cadencia omitida; depende de B14, B52 y B56. |
+| 7 | B54 | Avisos de fallo y recuperación; depende de B14 y B53. |
+| 8 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54 y B56. |
 
-B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. El WIP inicial propuesto es B14/B50/B52 en Listo (tres tarjetas); B51 y B53–B55 esperan sus dependencias. El PO fija prioridades definitivas y decide si adopta la fecha, la versión y el canal de aviso. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
+B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. B51 queda en Listo; B56 permanece en Backlog hasta que B51 esté Hecha. B53–B55 esperan sus dependencias. El PO fija prioridades definitivas y decide si adopta la fecha, la versión y el canal de aviso. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
 
 ## F03 — Escala y base de conocimiento (~2–4 semanas)
 

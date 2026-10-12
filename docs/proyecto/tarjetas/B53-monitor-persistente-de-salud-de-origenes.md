@@ -32,7 +32,7 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Mostrar una salud fiable por origen, incluidos fallos y ejecuciones programadas omitidas, a partir de evidencia persistida.
-- **Contexto:** depende de la nota B14 y de la categoría de estructura de B52. SUB-nucleo §CHANGE-MAP «Cambiar la sincronización o el disparo de trabajos»; SUB-catalogo §`calcular_estado_origen`; SUB-almacenamiento §CHANGE-MAP de consultas/migraciones; SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente»; API-nucleo-programador, INTF-catalogo-origenes, INTF-catalogo-ejecuciones y CONTRACT-programacion-persistente. `definicion-tecnica.md` §Modelo de datos (`estado_salud`, `ultimo_error`); R8 exige distinguir un anfitrión dormido de una fuente sana.
+- **Contexto:** depende de la nota B14, de la categoría de estructura de B52 y de las categorías seguras de error de B56. SUB-nucleo §CHANGE-MAP «Cambiar la sincronización o el disparo de trabajos»; SUB-catalogo §`calcular_estado_origen`; SUB-almacenamiento §CHANGE-MAP de consultas/migraciones; SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente»; API-nucleo-programador, INTF-catalogo-origenes, INTF-catalogo-ejecuciones y CONTRACT-programacion-persistente. `definicion-tecnica.md` §Modelo de datos (`estado_salud`, `ultimo_error`); R8 exige distinguir un anfitrión dormido de una fuente sana.
 - **Ficheros:** `src/ingesta/catalogo/origenes.py` y puerto de salud si procede, `src/ingesta/almacenamiento/{repositorio,migraciones}.py` solo si falta evidencia persistida, `src/ingesta/nucleo/programador.py`, `src/ingesta/web/{app.py,plantillas/origenes_lista.html}`, `src/ingesta/config/{limites.py,i18n/es.py,i18n/en.py}`, `src/ingesta/composicion.py`, pruebas unitarias/integración/e2e de catálogo, programación y web; atlas afectado.
 - **Criterios de aceptación:**
   1. La vista de orígenes indica última ejecución, resultado, último error y cadencia esperada de cada origen activo. Distingue `nunca_ejecutado`, saludable, fallo, pausado y retraso de ejecución, sin convertir una ausencia de ejecuciones en éxito.
@@ -72,3 +72,4 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-10-03 · En Backlog hasta cerrar B14 y concretar su decisión sobre monitor. Prioridad propuesta, pendiente del PO.
+- 2026-10-12 · El corte de B51 añade B56 como dependencia para disponer de categorías seguras de error antes de construir la salud persistente.
