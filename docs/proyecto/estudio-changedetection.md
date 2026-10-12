@@ -1,6 +1,6 @@
 # Estudio B14 — changedetection.io ante el monitor de salud y los avisos locales de F02
 
-> **Fecha:** 2026-10-03 · **Estado:** propuesto (pendiente de decisión del PO) · **Ámbito:** tarjeta B14, insumo para B53/B54
+> **Fecha:** 2026-10-03 (revisada 2026-10-11, ronda 2) · **Estado:** propuesto (pendiente de decisión del PO) · **Ámbito:** tarjeta B14, insumo para B53/B54
 > Hechos de changedetection.io contrastados con fuentes primarias (recuadro «Fuentes primarias»). Lo propio de este proyecto se marca como tal y es hipótesis o recomendación, nunca función existente.
 
 ## 1. Qué hace changedetection.io (hechos contrastados)
@@ -26,12 +26,16 @@ no conoce filas, claves ni bases de datos.
 - **Notificaciones:** vía Apprise (email, Discord, Telegram, HTTP POST/JSON, syslog…), con URLs
   resueltas por niveles watch → tag → global, plantillas Jinja2 con variables como `{diff}`,
   `{diff_full}`, `{current_snapshot}`, `{base_url}`, y silenciado por watch
-  (`notification_muted`). El aviso por cambio se envía solo desde la segunda revisión en adelante
-  (`history_n >= 2`, nunca en la primera). Fallos de filtro sí tienen aviso con umbral:
-  `consecutive_filter_failures` alcanza `filter_failure_notification_threshold_attempts`, envía
-  un aviso y **resetea el contador a 0** (un fallo persistente vuelve a avisar cada N ciclos).
-- **Deduplicación:** inherente al modelo (un watch, un snapshot por revisión con timestamp
-  único); no deduplica filas ni valores: no sabe qué es una fila.
+  (`notification_muted`). El aviso por cambio se envía solo cuando el historial ya tiene dos
+  snapshots (`history_n >= 2`): la «segunda revisión» es en rigor el segundo snapshot, es decir,
+  el primer cambio respecto de la línea base; nunca en la primera toma. Fallos de filtro tienen
+  aviso con umbral solo si el watch tiene `filter_failure_notification_send` activo (por defecto
+  no): cuando `consecutive_filter_failures` alcanza
+  `filter_failure_notification_threshold_attempts` envía un aviso y **resetea el contador a 0**
+  (un fallo persistente vuelve a avisar cada N ciclos; con umbral 0 avisa en cada fallo).
+- **Deduplicación:** inherente al modelo: el watch solo guarda snapshot si el contenido cambió o
+  es la primera toma (`worker.py`), con timestamp único; no deduplica filas ni valores: no sabe
+  qué es una fila.
 
 ## 2. Hash por página frente a hash por fila
 
@@ -40,7 +44,7 @@ no conoce filas, claves ni bases de datos.
 | Unidad comparada | Texto de la página completa (tras selectores) | Cada fila, con SHA-256 sobre JSON canónico (`cambios.py`) |
 | Identidad de lo comparado | Ninguna: solo «el contenido cambió» | Clave canónica de `Origen.clave` (o el propio hash de fila) |
 | Resultado | Binario: hay diff de texto o no lo hay | Conteos estructurados de nuevas / cambiadas / eliminadas |
-| Reordenación de filas | Puede producir un diff espurio según el texto resultante | No genera versión: `hash_archivo` ordena los hashes de fila (CONTRACT-cambios-por-hash) |
+| Reordenación de filas | **Hipótesis propia:** puede producir un diff espurio según el texto resultante (inferencia de este estudio, no contrastada en las fuentes) | No genera versión: `hash_archivo` ordena los hashes de fila (CONTRACT-cambios-por-hash) |
 | Qué persiste | Snapshots de texto completos, fechados | `EstadoFila` (clave + hash) y `VersionDatos` publicadas con conteos |
 | Aviso asociado | Uno por cambio de página, con el diff incrustado | Los avisos se derivarían de ejecuciones y estados, no del hash directamente |
 
@@ -51,28 +55,29 @@ los conteos que verá la web (API-nucleo-ejecutar-ingesta, CONTRACT-cambios-por-
 
 ## 3. Ideas reutilizables para B53/B54
 
-1. **Aviso por transición, no por evento.** Apprise dispara una notificación por cambio de
-   estado, no una por ciclo. Para B54: mientras exista un aviso abierto de la misma
-   (origen, categoría), repetir el mismo estado no crea otro aviso; solo transiciones nuevas.
-2. **Umbral antes de avisar de fallos repetidos.** El patrón `consecutive_filter_failures` +
+1. **Umbral antes de avisar de fallos repetidos.** El patrón `consecutive_filter_failures` +
    umbral + aviso evita ruido ante un fallo persistente de extracción. Análogo directo para el
    retraso de cadencia de B53: umbral en `Configuracion` (NFR6) y reloj inyectable.
-3. **Segunda revisión como condición de aviso.** `history_n >= 2` impide avisar en la primera
-   ingesta. Aquí: `nunca_ejecutado` no es un fallo y no genera aviso; el primer éxito tampoco.
-4. **Evidencia persistida, no logs.** changedetection.io guarda `last-error.txt` y captura de
+2. **Segundo snapshot como condición de aviso.** `history_n >= 2` impide avisar en la primera
+   toma. Aquí: `nunca_ejecutado` no es un fallo y no genera aviso; el primer éxito tampoco.
+3. **Evidencia persistida, no logs.** changedetection.io guarda `last-error.txt` y captura de
    error consultables por UI/API. Aquí ya existe el historial de ejecuciones
    (INTF-catalogo-ejecuciones, P10) y NFR7 exige consulta sin logs crudos: el aviso de B54 debe
    enlazar a esa evidencia, no reproducirla.
-5. **Restauración explícita del estado.** `last_error = False` + limpieza de artefactos es la
+4. **Restauración explícita del estado.** `last_error = False` + limpieza de artefactos es la
    mitad buena de su recuperación; le falta avisar. B54: cerrar el aviso abierto una sola vez y
    dejar que `calcular_estado_origen` derive el estado resultante.
-6. **Resolución por niveles y silenciado.** Watch → tag → global y `notification_muted` son un
+5. **Resolución por niveles y silenciado.** Watch → tag → global y `notification_muted` son un
    modelo cómodo. Análogo aquí sería carpeta/origen → global; hoy solo hay configuración global
    (pregunta 3 abajo).
-7. **Límites de longitud por canal.** Su wiki advierte que exceder el límite del canal (p. ej.
+6. **Límites de longitud por canal.** Su wiki advierte que exceder el límite del canal (p. ej.
    2000 caracteres de Discord) **falla en silencio**. Para cualquier canal opt-in de B54:
    plantilla con variables estructuradas (NFR2, catálogos i18n) y truncado explícito, nunca
    silencioso.
+
+> La deduplicación por transición que proponen §5 y D2 (un aviso abierto por (origen, categoría)
+> absorbe repeticiones) **no** es una idea reutilizable de changedetection.io: el producto no
+> tiene noción de aviso abierto ni de transición. Es propuesta propia de este proyecto para B54.
 
 ## 4. Qué no aplica (y por qué)
 
@@ -113,6 +118,15 @@ mediante una interfaz propia de notificador (estilo Apprise pero mínima, con un
 configurado), nunca con Apprise como dependencia por defecto. El email u otros servicios remotos
 quedan fuera por defecto.
 
+**Consecuencia contractual de los canales opt-in (NFR5, P08):** hoy
+CONTRACT-sin-texto-claro-ni-telemetria veta todo cliente HTTP fuera de SUB-fuentes, y el cerco
+de red de P08 (`tests/integracion/test_seguridad.py`) hace fallar y registra cualquier conexión
+saliente no simulada, incluida una a `localhost`. Por tanto el webhook de arriba **exigiría
+cambiar ese contrato (y probablemente un ADR)**, además de abrir un hueco explícito en el
+cerco; la notificación de escritorio no toca el contrato, pero añade una dependencia o invoca
+un binario del sistema, así que **exigiría revisar el inventario de DEPENDENCIAS.md**. Ninguno
+de los dos es gratis: forman parte de lo que el PO decide al aprobar D3.
+
 **Comportamiento requerido (independiente del canal):**
 
 - **Al reiniciar:** los avisos pendientes e historial viven en el plano de control, así que
@@ -124,17 +138,22 @@ quedan fuera por defecto.
 - **Recuperación:** el aviso abierto se cierra una sola vez con registro de recuperación; sin
   aviso abierto no hay «recuperación» que notificar (evita avisos de recuperación fantasma).
 - **Fallo de entrega del aviso:** se registra para reintento y no altera el resultado de la
-  ingesta ni el estado de filas.
+  ingesta ni el estado de filas (dónde vive esa cola: pregunta 6 de §6).
 
 ## 6. Decisiones y preguntas para B53/B54
 
 **Decisiones propuestas (las aprueba el PO; ninguna es función existente):**
 
 - D1 · B53 deriva el retraso de cadencia comparando la última ejecución persistida contra la
-  frecuencia del origen (`PROGRAMACION`, CONTRACT-programacion-persistente), con umbral en
-  `Configuracion` y reloj inyectable; el estado visible tras reiniciar (SUB-web CHANGE-MAP
-  «Nueva ruta o cambio de una existente»; SUB-almacenamiento CHANGE-MAP de migraciones si falta
-  evidencia). Vía SUB-nucleo CHANGE-MAP «Cambiar la sincronización o el disparo de trabajos».
+  programación del origen (campo `programacion` del Origen: `activo` + frecuencia, según
+  `definicion-tecnica.md` §Modelo de datos; contrato CONTRACT-programacion-persistente). El
+  umbral de retraso sería **otra clave nueva** de `Configuracion` (NFR6), distinta de
+  `misfire_gracia_segundos`, que ya existe y cubre el margen del disparo (API-nucleo-programador,
+  `CLAVE_MISFIRE_GRACIA` en `src/ingesta/config/limites.py`). La detección vive en SUB-nucleo
+  (CHANGE-MAP «Cambiar la sincronización o el disparo de trabajos»; interfaz
+  API-nucleo-programador) y su resultado debe verse en la web también tras reiniciar (SUB-web
+  CHANGE-MAP «Nueva ruta o cambio de una existente»; SUB-almacenamiento CHANGE-MAP de
+  migraciones si falta evidencia).
 - D2 · B54 modela el aviso como entidad persistente con deduplicación por transición (§5), puerto
   nuevo y migración; disparo en `nucleo` (`ejecutor`/`programador`), presentación en `web`,
   textos en i18n (NFR2). No se imita la recuperación silenciosa de changedetection.io.
@@ -147,9 +166,14 @@ quedan fuera por defecto.
    `filter_failure_notification_threshold_attempts`) o un aviso abierto basta hasta recuperación?
 2. ¿Retención de avisos propia (análoga a `versiones_max`) o el historial de ejecuciones basta
    como evidencia enlazada?
-3. ¿Silenciado por origen/carpeta (§3.6) en F02 o queda para fases posteriores?
+3. ¿Silenciado por origen/carpeta (§3.5) en F02 o queda para fases posteriores?
 4. ¿La rotura estructural de B52 genera su propia categoría de aviso (criterio 3 de B53) o se
    notifica como `error` genérico con detalle?
+5. ¿Qué categorías de aviso existen en total? B54 necesita fijarlas **antes de diseñar el
+   puerto** (la pregunta 4 es un caso particular: rotura estructural como categoría propia o
+   como `error` genérico).
+6. ¿Dónde vive la cola de reintento de entrega del aviso (criterio 3 de B54, §5): migración
+   propia o reutilizar la persistencia de avisos del canal primario?
 
 ## Fuentes primarias
 
