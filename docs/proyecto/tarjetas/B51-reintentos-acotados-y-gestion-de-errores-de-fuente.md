@@ -1,6 +1,6 @@
 # B51 — Política común de reintentos acotados
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 30
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
 INICIO: 2026-10-12
-CIERRE: —
+CIERRE: 2026-10-12
 RAMA: feat/B51-politica-reintentos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-12
 VERSION: —
 
 <!--
