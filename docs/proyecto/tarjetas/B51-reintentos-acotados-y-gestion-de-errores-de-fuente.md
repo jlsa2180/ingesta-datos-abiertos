@@ -54,6 +54,33 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude (Sonnet 5.5)   Modo: ligera   Commit/rama revisada: 8db9547 · feat/B51-politica-reintentos
+Verificación: make verificar test → verde (951 pruebas, atlas OK; 0 errores, 5 avisos de ramas ajenas)
+Criterios de la tarjeta: cumplidos (1 y 2). Solo ErrorRed y ErrorHttp 429/5xx son transitorios (un ErrorHttp sin
+  estado no lo es); cortesia.reintentos manda sobre reintentos_default; cero válido; booleanos, negativos y no enteros
+  rechazados antes del primer turno; Retry-After solo delay-seconds en 429/503, sustituye al backoff y se acota por
+  tope y presupuesto; cada intento llama a esperar_turno; reloj/espera inyectables; valores en Configuracion.
+  No se tocan conectores, composicion.py ni nucleo/ejecutor.py (diff contra main).
+Checklist de lineamientos: ✓ 1-8 (hallazgos menores abajo, ninguno bloquea)
+Hallazgos:
+ 1. (menor) `definicion-tecnica.md` §Modelo de datos (línea 74) solo nombra `reintentos_default`; faltan
+    `reintento_base_segundos`, `reintento_tope_segundos` y `reintento_presupuesto_segundos`. Actualizar ese documento
+    basta (lo hace el Coordinador, como propone el Desarrollador); NO hace falta ADR: no cambia ninguna decisión
+    arquitectónica, sigue el patrón de NFR6 y de las claves ya existentes.
+ 2. (menor) Siembra de claves: coincido con la decisión (5). No debe sembrarse en B51 (sin consumidor), pero B56
+    debe llevarlo explícito en su DoR/criterios: sembrar las 4 claves en la BD y verificar la composición con ellas,
+    además de rellenar `estado`/`retry_after` en los `raise ErrorHttp` (nota para B56). Si no, la composición falla al leer.
+ 3. (menor) `_reintentos.py` `_espera_de`: `self._base * (2**intento)` lanza OverflowError si intento > ~1023
+    (reintentos sin cota superior en config). Irreal hoy, pero trivial de blindar acotando el exponente. Opcional.
+ 4. (menor) La nota de §Cambios dice «Atlas generado PENDIENTE de make atlas», pero el diff ya incluye
+    docs/atlas/generado/* y `make atlas --check` da OK: corregir la nota al cerrar.
+Decisiones de diseño: (1) presupuesto sobre esperas de reintento sin cortesía y sin recortar intentos: aceptable, bien
+  documentado; (2) fecha HTTP no válida → backoff: conforme al criterio; (3) `ErrorHttp` con estado/retry_after
+  opcionales en _config.py: aceptable, retrocompatible, no cae en los ficheros prohibidos; (4) y (5) ver 1 y 2.
+Veredicto: VISTO BUENO   (técnico; los hallazgos son menores y no exigen otra ronda. Aprobar es decisión del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
