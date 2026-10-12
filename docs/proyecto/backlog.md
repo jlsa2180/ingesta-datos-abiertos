@@ -11,13 +11,14 @@
 
 —
 
-## Listo (1/5)
+## Listo (2/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | — | 2026-10-03 | — | — |  |
+| [B56](tarjetas/B56-integrar-reintentos-en-conectores-y-nucleo.md) | Integrar reintentos en conectores y núcleo | funcionalidad | F02 | CE2, NFR4, R2 | P15, P07 | — | 2026-10-12 | — | — |  |
 
-## Backlog (21)
+## Backlog (20)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -27,7 +28,6 @@
 | [B27](tarjetas/B27-destino-base-de-datos-externa-por-origen.md) | Destino base de datos externa por origen | funcionalidad | F03 | O1 | P06 | — | 2026-09-22 | — | — |  |
 | [B33](tarjetas/B33-prueba-de-carga-y-rendimiento-de-ingesta-y-web.md) | Prueba de carga y rendimiento de ingesta y web | tecnica | F03 | NFR3 | P06 | — | 2026-09-27 | — | — |  |
 | [B32](tarjetas/B32-validar-ce1-con-diez-fuentes-reales-durante-cuatro.md) | Validar CE1 con diez fuentes reales durante cuatro semanas | funcionalidad | F03 | CE1, O1 | P02 | — | 2026-09-27 | — | — |  |
-| [B56](tarjetas/B56-integrar-reintentos-en-conectores-y-nucleo.md) | Integrar reintentos en conectores y núcleo | funcionalidad | F02 | CE2, NFR4, R2 | P15, P07 | — | 2026-10-12 | — | — |  |
 | [B03](tarjetas/B03-plan-b-si-el-scheduler-se-queda-corto.md) | Plan B si el scheduler se queda corto | tecnica | F03 | O1 | P06 | — | 2026-09-16 | — | — |  |
 | [B53](tarjetas/B53-monitor-persistente-de-salud-de-origenes.md) | Monitor persistente de salud de orígenes | funcionalidad | F02 | CE2, NFR7, R1, R8 | P17, P10 | — | 2026-10-03 | — | — |  |
 | [B41](tarjetas/B41-wizard-pasos-1-y-2-origen-con-tipo-detectado-y-des.md) | Wizard pasos 1 y 2: origen con tipo detectado y descubrimiento de recursos | funcionalidad | F04 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |

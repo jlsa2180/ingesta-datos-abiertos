@@ -71,7 +71,7 @@ La arquitectura real (ficheros, interfaces, flujos) vive en [`../atlas/`](../atl
 
 **VersionDatos** — `id`, `origen_id`, `fecha`, `hash_archivo`, `n_filas`, `destino_id`, `ubicacion` (tabla o fichero en el destino). Con `historico`, cada versión se conserva en el destino (hasta `versiones_max`); con `solo_ultima`, solo la vigente + el registro de la última transición.
 
-**Configuracion** — clave/valor, nada en duro (NFR6): `versiones_max`, `frecuencia_minima`, `frecuencia_maxima`, `tamano_maximo_fuente`, `timeout_default`, `reintentos_default`, `rate_limit_default_por_dominio`, `idioma`, `tema`, `edicion`, `limite_fuentes` (20 en personal).
+**Configuracion** — clave/valor, nada en duro (NFR6): `versiones_max`, `frecuencia_minima`, `frecuencia_maxima`, `tamano_maximo_fuente`, `timeout_default`, `reintentos_default` (entero no negativo; intentos adicionales), `reintento_base_segundos`, `reintento_tope_segundos`, `reintento_presupuesto_segundos` (números positivos; base, tope y presupuesto de las esperas de reintento), `rate_limit_default_por_dominio`, `idioma`, `tema`, `edicion`, `limite_fuentes` (20 en personal).
 
 **F06 (fuera del MVP):** `Usuario` y `Rol`; requerirá ADR sobre orígenes compartidos vs segmentados.
 
