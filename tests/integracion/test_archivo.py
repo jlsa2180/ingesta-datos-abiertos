@@ -25,6 +25,7 @@ from ingesta.fuentes import (
     ErrorRespuesta,
     ErrorTamano,
     FuenteArchivo,
+    PoliticaReintentos,
 )
 from ingesta.fuentes._celdas_archivo import valor_xlsx  # NaN no sobrevive a un .xlsx real
 
@@ -792,3 +793,92 @@ def test_una_descarga_de_archivo_no_consulta_robots(respx_mock):
     # su tipo de acceso no requiere robots.txt: ni una solicitud al dominio ajeno
     assert respx_mock.calls
     assert all("robots.txt" not in str(llamada.request.url) for llamada in respx_mock.calls)
+
+
+# -- política de reintentos integrada (B56, P15) -----------------------------------
+
+
+def _politica(reloj: RelojCortesia, **valores) -> PoliticaReintentos:
+    """Una política de pruebas sobre la cortesía del reloj falso, sin cortesía
+    global: las esperas registradas son solo las de reintento (backoff/Retry-After)."""
+    valores.setdefault("base_segundos", 0.5)
+    valores.setdefault("tope_segundos", 10.0)
+    valores.setdefault("presupuesto_segundos", 60.0)
+    valores.setdefault("reintentos_defecto", 2)
+    return PoliticaReintentos(
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+        espera=reloj.dormir,
+        **valores,
+    )
+
+
+def _con_reintentos(reloj: RelojCortesia) -> FuenteArchivo:
+    return FuenteArchivo(tamano_maximo_fuente=LIMITE, reintentos=_politica(reloj))
+
+
+@pytest.mark.parametrize(
+    ("respuestas", "error", "peticiones", "esperas"),
+    [
+        # recuperación: un 503 transitorio y el fichero sano a la siguiente
+        ([Response(503), Response(200, content=CSV_BYTES)], None, 2, [0.5]),
+        # recuperación: también un timeout de red es transitorio
+        (
+            [httpx.ReadTimeout("se agotó la espera"), Response(200, content=CSV_BYTES)],
+            None,
+            2,
+            [0.5],
+        ),
+        # agotamiento: el 503 persiste los reintentos adicionales y eleva el último error
+        ([Response(503)] * 3, ErrorHttp, 3, [0.5, 1.0]),
+        # no reintento: un 404 es definitivo, falla en el primer intento
+        ([Response(404)], ErrorHttp, 1, []),
+    ],
+)
+def test_la_politica_cubre_recuperacion_agotamiento_y_no_reintento(
+    respx_mock, respuestas, error, peticiones, esperas
+):
+    ruta = respx_mock.get(URL).mock(side_effect=respuestas)
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    if error is None:
+        filas = list(conector.leer(origen()))
+        assert [fila["country"] for fila in filas] == ["España", "Francia", "Alemania", "Europa"]
+    else:
+        with pytest.raises(error) as info:
+            list(conector.leer(origen()))
+        # el ErrorHttp lleva el estado y el Retry-After ausente de la última respuesta
+        assert info.value.estado == respuestas[-1].status_code
+        assert info.value.retry_after is None
+
+    assert ruta.call_count == peticiones
+    assert reloj.esperas == esperas
+
+
+def test_un_retry_after_valido_del_429_se_respeta_por_encima_del_backoff(respx_mock):
+    ruta = respx_mock.get(URL).mock(
+        side_effect=[Response(429, headers={"retry-after": "3"}), Response(200, content=CSV_BYTES)]
+    )
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    filas = list(conector.leer(origen(cortesia={})))
+
+    assert [fila["country"] for fila in filas] == ["España", "Francia", "Alemania", "Europa"]
+    assert ruta.call_count == 2
+    # la cabecera viajó en el ErrorHttp y la política negoció 3 s (no la base 0,5)
+    assert reloj.esperas == [3.0]
+
+
+def test_un_error_de_tamano_no_se_reintenta_aun_con_politica(respx_mock):
+    """El límite no es transitorio: reintentarlo reproduciría el mismo rechazo."""
+    excesivo = CSV_BYTES + b"," * LIMITE
+    respx_mock.get(URL).mock(return_value=Response(200, content=excesivo))
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    with pytest.raises(ErrorTamano):
+        list(conector.leer(origen()))
+
+    assert len(respx_mock.calls) == 1  # sin reintento
+    assert reloj.esperas == []

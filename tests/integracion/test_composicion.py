@@ -17,13 +17,20 @@ from fastapi.testclient import TestClient
 
 from ingesta import composicion
 from ingesta.almacenamiento import Repositorio
-from ingesta.config import CLAVE_RATE_LIMIT_POR_DOMINIO
+from ingesta.config import (
+    CLAVE_RATE_LIMIT_POR_DOMINIO,
+    CLAVE_REINTENTO_BASE,
+    CLAVE_REINTENTO_PRESUPUESTO,
+    CLAVE_REINTENTO_TOPE,
+    CLAVE_REINTENTOS_DEFECTO,
+)
 from ingesta.fuentes import (
     CortesiaPorDominio,
     FuenteArchivo,
     FuenteCkan,
     FuenteJsonApi,
     FuenteTablaHtml,
+    PoliticaReintentos,
 )
 
 REGISTROS = {"datos": [{"pais": "ES", "valor": "1"}, {"pais": "PT", "valor": "2"}]}
@@ -192,6 +199,52 @@ def test_la_configuracion_inicial_siembra_el_rate_limit_por_dominio(tmp_path):
     with Repositorio(ruta_bd) as repo:
         sembrada = repo.configuracion(CLAVE_RATE_LIMIT_POR_DOMINIO)
         assert sembrada is not None and float(sembrada) > 0
+
+
+def test_la_configuracion_inicial_siembra_las_cuatro_claves_de_reintentos(tmp_path):
+    """Criterio 3 de B56: al arrancar no falta ninguna clave de la política."""
+    ruta_bd = tmp_path / "control" / "app.sqlite"
+    with TestClient(composicion.construir_app(ruta_bd)):
+        pass
+
+    with Repositorio(ruta_bd) as repo:
+        for clave in (
+            CLAVE_REINTENTOS_DEFECTO,
+            CLAVE_REINTENTO_BASE,
+            CLAVE_REINTENTO_TOPE,
+            CLAVE_REINTENTO_PRESUPUESTO,
+        ):
+            sembrada = repo.configuracion(clave)
+            assert sembrada is not None and float(sembrada) > 0, clave
+
+
+def test_la_politica_de_reintentos_compartida_llega_a_todos_los_conectores(tmp_path, reloj):
+    """Criterio 3 de B56: una sola `PoliticaReintentos` para todo el proceso, también
+    a la `FuenteArchivo` delegada de ckan (la cadena CKAN → archivo reintenta igual)."""
+    with Repositorio(tmp_path / "control.sqlite", reloj=reloj.ahora) as repo:
+        compartida = PoliticaReintentos(
+            cortesia=CortesiaPorDominio(),
+            base_segundos=0.5,
+            tope_segundos=10.0,
+            presupuesto_segundos=60.0,
+            reintentos_defecto=2,
+        )
+        conectores = [
+            composicion.construir_fuente(
+                repo.crear_origen(f"o-{tipo}", tipo, url="https://example.org"),
+                repo,
+                tamano_maximo=1024,
+                reintentos=compartida,
+            )
+            for tipo in ("json_api", "ckan", "archivo_csv", "tabla_html")
+        ]
+
+        # la MISMA instancia viaja a todos y la cortesía que lleva dentro es una
+        for conector in conectores:
+            assert conector._reintentos is compartida
+            assert compartida._cortesia is conector._cortesia
+        # ckan la pasa también a su FuenteArchivo interna (resolución y descarga)
+        assert conectores[1]._archivo._reintentos is compartida
 
 
 def test_la_ruta_por_defecto_viene_del_entorno(monkeypatch, tmp_path):

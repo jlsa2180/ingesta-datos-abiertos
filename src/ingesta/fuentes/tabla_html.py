@@ -7,7 +7,11 @@
 # robots.txt del mismo origen con un User-Agent identificable, aplica
 # `cortesia.timeout` a ambas peticiones y respeta `cortesia.rate_limit` (o el
 # global heredado) por dominio con reloj y espera inyectables, compartidos con
-# los demás conectores por la `CortesiaPorDominio` inyectada.
+# los demás conectores por la `CortesiaPorDominio` inyectada. Con la
+# `PoliticaReintentos` inyectada (B56), robots y página reintentan sus fallos
+# transitorios con esperas acotadas (`cortesia.reintentos` del origen sobre el
+# global `reintentos_default`), reservando el turno de cada intento en la cortesía
+# que viaja dentro de la política.
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
@@ -25,6 +29,7 @@ from ._config_tabla_html import (
     validar_configuracion,
 )
 from ._cortesia import CortesiaPorDominio
+from ._reintentos import PoliticaReintentos
 from ._robots import permite, reglas_de, url_robots
 from ._tabla_sencilla import cabecera_de, celdas_de, seleccion_de, tabla_de
 from .json_api import MOTIVACION_AUTOMATICA
@@ -81,6 +86,7 @@ class FuenteTablaHtml:
         reloj: Callable[[], float] | None = None,
         espera: Callable[[float], None] | None = None,
         cortesia: CortesiaPorDominio | None = None,
+        reintentos: PoliticaReintentos | None = None,
     ) -> None:
         if (
             isinstance(tamano_maximo_fuente, bool)
@@ -115,6 +121,12 @@ class FuenteTablaHtml:
                 "cortesía compartida se inyectan en la propia CortesiaPorDominio"
             )
         self._cortesia = cortesia or CortesiaPorDominio(reloj=reloj, espera=espera)
+        self._reintentos = reintentos
+        # con política, la cortesía que viaja DENTRO de ella es la que manda en las
+        # peticiones (es una sola pieza: mismo reloj y misma espera): el par
+        # reloj/espera propio queda solo para la cortesía sin política
+        if reintentos is not None:
+            self._cortesia = reintentos._cortesia
 
     def leer(self, origen: OrigenTablaHtml) -> Iterable[Mapping[str, object]]:
         """Descarga robots.txt y página del origen y entrega una fila por ``<tr>`` de datos.
@@ -134,8 +146,8 @@ class FuenteTablaHtml:
         cliente_propio = self._cliente is None
         cliente = self._cliente or httpx.Client(timeout=config.timeout)
         try:
-            self._respetar_robots(cliente, config)
-            contenido = self._descargar_pagina(cliente, config)
+            self._respetar_robots(cliente, config, origen.cortesia)
+            contenido = self._descargar_pagina(cliente, config, origen.cortesia)
             tabla = tabla_de(contenido, config.selector, config.url)
             cabecera = cabecera_de(tabla)
             celdas = celdas_de(tabla, len(cabecera))
@@ -150,7 +162,12 @@ class FuenteTablaHtml:
             if cliente_propio:
                 cliente.close()
 
-    def _respetar_robots(self, cliente: httpx.Client, config: ConfiguracionTablaHtml) -> None:
+    def _respetar_robots(
+        self,
+        cliente: httpx.Client,
+        config: ConfiguracionTablaHtml,
+        seccion_cortesia: Mapping[str, Any] | None,
+    ) -> None:
         """Consulta el robots.txt del mismo origen y aborta si deniega la URL.
 
         Un robots.txt ausente (404) permite continuar; otro estado no exitoso,
@@ -160,8 +177,12 @@ class FuenteTablaHtml:
         página: nada del servidor entra en memoria sin acotar.
         """
         url = url_robots(config.url)
-        self._esperar_turno(url, config.rate_limit)
-        texto = self._descargar_robots(cliente, url, config.timeout)
+        texto = self._pedir(
+            url,
+            config.rate_limit,
+            seccion_cortesia,
+            lambda: self._descargar_robots(cliente, url, config.timeout),
+        )
         if texto is not None and not permite(reglas_de(texto), config.url, self._user_agent):
             raise ErrorRobots(
                 f"el robots.txt de {url} deniega la URL declarada: no se pide la página "
@@ -181,7 +202,9 @@ class FuenteTablaHtml:
                     return None
                 if not 200 <= respuesta.status_code < 300:
                     raise ErrorHttp(
-                        f"la consulta de robots.txt respondió {respuesta.status_code} para {url}"
+                        f"la consulta de robots.txt respondió {respuesta.status_code} para {url}",
+                        estado=respuesta.status_code,
+                        retry_after=respuesta.headers.get("retry-after"),
                     )
                 bruto = self._bytes_de(respuesta, url)
         except httpx.TimeoutException as error:
@@ -193,20 +216,31 @@ class FuenteTablaHtml:
         except UnicodeDecodeError as error:
             raise ErrorRespuesta(f"el robots.txt de {url} no es UTF-8 legible: {error}") from error
 
-    def _descargar_pagina(self, cliente: httpx.Client, config: ConfiguracionTablaHtml) -> bytes:
-        self._esperar_turno(config.url, config.rate_limit)
-        extra = {"timeout": config.timeout} if config.timeout is not None else {}
-        try:
-            with cliente.stream("GET", config.url, headers=self._cabeceras(), **extra) as respuesta:
-                if not 200 <= respuesta.status_code < 300:
-                    raise ErrorHttp(
-                        f"la página respondió {respuesta.status_code} para {config.url}"
-                    )
-                return self._bytes_de(respuesta, config.url)
-        except httpx.TimeoutException as error:
-            raise ErrorRed(f"timeout descargando {config.url}: {error}") from error
-        except httpx.HTTPError as error:
-            raise ErrorRed(f"fallo de red descargando {config.url}: {error}") from error
+    def _descargar_pagina(
+        self,
+        cliente: httpx.Client,
+        config: ConfiguracionTablaHtml,
+        seccion_cortesia: Mapping[str, Any] | None,
+    ) -> bytes:
+        def descargar() -> bytes:
+            extra = {"timeout": config.timeout} if config.timeout is not None else {}
+            try:
+                with cliente.stream(
+                    "GET", config.url, headers=self._cabeceras(), **extra
+                ) as respuesta:
+                    if not 200 <= respuesta.status_code < 300:
+                        raise ErrorHttp(
+                            f"la página respondió {respuesta.status_code} para {config.url}",
+                            estado=respuesta.status_code,
+                            retry_after=respuesta.headers.get("retry-after"),
+                        )
+                    return self._bytes_de(respuesta, config.url)
+            except httpx.TimeoutException as error:
+                raise ErrorRed(f"timeout descargando {config.url}: {error}") from error
+            except httpx.HTTPError as error:
+                raise ErrorRed(f"fallo de red descargando {config.url}: {error}") from error
+
+        return self._pedir(config.url, config.rate_limit, seccion_cortesia, descargar)
 
     def _bytes_de(self, respuesta: Any, url: str) -> bytes:
         """Lee la respuesta por streaming con el límite en dos controles.
@@ -234,16 +268,31 @@ class FuenteTablaHtml:
             trozos.append(trozo)
         return b"".join(trozos)
 
-    def _esperar_turno(self, url: str, rate_limit: float | None) -> None:
-        """Espacia las peticiones por dominio según ``rate_limit`` (peticiones por segundo).
+    def _pedir(
+        self,
+        url: str,
+        rate_limit: float | None,
+        seccion_cortesia: Mapping[str, Any] | None,
+        accion: Callable[[], Any],
+    ) -> Any:
+        """Ejecuta una petición con turno de cortesía y, si la hay, reintentos.
 
         Delega en la cortesía por dominio compartida (B50): el rate limit del
         origen manda y, si no declara ninguno, hereda el global que viaja en el
         objeto; sin ninguno no introduce espera artificial. El turno se reserva
         bajo cerrojo, así que robots y página —y los orígenes concurrentes del
-        mismo dominio— quedan espaciados aunque esperen en hilos distintos.
+        mismo dominio— quedan espaciados aunque esperen en hilos distintos. Con
+        la política de reintentos inyectada (B56), cada intento —el primero
+        incluido— reserva turno en la cortesía que viaja dentro de ella y los
+        fallos transitorios esperan y se reintentan según la sección
+        ``cortesia`` del origen.
         """
-        self._cortesia.esperar_turno(url, rate_limit)
+        if self._reintentos is None:
+            self._cortesia.esperar_turno(url, rate_limit)
+            return accion()
+        return self._reintentos.ejecutar(
+            accion, url=url, rate_limit=rate_limit, cortesia=seccion_cortesia
+        )
 
     def _entregar_campos(
         self,

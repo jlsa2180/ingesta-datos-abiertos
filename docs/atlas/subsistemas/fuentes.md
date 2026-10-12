@@ -34,18 +34,19 @@ spans ni tablas anidadas) y el mapeo casa cabeceras visibles normalizadas renomb
 técnicos, con celda vacía como nulo y sin inferencia de tipos. Desde B50 los cuatro conectores HTTP
 comparten la cortesía por dominio (`_cortesia.py`): cada petición espera su turno según el
 `cortesia.rate_limit` del origen o el global `rate_limit_default_por_dominio` heredado de
-`Configuracion`, incluso con orígenes concurrentes del mismo dominio. Desde B51 existe también
-la política común de reintentos acotados (`_reintentos.py`): clasifica los fallos transitorios
-(timeout, conexión y HTTP 429/5xx), resuelve los intentos adicionales (`cortesia.reintentos`
-del origen sobre el global `reintentos_default`; cero válido) y calcula la espera —backoff
-acotado por tope y presupuesto total, o un `Retry-After` válido en 429/503—, reservando turno
-en cada intento; los conectores todavía no la usan (integración en B56, FUTURO NO IMPLEMENTADO).
+`Configuracion`, incluso con orígenes concurrentes del mismo dominio. Desde B56 integran además
+la política común de reintentos acotados (`_reintentos.py`, B51): clasifica los fallos
+transitorios (timeout, conexión y HTTP 429/5xx), resuelve los intentos adicionales
+(`cortesia.reintentos` del origen sobre el global `reintentos_default`; cero válido) y calcula
+la espera —backoff acotado por tope y presupuesto total, o un `Retry-After` válido en
+429/503—, reservando turno en cada intento, también el primero. La política llega inyectada
+desde la composición (una sola por proceso, con la cortesía compartida dentro) y viaja también
+a la `FuenteArchivo` delegada de ckan: la cadena CKAN → archivo reintenta igual.
 
 **No hace:** ninguna persistencia ni SQL (escribe `almacenamiento`); el mapeo se entrega al
 catálogo por el puerto `PuertoRutasExtraccion` inyectado — crear lo que falta y actualizar
 solo `ruta_extraccion` de lo existente, con el contexto de auditoría que aporta el
-llamador—; programación (B22); reintentos en los conectores (la política común vive en
-`_reintentos.py` desde B51 y se integra en B56), POST ni autenticación (no-objetivos de
+llamador—; programación (B22); POST ni autenticación (no-objetivos de
 B09/B13/B10, F02); el límite de tamaño no se consulta aquí: llega inyectado al construir el
 conector; conector socrata (tarjeta B11).
 
@@ -61,7 +62,7 @@ Detalle completo: `awk -F '\t' '$2=="fuentes"' docs/atlas/generado/ARCHIVOS.tsv`
 | Conector ckan | `ckan.py` (`FuenteCkan`, descubrimiento `package_search`, resolución `package_show` por ids estables, delegación en FuenteArchivo) |
 | Conector tabla_html | `tabla_html.py` (`FuenteTablaHtml`, robots.txt del origen, cortesía por dominio, límites de descarga y entrega del mapeo) |
 | Cortesía compartida (privado) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`: turnos por dominio con reloj/espera inyectables y global heredado, seguros para hilos) |
-| Política de reintentos (privado, B51) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`: fallos transitorios, intentos adicionales del origen sobre el global y backoff acotado por tope y presupuesto con `Retry-After` válido en 429/503, turno en cada intento; sin integrar aún, B56) |
+| Política de reintentos (privado, B51; integrada en B56) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`: fallos transitorios, intentos adicionales del origen sobre el global y backoff acotado por tope y presupuesto con `Retry-After` válido en 429/503, turno en cada intento; la inyectan los cuatro conectores desde B56) |
 | Tabla sencilla (privado) | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`: selector único, estructura válida y texto normalizado sobre el árbol de selectolax) |
 | Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_config_tabla_html.py` (`ErrorRobots`, `validar_configuracion` de tabla_html, protocolo `OrigenTablaHtml`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
 | Robots.txt (privado) | `_robots.py` (`url_robots`, `reglas_de`, `permite`: subconjunto mínimo de RFC 9309) |
@@ -95,7 +96,7 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 | Cambiar la evaluación de robots.txt | `_robots.py` (`reglas_de`, `permite`, `url_robots`), `tabla_html.py` (`_respetar_robots`, `_descargar_robots`) | test_tabla_html (permitido/denegado/ausente, grupo específico sobre comodín, patrón más largo y anclas, User-Agent en ambas peticiones) | CONTRACT-tabla-html-declarativa | peticiones contra la voluntad del sitio; bloqueos por robots mal evaluado |
 | Cambiar los límites y la cortesía de tabla_html | `tabla_html.py` (`_bytes_de`, `_esperar_turno`, `FuenteTablaHtml.__init__`) | test_tabla_html (Content-Length excesivo, chunks sin cabecera, límite justo, timeout con cliente inyectado, rate limit con reloj falso y por dominio) | CONTRACT-tabla-html-declarativa | descargas incontroladas o rachas de peticiones al mismo dominio |
 | Cambiar la cortesía por dominio compartida (B50) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`), `json_api.py` (`_pagina`), `archivo.py` (`_descargar`), `ckan.py` (`_accion`, delegación), `tabla_html.py` (`_esperar_turno`), `composicion.py` (`construir_fuente`) | test_json_api/test_archivo/test_ckan/test_tabla_html (dominios compartidos, concurrencia, herencia del global, declarado sobre global, sin robots ajenos), test_configuracion (la clave) | CONTRACT-tabla-html-declarativa, NFR6 | rachas al mismo dominio entre conectores o hilos; un valor de política en duro |
-| Cambiar la política de reintentos (B51) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`), `_config.py` (`ErrorHttp`: `estado`, `retry_after`), la fachada de `fuentes` | test_cortesia (transitorios, reintentos del origen, Retry-After, tope, presupuesto, validación antes del primer HTTP), test_configuracion (las claves) | NFR6, R2 | reintentar fallos no transitorios; esperas sin acotar; un `Retry-After` abusivo; valores en duro |
+| Cambiar la política de reintentos (B51) o su integración (B56) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`, `_espera_de`), `_config.py` (`ErrorHttp`: `estado`, `retry_after`), `json_api.py`/`archivo.py`/`ckan.py`/`tabla_html.py` (`_pedir` y los `raise ErrorHttp` con estado y `retry_after`), `composicion.py` (`construir_fuente`, siembra de las cuatro claves), la fachada de `fuentes` | test_cortesia (transitorios, reintentos del origen, Retry-After, tope, presupuesto, recuento extremo sin desbordar, presupuesto frente a cortesía), test_json_api/test_archivo/test_ckan/test_tabla_html (recuperación, agotamiento y no reintento, cadena CKAN → archivo, retry-after), test_composicion (claves sembradas, política compartida), test_cambio_detectado (P15) | NFR6, R2 | reintentar fallos no transitorios; esperas sin acotar; un `Retry-After` abusivo; valores en duro; turnos de cortesía duplicados o divergentes entre la política y el conector |
 | Cambiar el parseo y la entrega de tabla_html | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`), `tabla_html.py` (`_entregar_campos`), `_config_tabla_html.py` (`ErrorRobots`) | test_tabla_html (selector cero/múltiple/no-table, cabeceras vacías/duplicadas, filas irregulares, spans, anidadas, mapeo huérfano sin catálogo, entrega con contexto), e2e test_ingesta_tabla_html | CONTRACT-tabla-html-declarativa, INTF-catalogo-rutas-extraccion | tablas complejas parseadas mal; altas a medias o mapeo desfasado |
 | Añadir un conector (socrata…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
 
@@ -195,6 +196,20 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
   solicitudes a dominios ajenos — CONFIRMADO EN CÓDIGO (`_cortesia.py`,
   `composicion.py`), CONFIRMADO POR PRUEBA (test_json_api, test_archivo,
   test_ckan, test_tabla_html).
+- Desde B56 los cuatro conectores integran la `PoliticaReintentos` de B51 por
+  inyección (método `_pedir` de cada uno): cada petición —página de json_api,
+  descarga de archivo, acción de la API de CKAN, descarga delegada de la cadena
+  CKAN → archivo, robots y página de tabla_html— reintenta SOLO sus fallos
+  transitorios con esperas acotadas, reservando turno de cortesía en cada
+  intento. La política la construye la composición con las cuatro claves de
+  `Configuracion` y lleva dentro la cortesía compartida: al inyectarla, el
+  conector ADOPTA esa cortesía (una sola verdad, sin turnos divergentes). Los
+  `raise ErrorHttp` rellenan `estado` y `retry_after` desde la respuesta para
+  que la política clasifique y negocie; sin política inyectada el comportamiento
+  es el de B50 (turno y una petición) — CONFIRMADO EN CÓDIGO (`json_api.py`,
+  `archivo.py`, `ckan.py`, `tabla_html.py`, `composicion.py`), CONFIRMADO POR
+  PRUEBA (los cuatro test de conector con recuperación, agotamiento, no
+  reintento y Retry-After; test_composicion con la política compartida).
 - Pruebas sin red: `respx` sirve las fixtures versionadas de `tests/fixtures/` (en
   archivo, un cliente de streaming falso cubre los caminos que respx no puede
   reproducir, como la cabecera Content-Length ausente); regrabar una fixture real

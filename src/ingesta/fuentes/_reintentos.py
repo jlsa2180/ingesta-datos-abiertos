@@ -125,6 +125,14 @@ class PoliticaReintentos:
             raise ErrorConfiguracion(f"{_CLAVE_DEFECTO}: falta en Configuracion (NFR6)")
         self._reintentos_defecto = defecto
         self._espera = espera or time.sleep
+        # Backoff por duplicación (criterio 4 de B56): la serie base·2^e crece hasta
+        # alcanzar el tope y a partir de ahí toda espera equivale al tope (o a lo que
+        # reste de presupuesto). Acotar el exponente a esa serie evita exponenciar sin
+        # cota: un recuento de reintentos cualquiera, incluso > 1023, no desborda.
+        esperas = [float(self._base)]
+        while esperas[-1] < self._tope:
+            esperas.append(esperas[-1] * 2)  # float: satura a inf, nunca OverflowError
+        self._esperas_backoff = tuple(esperas)
 
     def ejecutar(
         self,
@@ -158,8 +166,18 @@ class PoliticaReintentos:
                 intento += 1
 
     def _espera_de(self, error: BaseException, intento: int, consumido: float) -> float:
-        """La espera acotada del reintento: ``Retry-After`` válido o backoff exponencial."""
+        """La espera acotada del reintento: ``Retry-After`` válido o backoff exponencial.
+
+        El backoff se indexa en la serie precalculada con el exponente ACOTADO a su
+        longitud (criterio 4 de B56): a partir del exponente que alcanza el tope, toda
+        la serie da esperas ≥ tope y ``min`` recorta igual, sin exponenciar nunca sin
+        cota.
+        """
         restante = self._presupuesto - consumido
         negociada = retry_after_segundos(error)
-        calculada = negociada if negociada is not None else self._base * (2**intento)
+        if negociada is not None:
+            calculada = negociada
+        else:
+            tope_exponente = len(self._esperas_backoff) - 1
+            calculada = self._esperas_backoff[min(intento, tope_exponente)]
         return max(0.0, min(calculada, self._tope, restante))

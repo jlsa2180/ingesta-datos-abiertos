@@ -7,16 +7,17 @@
 
 —
 
-## En revisión (0/2)
+## En revisión (1/2)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B56](tarjetas/B56-integrar-reintentos-en-conectores-y-nucleo.md) | Integrar reintentos en conectores y núcleo | funcionalidad | F02 | CE2, NFR4, R2 | P15, P07 | GLM 5.3 | 2026-10-12 | 2026-10-12 | — |  |
 
-## Listo (2/5)
+## Listo (1/5)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | — | 2026-10-03 | — | — |  |
-| [B56](tarjetas/B56-integrar-reintentos-en-conectores-y-nucleo.md) | Integrar reintentos en conectores y núcleo | funcionalidad | F02 | CE2, NFR4, R2 | P15, P07 | — | 2026-10-12 | — | — |  |
 
 ## Backlog (20)
 

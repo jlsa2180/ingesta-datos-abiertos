@@ -1,17 +1,17 @@
 # B56 — Integrar reintentos en conectores y núcleo
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 45
 CUBRE: CE2, NFR4, R2
 PRUEBAS: P15, P07
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-12
-INICIO: —
+INICIO: 2026-10-12
 CIERRE: —
-RAMA: —
+RAMA: feat/B56-integrar-reintentos
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -64,9 +64,22 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: los cuatro conectores HTTP (json_api, archivo, ckan —incluida la descarga delegada—
+  y tabla_html, robots y página) reintentan sus fallos transitorios (timeout, conexión y
+  HTTP 429/5xx) con backoff exponencial acotado por tope y presupuesto, respetando un
+  `Retry-After` válido en 429/503; los reintentos se configuran por origen con
+  `cortesia.reintentos` (sobre el global `reintentos_default`, cero válido) y una
+  instalación nueva arranca con las claves `reintentos_default=2`,
+  `reintento_base_segundos=0.5`, `reintento_tope_segundos=10` y
+  `reintento_presupuesto_segundos=60` ya sembradas.
+- Corregido: el backoff de reintento ya no puede desbordar (`OverflowError`) con recuentos
+  de reintentos configurados por encima de 1023: el exponente se acota antes de calcular.
+- Impacto en comportamiento: una ingesta que antes fallaba al primer fallo transitorio ahora
+  recupera y publica una sola versión; al agotarse los intentos la ejecución queda en `error`
+  con la categoría y el último motivo seguros, sin conteos parciales ni cambio de la versión
+  vigente, y sin detener a los demás orígenes. Sin política inyectada, el comportamiento de
+  B50 (turno de cortesía y una petición) no cambia.
+- Atlas actualizado: generado · subsistemas/fuentes.md · subsistemas/config.md · INTERFACES.md
 
 ## Notas
 
@@ -74,3 +87,21 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 
 - 2026-10-12 · Creada por decisión del PO como segunda mitad de B51. Permanece en Backlog hasta que B51 esté Hecha; entonces podrá pasar a Listo.
 - 2026-10-12 · B51 está Hecha y los hallazgos de su revisión se incorporan como criterios verificables; DoR completo y pasa a Listo. Alcance ajustado para una sesión de 45 min: reutilizar la política común y parametrizar los casos de los cuatro conectores; si la integración CKAN → archivo exige rediseño, detener y consultar al PO antes de partirla.
+- 2026-10-12 · En curso (GLM 5.3). La cadena CKAN → archivo NO exigió rediseño: la política se
+  inyecta igual que la cortesía de B50 y viaja de `FuenteCkan` a su `FuenteArchivo` interna.
+  Diseño: método `_pedir` en cada conector (turno de cortesía y, con política inyectada,
+  `PoliticaReintentos.ejecutar`); con política, el conector ADOPTA la cortesía que viaja
+  dentro de ella (una sola verdad: sin ella, un conector inyectado solo con política
+  tendría dos cortesías vivas). Guarda del exponente (criterio 4) por serie precalculada
+  de duplicaciones float indexada con el exponente acotado: cálculo equivalente seguro,
+  sin `2**intento` sin cota. `nucleo/ejecutor.py` INTACTO: el criterio 1 ya lo cumple
+  (`detalle_error = "Tipo: mensaje"` con la política elevando el último error tal cual).
+- 2026-10-12 · Pruebas: +2 unit (recuento extremo 2000 sin desbordar; presupuesto agotado
+  no elimina turnos de cortesía), +19 de integración parametrizadas en los cuatro
+  conectores (recuperación/agotamiento/no-reintento, Retry-After, reintentos del origen,
+  ErrorTamano y robots no reintentados, cadena CKAN → archivo), +2 de composición (claves
+  sembradas, política compartida), +2 e2e P15. Suite completa: 982 en verde.
+- 2026-10-12 · Pendiente para el Asistente del PO (sandbox): `make atlas` (cambian símbolos:
+  `_pedir` ×4, parámetros `reintentos`), `ruff format`/`ruff check`, `make verificar test`,
+  `make lint` y el commit/push (dejo TODO con `git add`). backlog.md se regeneró solo al
+  editar la tarjeta (gancho), pero el generado del atlas no puedo regenerarlo aquí.

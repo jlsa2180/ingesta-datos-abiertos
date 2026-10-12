@@ -21,6 +21,7 @@ from ingesta.fuentes import (
     ErrorRobots,
     ErrorTamano,
     FuenteTablaHtml,
+    PoliticaReintentos,
 )
 from ingesta.fuentes._robots import permite, reglas_de, url_robots
 
@@ -536,6 +537,97 @@ def test_el_limite_por_content_length_y_por_chunks_cubre_robots_y_pagina(respx_m
     pagina(respx_mock, HTML, **{"content-length": str(LIMITE + 1)})
     with pytest.raises(ErrorTamano, match="declara Content-Length"):
         list(fuente().leer(origen()))
+
+
+# -- política de reintentos integrada (B56, P15) -----------------------------------
+
+
+def _politica(reloj: RelojCortesia, **valores) -> PoliticaReintentos:
+    """Una política de pruebas sobre la cortesía del reloj falso, sin cortesía
+    global: las esperas registradas son solo las de reintento (backoff/Retry-After)."""
+    valores.setdefault("base_segundos", 0.5)
+    valores.setdefault("tope_segundos", 10.0)
+    valores.setdefault("presupuesto_segundos", 60.0)
+    valores.setdefault("reintentos_defecto", 2)
+    return PoliticaReintentos(
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+        espera=reloj.dormir,
+        **valores,
+    )
+
+
+def _con_reintentos(reloj: RelojCortesia) -> FuenteTablaHtml:
+    return fuente(reintentos=_politica(reloj))
+
+
+@pytest.mark.parametrize(
+    ("pagina_respuestas", "error", "peticiones", "esperas"),
+    [
+        # recuperación: un 503 transitorio y la página sana a la siguiente
+        ([Response(503), Response(200, content=HTML)], None, 2, [0.5]),
+        # recuperación: también un timeout de red es transitorio
+        ([httpx.ReadTimeout("se agotó la espera"), Response(200, content=HTML)], None, 2, [0.5]),
+        # agotamiento: el 503 persiste los reintentos adicionales y eleva el último error
+        ([Response(503)] * 3, ErrorHttp, 3, [0.5, 1.0]),
+        # no reintento: un 404 es definitivo, falla en el primer intento
+        ([Response(404)], ErrorHttp, 1, []),
+    ],
+)
+def test_la_politica_cubre_recuperacion_agotamiento_y_no_reintento(
+    respx_mock, pagina_respuestas, error, peticiones, esperas
+):
+    robots_ausente(respx_mock)
+    ruta = respx_mock.get(URL).mock(side_effect=pagina_respuestas)
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    if error is None:
+        filas = list(conector.leer(origen()))
+        assert [fila["pais"] for fila in filas] == [esperada["pais"] for esperada in ESPERADAS]
+    else:
+        with pytest.raises(error) as info:
+            list(conector.leer(origen()))
+        # el ErrorHttp lleva el estado y el Retry-After ausente de la última respuesta
+        assert info.value.estado == pagina_respuestas[-1].status_code
+        assert info.value.retry_after is None
+
+    assert ruta.call_count == peticiones
+    assert reloj.esperas == esperas
+
+
+def test_el_robots_transitorio_tambien_se_reintenta(respx_mock):
+    """El robots.txt es una petición más del conector: un 503 pasajero se reintenta
+    y la ingesta sigue; la denegación (200 con reglas) sigue siendo definitiva."""
+    robots = respx_mock.get(URL_ROBOTS).mock(
+        side_effect=[Response(503), Response(200, content=b"User-agent: *\nDisallow: /\n")]
+    )
+    pagina_ok = respx_mock.get(URL).mock(return_value=Response(200, content=HTML))
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    # el robots recuperado deniega: aborta sin pedir la página
+    with pytest.raises(ErrorRobots, match="deniega"):
+        list(conector.leer(origen()))
+
+    assert robots.call_count == 2  # el 503 se reintentó y el segundo trajo reglas
+    assert pagina_ok.call_count == 0
+    assert reloj.esperas == [0.5]
+
+
+def test_un_retry_after_valido_del_429_en_la_pagina_se_respeta(respx_mock):
+    robots_ausente(respx_mock)
+    ruta = respx_mock.get(URL).mock(
+        side_effect=[Response(429, headers={"retry-after": "3"}), Response(200, content=HTML)]
+    )
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    filas = list(conector.leer(origen(cortesia={})))
+
+    assert [fila["pais"] for fila in filas] == [esperada["pais"] for esperada in ESPERADAS]
+    assert ruta.call_count == 2
+    # la cabecera viajó en el ErrorHttp y la política negoció 3 s (no la base 0,5)
+    assert reloj.esperas == [3.0]
 
     troceado = ClienteFalso([HTML[i : i + 10] for i in range(0, len(HTML), 10)])
     with pytest.raises(ErrorTamano, match="sin Content-Length fiable"):

@@ -352,3 +352,61 @@ def test_el_presupuesto_acota_la_suma_de_esperas_sin_cambiar_los_intentos():
     assert len(intentos) == 3
     assert reloj.esperas == [2.0, 1.0]  # lo que resta de presupuesto acota el segundo
     assert reloj.momento == pytest.approx(3.0)  # la suma no pasa del presupuesto
+
+
+# -- B56: integración — guarda del exponente y presupuesto frente a cortesía
+
+
+def test_el_backoff_aguenta_un_recuento_extremo_sin_desbordar():
+    """Criterio 4 de B56: cualquier recuento válido de reintentos, incluso > 1023,
+    no lanza ``OverflowError`` y las esperas siguen limitadas por tope y presupuesto."""
+    reloj = RelojFalso()
+    politica = _politica(
+        reloj,
+        rate_limit=None,  # sin turnos de cortesía: las esperas son solo de reintento
+        base_segundos=2.0,
+        tope_segundos=8.0,
+        presupuesto_segundos=20.0,
+        reintentos_defecto=2000,
+    )
+    intentos: list[int] = []
+
+    def accion():
+        intentos.append(1)
+        raise ErrorRed(f"fallo de red pidiendo {URL}")
+
+    with pytest.raises(ErrorRed):
+        politica.ejecutar(accion, url=URL)
+    # cuántos intentos hay lo decide solo la configuración: el primero y los 2000
+    assert len(intentos) == 2001
+    assert max(reloj.esperas) <= 8.0  # nunca por encima del tope
+    assert sum(reloj.esperas) == pytest.approx(20.0)  # la suma, en el presupuesto
+    assert reloj.esperas == [2.0, 4.0, 8.0, 6.0]  # 2·4·8 y lo que resta (20 − 14)
+
+
+def test_agotar_el_presupuesto_no_elimina_los_turnos_de_cortesia():
+    """Criterio 5 de B56: el presupuesto acota la SUMA de esperas de reintento; los
+    turnos de cortesía siguen esperando su intervalo con el presupuesto ya a cero."""
+    reloj = RelojFalso()
+    politica = _politica(
+        reloj,
+        rate_limit=2,  # intervalo de cortesía de 0,5 s
+        base_segundos=2.0,
+        tope_segundos=100.0,
+        presupuesto_segundos=3.0,
+        reintentos_defecto=3,
+    )
+    intentos: list[int] = []
+
+    def accion():
+        intentos.append(1)
+        raise ErrorRed(f"fallo de red pidiendo {URL}")
+
+    with pytest.raises(ErrorRed):
+        politica.ejecutar(accion, url=URL)
+    assert len(intentos) == 4
+    # backoff 2 + lo que resta (1) agotan el presupuesto; el tercer reintento ya no
+    # espera nada de backoff… y aun así el cuarto intento espera su TURNO de
+    # cortesía (0,5 s tras el turno anterior): el presupuesto no limita el tiempo
+    # total de la ejecución, que incluye cortesía, duración y procesamiento
+    assert reloj.esperas == [2.0, 1.0, 0.5]

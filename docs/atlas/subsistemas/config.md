@@ -24,8 +24,9 @@ las de la política común de reintentos: `reintentos_default` (intentos ADICION
 todo origen sin `cortesia.reintentos` propio; cero es válido) y `reintento_base_segundos`,
 `reintento_tope_segundos` y `reintento_presupuesto_segundos` (base, tope y presupuesto total
 del backoff, en segundos). Las consume la política de reintentos de `fuentes`
-(`_reintentos.py`); su integración en la composición y los conectores es B56 (FUTURO, NO
-IMPLEMENTADO).
+(`_reintentos.py`); desde B56 la composición las siembra en un plano nuevo, las lee al
+construir la app y arma con ellas la única `PoliticaReintentos` que inyecta a los cuatro
+conectores.
 
 Desde B23 también posee los **catálogos i18n** (NFR2): `i18n/es.py` e `i18n/en.py` son
 diccionarios plano clave→texto con exactamente las mismas claves; `i18n.texto(idioma, clave)`

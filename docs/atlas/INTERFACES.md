@@ -164,7 +164,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - PRECONDICIONES: las claves leídas existen y están en forma canónica (entero positivo en texto decimal para segundos; entero ≥ 0 para `reintentos_default`, B51; número positivo para `rate_limit_default_por_dominio`, en peticiones/segundo, y para las duraciones del backoff de B51, en segundos; `tamano_maximo_fuente` en bytes).
 - ERRORES: `ErrorConfiguracion` nombrando la clave para ausentes, booleanos, cero (salvo `reintentos_default`, donde es válido), negativos, texto no canónico, no finitos y `frecuencia_minima > frecuencia_maxima`.
 - EFECTOS: ninguno (funciones puras sobre el lector inyectado).
-- USADO-POR: nucleo/programador (límites de programación y gracia de vencidos); el `tamano_maximo_fuente` llega inyectado a `FuenteArchivo` (B13) compuesto desde aquí; las claves de reintentos (B51) arman la política común de `fuentes/_reintentos.py` (su integración en la composición es B56, FUTURO NO IMPLEMENTADO).
+- USADO-POR: nucleo/programador (límites de programación y gracia de vencidos); el `tamano_maximo_fuente` llega inyectado a `FuenteArchivo` (B13) compuesto desde aquí; las claves de reintentos (B51) arman la política común de `fuentes/_reintentos.py`, que la composición construye e inyecta a los cuatro conectores desde B56.
 - PROBADO-POR: tests/unit/test_configuracion.py (P09: cambiar un valor cambia la aceptación y el límite inyectado sin tocar código)
 - CONTRATOS: CONTRACT-programacion-persistente (extremos inclusivos)
 - COMPATIBILIDAD: los nombres de clave son estables (están en la BD del usuario); añadir claves no rompe, cambiar su semántica sí exigiría migración de valores.

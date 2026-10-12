@@ -25,6 +25,7 @@ from ingesta.fuentes import (
     ErrorTamano,
     FuenteArchivo,
     FuenteCkan,
+    PoliticaReintentos,
 )
 from ingesta.fuentes.ckan import validar_configuracion as validar_ckan
 
@@ -795,3 +796,117 @@ def test_el_descubrimiento_hereda_el_rate_limit_global(respx_mock):
     conector.descubrir(url_base=PORTAL, consulta="salud", limite=5)
 
     assert reloj.esperas == [0.5]  # la segunda búsqueda del portal espera su turno
+
+
+# -- política de reintentos integrada y cadena CKAN → archivo (B56, P15) ------------
+
+
+def _politica(reloj: RelojCortesia, **valores) -> PoliticaReintentos:
+    """Una política de pruebas sobre la cortesía del reloj falso, sin cortesía
+    global: las esperas registradas son solo las de reintento (backoff/Retry-After)."""
+    valores.setdefault("base_segundos", 0.5)
+    valores.setdefault("tope_segundos", 10.0)
+    valores.setdefault("presupuesto_segundos", 60.0)
+    valores.setdefault("reintentos_defecto", 2)
+    return PoliticaReintentos(
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+        espera=reloj.dormir,
+        **valores,
+    )
+
+
+def _con_reintentos(reloj: RelojCortesia) -> FuenteCkan:
+    return FuenteCkan(tamano_maximo_fuente=LIMITE, reintentos=_politica(reloj))
+
+
+@pytest.mark.parametrize(
+    ("shows", "error", "shows_hechos", "descargas_hechas", "esperas"),
+    [
+        # recuperación en la resolución: el package_show transitorio vuelve a la siguiente
+        ([Response(503), Response(200)], None, 2, 1, [0.5]),
+        # agotamiento en la resolución: nunca se llega a descargar
+        ([Response(503)] * 3, ErrorHttp, 3, 0, [0.5, 1.0]),
+        # no reintento en la resolución: un 404 es definitivo
+        ([Response(404)], ErrorHttp, 1, 0, []),
+    ],
+)
+def test_la_politica_cubre_la_resolucion_del_recurso(
+    respx_mock, shows, error, shows_hechos, descargas_hechas, esperas
+):
+    resueltos = list(shows)
+    if resueltos and resueltos[-1].status_code == 200:
+        resueltos[-1] = Response(200, json=fixture("dataset_poblacion.json"))
+    rutas_shows = respx_mock.get(f"{PORTAL}/api/3/action/package_show").mock(side_effect=resueltos)
+    ruta_descarga = respx_mock.get(URL_CSV).mock(return_value=Response(200, content=CSV_BYTES))
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    if error is None:
+        filas = list(conector.leer(origen()))
+        assert [fila["pais"] for fila in filas] == ["España", "Francia", "Alemania"]
+    else:
+        with pytest.raises(error) as info:
+            list(conector.leer(origen()))
+        assert info.value.estado == resueltos[-1].status_code
+        assert info.value.retry_after is None
+
+    assert rutas_shows.call_count == shows_hechos
+    assert ruta_descarga.call_count == descargas_hechas
+    assert reloj.esperas == esperas
+
+
+def test_la_cadena_ckan_archivo_reintenta_la_descarga_delegada(respx_mock):
+    """La descarga delegada en FuenteArchivo usa la MISMA política: un 503
+    transitorio del recurso se reintenta y la ingesta completa recupera."""
+    rutas_shows = respx_mock.get(f"{PORTAL}/api/3/action/package_show").mock(
+        return_value=Response(200, json=fixture("dataset_poblacion.json"))
+    )
+    rutas_descargas = respx_mock.get(URL_CSV).mock(
+        side_effect=[Response(503), Response(200, content=CSV_BYTES)]
+    )
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    filas = list(conector.leer(origen()))
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia", "Alemania"]
+    assert rutas_shows.call_count == 1  # la resolución fue sana a la primera
+    assert rutas_descargas.call_count == 2  # la descarga delegada reintentó y recuperó
+    assert reloj.esperas == [0.5]
+
+
+def test_la_cadena_ckan_archivo_agota_sus_reintentos_en_la_descarga(respx_mock):
+    respx_mock.get(f"{PORTAL}/api/3/action/package_show").mock(
+        return_value=Response(200, json=fixture("dataset_poblacion.json"))
+    )
+    rutas_descargas = respx_mock.get(URL_CSV).mock(return_value=Response(503))
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    with pytest.raises(ErrorHttp) as info:
+        list(conector.leer(origen()))
+
+    # el último error es el de la DESCARGA (estado 503, sin Retry-After), con los
+    # reintentos agotados y sus backoff completos
+    assert info.value.estado == 503
+    assert info.value.retry_after is None
+    assert rutas_descargas.call_count == 3
+    assert reloj.esperas == [0.5, 1.0]
+
+
+def test_un_retry_after_valido_del_429_en_la_resolucion_se_respeta(respx_mock):
+    respx_mock.get(f"{PORTAL}/api/3/action/package_show").mock(
+        side_effect=[
+            Response(429, headers={"retry-after": "3"}),
+            Response(200, json=fixture("dataset_poblacion.json")),
+        ]
+    )
+    respx_mock.get(URL_CSV).mock(return_value=Response(200, content=CSV_BYTES))
+    reloj = RelojCortesia()
+    conector = _con_reintentos(reloj)
+
+    filas = list(conector.leer(origen()))
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia", "Alemania"]
+    # la cabecera viajó en el ErrorHttp y la política negoció 3 s (no la base 0,5)
+    assert reloj.esperas == [3.0]

@@ -30,9 +30,17 @@ from ingesta.config import (
     CLAVE_FRECUENCIA_MINIMA,
     CLAVE_MISFIRE_GRACIA,
     CLAVE_RATE_LIMIT_POR_DOMINIO,
+    CLAVE_REINTENTO_BASE,
+    CLAVE_REINTENTO_PRESUPUESTO,
+    CLAVE_REINTENTO_TOPE,
+    CLAVE_REINTENTOS_DEFECTO,
     CLAVE_TAMANO_MAXIMO_FUENTE,
     leer_clave_cifrados,
     leer_rate_limit_por_dominio,
+    leer_reintento_base,
+    leer_reintento_presupuesto,
+    leer_reintento_tope,
+    leer_reintentos_defecto,
 )
 from ingesta.fuentes import (
     CortesiaPorDominio,
@@ -40,6 +48,7 @@ from ingesta.fuentes import (
     FuenteCkan,
     FuenteJsonApi,
     FuenteTablaHtml,
+    PoliticaReintentos,
 )
 from ingesta.nucleo import Despachador, Fuente, Programador, TrabajosApscheduler
 from ingesta.web import crear_app
@@ -56,6 +65,10 @@ _CONFIGURACION_INICIAL = {
     CLAVE_MISFIRE_GRACIA: "60",
     CLAVE_TAMANO_MAXIMO_FUENTE: "104857600",  # 100 MiB
     CLAVE_RATE_LIMIT_POR_DOMINIO: "1",  # 1 petición/segundo por dominio
+    CLAVE_REINTENTOS_DEFECTO: "2",  # intentos adicionales por petición (B51/B56)
+    CLAVE_REINTENTO_BASE: "0.5",  # el primer reintento espera la base (segundos)
+    CLAVE_REINTENTO_TOPE: "10",  # tope de cualquier espera de reintento
+    CLAVE_REINTENTO_PRESUPUESTO: "60",  # suma máxima de esperas de reintento/petición
     "versiones_max": "5",
 }
 
@@ -87,6 +100,7 @@ def construir_fuente(
     *,
     tamano_maximo: int,
     cortesia: CortesiaPorDominio | None = None,
+    reintentos: PoliticaReintentos | None = None,
 ) -> Fuente:
     """El mapeo tipo → conector real (criterio 6 de B23): el único sitio que ata `catalogo`
     (vía el propio ``Repositorio``, que satisface ``PuertoRutasExtraccion``) a `fuentes`.
@@ -97,17 +111,26 @@ def construir_fuente(
     La cortesía por dominio (B50) llega compartida: una sola ``CortesiaPorDominio``
     para todos los conectores del proceso, de modo que los orígenes concurrentes del
     mismo dominio —con su ``rate_limit`` propio o con el global heredado— respeten el
-    turno del dominio aunque cada ingesta construya el suyo.
+    turno del dominio aunque cada ingesta construya el suyo. La política de reintentos
+    (B56) llega igual de compartida: una sola ``PoliticaReintentos`` construida con los
+    valores de ``Configuracion``, que lleva dentro la cortesía y viaja también a la
+    ``FuenteArchivo`` delegada de ckan.
     """
     if origen.tipo == "json_api":
-        return FuenteJsonApi(catalogo=repositorio, cortesia=cortesia)
+        return FuenteJsonApi(catalogo=repositorio, cortesia=cortesia, reintentos=reintentos)
     if origen.tipo == "ckan":
         return FuenteCkan(
-            tamano_maximo_fuente=tamano_maximo, catalogo=repositorio, cortesia=cortesia
+            tamano_maximo_fuente=tamano_maximo,
+            catalogo=repositorio,
+            cortesia=cortesia,
+            reintentos=reintentos,
         )
     if origen.tipo in ("archivo_csv", "archivo_excel"):
         return FuenteArchivo(
-            tamano_maximo_fuente=tamano_maximo, catalogo=repositorio, cortesia=cortesia
+            tamano_maximo_fuente=tamano_maximo,
+            catalogo=repositorio,
+            cortesia=cortesia,
+            reintentos=reintentos,
         )
     if origen.tipo == "tabla_html":
         return FuenteTablaHtml(
@@ -115,6 +138,7 @@ def construir_fuente(
             user_agent=USER_AGENT_TABLA_HTML,
             catalogo=repositorio,
             cortesia=cortesia,
+            reintentos=reintentos,
         )
     raise NotImplementedError(f"Sin conector compuesto para el tipo {origen.tipo!r}")
 
@@ -135,15 +159,32 @@ def construir_app(ruta_bd: Path) -> FastAPI:
         tamano_maximo = int(arranque.configuracion(CLAVE_TAMANO_MAXIMO_FUENTE))
         misfire_gracia = int(arranque.configuracion(CLAVE_MISFIRE_GRACIA))
         rate_limit = leer_rate_limit_por_dominio(arranque.configuracion)
+        reintentos_defecto = leer_reintentos_defecto(arranque.configuracion)
+        reintento_base = leer_reintento_base(arranque.configuracion)
+        reintento_tope = leer_reintento_tope(arranque.configuracion)
+        reintento_presupuesto = leer_reintento_presupuesto(arranque.configuracion)
 
     # una sola cortesía para todo el proceso (B50): los turnos por dominio se
     # comparten entre el despachador, el programador y todos los conectores
     cortesia = CortesiaPorDominio(rate_limit_por_defecto=rate_limit)
+    # y una sola política de reintentos (B56) construida con los valores de
+    # Configuracion, que lleva dentro esa cortesía: el tiempo acumulado es uno
+    politicas_reintentos = PoliticaReintentos(
+        cortesia=cortesia,
+        base_segundos=reintento_base,
+        tope_segundos=reintento_tope,
+        presupuesto_segundos=reintento_presupuesto,
+        reintentos_defecto=reintentos_defecto,
+    )
 
     despachador = Despachador(
         repositorio_fabrica=lambda: Repositorio(ruta_bd),
         factoria_fuentes=lambda origen, repo: construir_fuente(
-            origen, repo, tamano_maximo=tamano_maximo, cortesia=cortesia
+            origen,
+            repo,
+            tamano_maximo=tamano_maximo,
+            cortesia=cortesia,
+            reintentos=politicas_reintentos,
         ),
     )
 
@@ -153,7 +194,11 @@ def construir_app(ruta_bd: Path) -> FastAPI:
     programador = Programador(
         repositorio_fabrica=lambda: Repositorio(ruta_bd),
         factoria_fuentes=lambda origen, repo: construir_fuente(
-            origen, repo, tamano_maximo=tamano_maximo, cortesia=cortesia
+            origen,
+            repo,
+            tamano_maximo=tamano_maximo,
+            cortesia=cortesia,
+            reintentos=politicas_reintentos,
         ),
         trabajos=trabajos,
         clave_dependencias=CLAVE_DEPENDENCIAS,
