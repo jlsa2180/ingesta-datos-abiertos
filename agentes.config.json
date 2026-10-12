@@ -2,7 +2,7 @@
   "_ayuda": "A quién despacha el Asistente del PO (make despachar R=rol P=fichero MODELO=...). En 'comando': @{prompt} se sustituye por el mensaje, {modelo} por el modelo elegido y {cwd} por la raíz del repo.",
   "_modos": "MODO=x busca el campo 'modelo_x' del rol. Sin MODO se usa 'modelo'. Si ese modo no existe, no se envía nada.",
   "_confirmacion": "El PO confirma siempre el modelo: MODELO= es obligatorio y debe coincidir. 'modelo_forzable': false significa que la herramienta NO deja elegir modelo al invocarla; entonces MODO se rechaza y, si la herramienta deja rastro, 'registro_modelo' comprueba después con cuál trabajó.",
-  "_entorno": "'entorno' añade variables al proceso. ${VAR} se toma del entorno real, así que las claves de API NUNCA se guardan en el repositorio. Si falta la variable, no se despacha y se dice cuál.",
+  "_entorno": "'entorno' añade variables al proceso. Un valor puede ser '${VAR}' (del entorno), '!orden' (se ejecuta y se usa su salida: p. ej. el llavero) o una lista de alternativas, de las que se usa la primera que resuelva. Las claves NUNCA se guardan aquí. Si ninguna fuente da valor, no se despacha y se dice cuál falta. Ojo: '!orden' ejecuta un comando, así que este fichero merece el mismo cuidado que un script.",
   "_limites": "Los despachos van en serie. Aprobar, fusionar, publicar, cerrar fase y cambiar el alcance no se despachan nunca: son del PO.",
 
   "coordinador": {
@@ -16,14 +16,14 @@
 
   "desarrollador": {
     "_comentario": "GLM por la API de Z.AI, conducido por la CLI de Claude: agente de verdad (edita, ejecuta pruebas, commitea) y el modelo SÍ se elige con --model. CLAUDE_CONFIG_DIR aparta la sesión de suscripción del PO; sin eso, Claude Code usa su OAuth y Z.AI responde 401. Los ganchos de .claude/ del proyecto le siguen aplicando, porque se encuentran por el directorio de trabajo.",
-    "_entorno_ayuda": "crea la clave en z.ai y expórtala; en macOS, desde el llavero: export ZAI_API_KEY=$(security find-generic-password -s zai-api-key -w)",
+    "_entorno_ayuda": "la clave se busca primero en ZAI_API_KEY y, si no está, en el llavero de macOS. Para guardarla en el llavero: security add-generic-password -U -s zai-api-key -a \"$USER\" -w 'LA_CLAVE'. En otros sistemas, exporta ZAI_API_KEY o cambia la orden de abajo.",
     "modelo": "GLM-5.3-Flash",
     "modelo_grande": "GLM-5.3",
     "comando": ["claude", "-p", "@{prompt}", "--model", "{modelo}", "--permission-mode", "acceptEdits"],
     "entorno": {
       "CLAUDE_CONFIG_DIR": "${HOME}/.claude-glm",
       "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic",
-      "ANTHROPIC_AUTH_TOKEN": "${ZAI_API_KEY}",
+      "ANTHROPIC_AUTH_TOKEN": ["${ZAI_API_KEY}", "!security find-generic-password -s zai-api-key -w"],
       "CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT": "1"
     },
     "modelo_forzable": true,
