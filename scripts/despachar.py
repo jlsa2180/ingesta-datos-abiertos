@@ -99,14 +99,15 @@ def entorno_de(conf: dict) -> tuple[dict, list[str]]:
     guardan en el repositorio."""
     env, faltan = dict(os.environ), []
     for k, v in (conf.get("entorno") or {}).items():
-        m = re.fullmatch(r"\$\{([A-Z0-9_]+)\}", str(v))
-        if m:
-            if not os.environ.get(m.group(1)):
-                faltan.append(m.group(1))
-                continue
-            env[k] = os.environ[m.group(1)]
-        else:
-            env[k] = str(v)
+        valor, falta = str(v), False
+        for nombre in re.findall(r"\$\{([A-Z0-9_]+)\}", valor):
+            if not os.environ.get(nombre):
+                faltan.append(nombre)
+                falta = True
+            else:
+                valor = valor.replace("${" + nombre + "}", os.environ[nombre])
+        if not falta:
+            env[k] = valor
     return env, faltan
 
 

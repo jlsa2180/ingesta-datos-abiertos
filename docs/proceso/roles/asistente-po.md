@@ -28,23 +28,27 @@ El PO no pega mensajes: el asistente los envía. Qué herramienta y qué modelo 
 | Rol | Herramienta | Modelo por defecto | Otro modo |
 |---|---|---|---|
 | Coordinador | `codex` (ChatGPT) | `gpt-5.6-sol`, esfuerzo bajo | o **subagente** del asistente, si se deja `comando: []` |
-| Desarrollador | `zcode` (Z.AI) | `GLM-5.3-Flash` | **no se puede elegir al despachar** (ver abajo) |
-| Desarrollador-api | `claude` → API de Z.AI | `GLM-5.3-Flash` | **no funciona todavía**: 401 (ver su comentario) |
-| Validador | `claude` | `claude-sonnet-5-5` | `MODO=completa` → `claude-opus-5-5` |
+| Desarrollador | `claude` → API de Z.AI | `GLM-5.3-Flash` | `MODO=grande` → `GLM-5.3` |
+| Desarrollador-zcode | `zcode` | `GLM-5.3` | respaldo; ahí el modelo **no** se elige |
+| Validador | `claude` (suscripción) | `claude-sonnet-5-5` | `MODO=completa` → `claude-opus-5-5` |
 | Asistente del PO | Claude Code | el de esta sesión | — |
 
-**Cómo se ejecuta GLM, que tiene trampa.** `zcode` no acepta parámetro de modelo: usa el que esté
-seleccionado en su interfaz (`/model`). Por eso su rol tiene `modelo_forzable: false` y `make
-despachar … MODO=grande` **se niega** en vez de fingir que cambia de modelo. El rol `desarrollador-api` intentaba
-resolverlo llamando a GLM desde la CLI de `claude` apuntada a la API de Z.AI, pero **no funciona
-todavía** (401: la CLI no envía la clave en la cabecera que Z.AI espera), y está marcado como tal en la
-configuración. Así que hoy, si el PO quiere otro modelo, lo que se le dice es: **selecciónalo en la
-interfaz de zcode con `/model`**, y después se actualiza el valor declarado en `agentes.config.json`.
+**Cómo se ejecuta GLM.** Por la API de Z.AI, conducido por la CLI de `claude`: así es un agente de
+verdad (edita, ejecuta las pruebas, commitea) y el modelo se elige con `--model`. Dos detalles que
+hacen que funcione, y que no se tocan sin entenderlos:
 
-Lo que sí hay es **verificación a posteriori**: tras cada despacho, el comando lee el registro que la
-propia herramienta escribe y dice con qué modelo trabajó de verdad, marcándolo con ✗ si no es el que el
-PO confirmó. Si sale ✗, el asistente lo cuenta antes de seguir: la tarjeta tiene que decir en `MODELO`
-lo que de verdad la implementó.
+- `CLAUDE_CONFIG_DIR` apunta a una configuración aparte (`~/.claude-glm`). Sin eso, Claude Code usa la
+  sesión de suscripción del PO y Z.AI responde `401`. Con eso, la suscripción queda para el Validador y
+  GLM se paga con la clave.
+- La clave viaja en `ANTHROPIC_AUTH_TOKEN` desde `${ZAI_API_KEY}`, que se lee del entorno: **nunca** se
+  guarda en el repositorio. Si falta, no se despacha y se dice qué variable es.
+
+Los ganchos de `.claude/` del proyecto le siguen aplicando, porque se encuentran por el directorio de
+trabajo: el Desarrollador trabaja con el mismo portero que todos.
+
+Queda `desarrollador-zcode` como respaldo. Ahí el modelo **no** se puede elegir (`zcode` no tiene ese
+parámetro y un `zcode.json` del proyecto se ignora), así que `MODO=` se rechaza y, tras el despacho, el
+comando lee el registro de zcode y dice con qué modelo trabajó de verdad, con ✗ si no es el confirmado.
 
 `MODO=x` busca el campo `modelo_x` del rol; si no existe, **no se envía nada**, para que una errata no
 acabe mandando la tarjeta a un modelo que el PO no confirmó.
