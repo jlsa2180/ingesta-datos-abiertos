@@ -117,6 +117,78 @@ Veredicto: CAMBIOS (por el hallazgo 1; los menores 2, 4-7 se pueden resolver en 
   ronda; el 3 lo decide el PO)
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude Opus 5.5   Modo: completa (seguridad)
+Commit/rama revisada: 622b3fb sobre ea87217 · feat/B57-presentacion-salud (git show 622b3fb),
+  contra los hallazgos 1, 2, 3, 6 y 7 de la ronda 1 (4 y 5 quedan como notas, decisión del PO).
+Verificación: make verificar test → verde (1081 passed, cobertura 98 %, Seguimiento 0 errores /
+  5 avisos ajenos, ATLAS OK con el aviso conocido de archivo.py). Sonda desechable fuera del
+  repo (27 mensajes + rendimiento + codificación real de httpx.Request).
+Criterios de la tarjeta:
+  1. falta: el saneado sigue dejando la query entera a la vista si la RUTA (antes del «?»)
+     lleva una comilla, un ángulo o una comilla doble (hallazgo 8). Resto sin regresión: la
+     vista consume SaludOrigen, seis estados es/en, «Nunca» sin éxito, enlace al historial,
+     evidencia persistida intacta, web solo importa catalogo/config/nucleo.
+  2-5. cumplidos, sin regresión (P17 y P10 en verde dentro de las 1081).
+Comprobación de los hallazgos de la ronda 1:
+  1. resuelto para lo reproducido: comilla simple, espacio y <x> en la query, varias URLs,
+     esquema en mayúsculas, puerto, URL tras la query y query partida → sin token ni secreto.
+     Casos nuevos también limpios: «?token=secreto seguido de otra frase» (la frase se
+     conserva), «#f?token=…», query con \n o \t, NBSP, URL pegada a otra URL, mensaje de
+     httpx.raise_for_status («for url '…?token=…'\nFor more information…») y mensajes de
+     ~10 000 palabras. Rendimiento lineal: 1 MB en ≤0,1 s; el peor caso («http://'» × 10⁶,
+     8 MB) 0,9 s, sin retroceso catastrófico.
+     Sobre-saneado de _CONTINUACION_DE_QUERY: se come las palabras con «=» o «&» que sigan
+     a la query («…?x=1 estado=500 tras 3 intentos» → «… tras 3 intentos»; «&& reintento=3»
+     desaparece; «(HTTP 500)» y la prosa normal se conservan). Aceptable: pierde a lo sumo
+     un dato contiguo con forma de parámetro, nunca vuelve ilegible la causa y se equivoca
+     del lado seguro. Una «HTTPS://…?u=2» en mayúsculas tras la query se la come entera
+     (el lookahead no es IGNORECASE): seguro, solo pierde esa URL.
+  2. resuelto: alcance («toda URL http(s) CON ESQUEMA», fuera ftp://, //h, sin esquema y
+     parámetro suelto) en el docstring y en INTF-catalogo-origenes.
+  3. resuelto: ejecucion_detalle.html renderiza `detalle_error` saneado por
+     catalogo.detalle_error_seguro desde app.py (web sigue importando solo catalogo);
+     web.md (dos reglas) e INTERFACES API-web-rutas-ejecuciones actualizados;
+     test_el_detalle_de_ejecucion_tambien_presenta_el_error_saneado demuestra que ni token,
+     ni secreto, ni credenciales salen en el HTML del detalle y que lo persistido (detalle()
+     y salud()) queda intacto.
+  6. resuelto: salud_por_origen.get(...) y fila sin evidencia con el estado del resumen;
+     test_un_origen_sin_fila_de_salud_se_presenta_sin_evidencia_y_sin_500 (puerto cuyo
+     salud() omite al recién dado de alta) responde 200 sin éxito inventado.
+  7. resuelto: la aserción de «Nunca» va atada a su fila (es/en, cinco «—», sin «OK») y
+     test_el_detalle_error_con_html_llega_escapado_al_listado comprueba «&lt;table&gt;».
+Checklist de lineamientos: ✓ 1-8 salvo seguridad (hallazgo 8). Atlas cuadra (RUTA de
+  INTF/API movidas a las líneas nuevas, generado regenerado, ATLAS OK).
+Hallazgos:
+  8. (BLOQUEANTE) La primera alternativa de _URL_EN_TEXTO exige `[^\s<>"']*` ANTES del
+     «?»/«#»: si la ruta trae ' " < >, esa alternativa falla, la segunda corta la URL en
+     ese carácter y TODA la query queda intacta. Es la misma clase de fallo que el
+     hallazgo 1, trasladada de la query a la ruta. Reproducido:
+       «…500 para https://h.es/odata/Productos('abc')?$filter=x&token=secreto»
+         → sin cambios (token y secreto visibles)
+       «https://h.es/a'b?token=secreto» · «https://h.es/a"b?token=secreto» ·
+       «https://h.es/a<b>?token=secreto» → sin cambios
+     Es realista con el propio caso del criterio 1: httpx.Request NO codifica la comilla
+     simple en la ruta («…/Productos('abc')?…&token=secreto» sale tal cual en
+     respuesta.request.url, json_api.py:173), y la clave entre comillas en la ruta es la
+     sintaxis estándar de OData. Además archivo.py, tabla_html.py y json_api.py:168-170
+     interpolan `config.url` CRUDA, sin pasar por httpx, así que «"» y «<>» también llegan.
+     Mismo origen, credenciales: «https://us:pa'ss@h.es/a» → «https://us'ss@h.es/a» (parte
+     de la contraseña visible; httpx conserva la comilla en userinfo).
+     Propuesta: tomar como URL todo hasta el siguiente blanco (`https?://\S+`) y, solo si
+     no hay «?»/«#»/«@», devolver al texto la puntuación final (' " ) . , ; : >); o bien
+     permitir ' " < > antes del «?» en la primera alternativa y quitar userinfo hasta el
+     último «@» de la autoridad. Añadir al parametrize los cinco casos de arriba.
+  9. (menor) Un valor de query con un blanco sin codificar y cuya segunda parte no tiene
+     «=» ni «&» deja ver esa parte: «?token=sec reto fin» → «https://h.es/a reto fin».
+     Solo con `config.url` cruda (httpx codifica el blanco); documentar el límite en el
+     docstring basta.
+  10. (menor · doc) El comentario y el docstring hablan de «blanco ASCII», pero `\s`/`\S`
+     son Unicode (NBSP corta igual); ajustar la redacción.
+  Notas 4 y 5 de la ronda 1: siguen como estaban, por decisión del PO.
+Veredicto: CAMBIOS (por el hallazgo 8; 9 y 10 pueden ir en la misma ronda)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
