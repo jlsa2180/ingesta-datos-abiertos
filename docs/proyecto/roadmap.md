@@ -50,11 +50,12 @@ de F01; sus siguientes versiones se decidirán al planificar cada fase, sin reut
 | 3 | B51 | Política común de reintentos, backoff y errores; depende de B50 para incorporar la cortesía compartida. |
 | 4 | B52 | Rotura estructural de tabla HTML detectable con fixture; puede prepararse en paralelo con B50/B51 y alimenta B53/B54. |
 | 5 | B56 | Integración de la política en los cuatro conectores y el núcleo, con P15; depende de B51. |
-| 6 | B53 | Salud persistente y cadencia omitida; depende de B14, B52 y B56. |
-| 7 | B54 | Avisos de fallo y recuperación; depende de B14 y B53. |
-| 8 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54 y B56. |
+| 6 | B53 | Núcleo de salud persistente y cadencia omitida; depende de B14, B52 y B56. |
+| 7 | B57 | Presentación segura de la salud; depende de B53. |
+| 8 | B54 | Avisos de fallo y recuperación; depende de B14, B53 y B57. |
+| 9 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54, B56 y B57. |
 
-B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. B51 queda en Listo; B56 permanece en Backlog hasta que B51 esté Hecha. B53–B55 esperan sus dependencias. El PO fija prioridades definitivas y decide si adopta la fecha, la versión y el canal de aviso. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
+B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. B53 queda en Listo; B57 permanece en Backlog hasta que B53 esté Hecha, y B54–B55 esperan sus dependencias. El PO fija prioridades definitivas y decide si adopta la fecha, la versión y el canal de aviso. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
 
 ## F03 — Escala y base de conocimiento (~2–4 semanas)
 

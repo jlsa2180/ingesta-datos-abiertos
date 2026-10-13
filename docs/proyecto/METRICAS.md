@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-13 | +20 d | ⚪ |
 | F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-13 | +10 d | ⚪ |
-| F02 Robustez y salud | en curso | 4/9 | 44 % | 24 % | 1.82 | 2026-11-13 | 2026-10-17 | -27 d | 🟢 |
+| F02 Robustez y salud | en curso | 5/10 | 50 % | 24 % | 2.05 | 2026-11-13 | 2026-10-17 | -27 d | 🟢 |
 | F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-16 | — | ⚪ sin datos |
 | F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-22 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
@@ -21,7 +21,7 @@
 | Lead time (creada → cierre) | 3 d | 10 d |
 | Cycle time (inicio → cierre) | 0 d | 1 d |
 
-WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 35
+WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 36
 
 | Semana (lunes) | Cerradas |
 |---|---|
@@ -44,8 +44,8 @@ Cumplimiento (últimos 10 diarios): 2/4 = 50 % · Días registrados: 11
 
 | Indicador | Valor |
 |---|---|
-| Retrabajo (tarjetas con >1 ronda de revisión) | 43 % |
-| Rondas de revisión por tarjeta (media) | 1.5 |
+| Retrabajo (tarjetas con >1 ronda de revisión) | 44 % |
+| Rondas de revisión por tarjeta (media) | 1.6 |
 | Defectos abiertos / cerrados | 1 / 2 |
 | Casos de prueba por estado | pasa: 10, pasa con observaciones: 1, pendiente: 8 |
 
@@ -54,7 +54,7 @@ Cumplimiento (últimos 10 diarios): 2/4 = 50 % · Días registrados: 11
 | MODELO | Tarjetas | Rondas medias | Retrabajo | Cycle p50 |
 |---|---|---|---|---|
 | GLM 5.3 | 1 | 2 | 100 % | 0 d |
-| GLM 5.3 Flash | 26 | 1.7 | 50 % | 0 d |
+| GLM 5.3 Flash | 27 | 1.7 | 52 % | 0 d |
 | GLM 5.3 Flash (IA, agente Desarrollador) | 1 | 2 | 100 % | 8 d |
 | no registrado (migrado del portafolio v1.0) | 7 | 1 | 0 % | 0 d |
 
