@@ -9,7 +9,7 @@ USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Reposit
 PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/integracion/test_seguridad.py (credenciales y P08, B25), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/integracion/test_bundle.py (B15, `RepositorioBundle`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
 DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D7, D11, NFR4, NFR6
 RIESGO: alto
-VERIFICADO: 2026-09-28
+VERIFICADO: 2026-10-13
 
 ## Objetivo y límites
 
@@ -38,7 +38,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Carpetas del plano de control (privado, B16) | `_carpetas.py` (mixin `MixinCarpetas`: `crear_carpeta`, `carpeta`, `carpetas`) |
 | Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
 | Job store del scheduler (B22) | `trabajos.py` (`AlmacenTrabajosSQLite`: trabajos persistidos de APScheduler en la tabla `job_programado`) |
-| Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`) |
+| Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`; desde B53, también `salud()`) |
 | Puerto de consulta de ejecuciones (B24) | `puerto_ejecuciones.py` (`RepositorioEjecuciones`: implementa `catalogo.PuertoEjecuciones` sobre `Repositorio`) |
 | Puerto de carpetas (B16) | `puerto_carpetas.py` (`RepositorioCarpetas`: implementa `catalogo.PuertoCarpetas` sobre `Repositorio`) |
 | Puerto del bundle (B15) | `puerto_bundle.py` (`RepositorioBundle`: implementa `catalogo.PuertoBundle`) + `_bundle_plan.py` (privado: el plan de importación que comparten la vista previa y la importación) |
@@ -158,6 +158,15 @@ importan fuera del subsistema.
   curso): el estado que ve `web` no se rompe mientras el despachador tiene una ejecución
   a medias. CONFIRMADO EN CÓDIGO (`repositorio.py`), CONFIRMADO POR PRUEBA
   (`test_web_origenes.py`).
+- `RepositorioOrigenes.salud()` (B53) deriva la salud de TODOS los orígenes en una
+  conexión propia por llamada, SIN migración y sin escribir: solo evidencia existente —
+  `origen` (`creado_en`, `programacion_activa`, `frecuencia`), la última ejecución
+  completada de cada uno (mismo ignorar-abiertas que `listar`) y
+  `umbral_retraso_segundos`, leída de `Configuracion` con `config.leer_umbral_retraso`
+  (sin la clave, `ErrorConfiguracion` que la nombra; NFR6: nada en duro). El reloj es
+  el del `Repositorio` de la llamada (`repo.ahora()`, inyectable en pruebas): el
+  `SaludOrigen` se reproduce tras cerrar y reabrir la aplicación. CONFIRMADO EN CÓDIGO
+  (`puerto_origenes.py` `salud`), CONFIRMADO POR PRUEBA (`test_web.py`, sección B53).
 - `RepositorioEjecuciones` + `ejecuciones_de` (B24) son **solo lectura** y devuelven los
   DTO congelados de `catalogo.ejecuciones`, nunca `EjecucionRegistro`: `web` consulta el
   historial sin importar este subsistema. La consulta ordena `iniciada DESC, rowid DESC`

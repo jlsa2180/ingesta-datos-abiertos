@@ -15,6 +15,7 @@ from ingesta.config import (
     CLAVE_REINTENTO_TOPE,
     CLAVE_REINTENTOS_DEFECTO,
     CLAVE_TAMANO_MAXIMO_FUENTE,
+    CLAVE_UMBRAL_RETRASO,
     ErrorConfiguracion,
     entero_no_negativo,
     entero_positivo,
@@ -27,6 +28,7 @@ from ingesta.config import (
     leer_reintento_tope,
     leer_reintentos_defecto,
     leer_tamano_maximo_fuente,
+    leer_umbral_retraso,
     numero_positivo,
     validar_intervalo_frecuencia,
 )
@@ -161,6 +163,38 @@ def test_misfire_gracia_se_lee_de_configuracion():
     assert leer_misfire_gracia(config) == 60
     with pytest.raises(ErrorConfiguracion, match=CLAVE_MISFIRE_GRACIA):
         leer_misfire_gracia(ConfiguracionEnMemoria())
+
+
+# -- umbral_retraso_segundos: salud de orígenes (B53, D1), distinta del misfire
+
+
+def test_el_umbral_de_retraso_es_otra_clave_distinta_del_misfire():
+    """Criterio 2 de B53: el margen del disparo (APScheduler) y el umbral de salud no
+    comparten clave; cambiar uno no debe mover el otro."""
+    assert CLAVE_UMBRAL_RETRASO == "umbral_retraso_segundos"
+    assert CLAVE_UMBRAL_RETRASO != CLAVE_MISFIRE_GRACIA
+
+
+@pytest.mark.parametrize("valor, esperado", [("600", 600), (60, 60), ("1", 1)])
+def test_acepta_el_umbral_de_retraso_entero_positivo(valor, esperado):
+    config = ConfiguracionEnMemoria(**{CLAVE_UMBRAL_RETRASO: valor})
+    assert leer_umbral_retraso(config) == esperado
+
+
+@pytest.mark.parametrize(
+    "valor",
+    [None, True, False, 0, "0", -5, "-5", 3.5, "600.0", "1h", "", " 60", "٦٠", []],
+)
+def test_rechaza_un_umbral_de_retraso_ausente_no_canonico_o_no_positivo(valor):
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_UMBRAL_RETRASO):
+        entero_positivo(CLAVE_UMBRAL_RETRASO, valor)
+
+
+def test_leer_umbral_retraso_exige_la_clave_nominandola():
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_UMBRAL_RETRASO):
+        leer_umbral_retraso(ConfiguracionEnMemoria())
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_UMBRAL_RETRASO):
+        leer_umbral_retraso(ConfiguracionEnMemoria(**{CLAVE_UMBRAL_RETRASO: "0.5"}))
 
 
 # -- rate_limit_default_por_dominio: la cortesía que heredan los orígenes (B50, P09)

@@ -35,6 +35,7 @@ from ingesta.config import (
     CLAVE_REINTENTO_TOPE,
     CLAVE_REINTENTOS_DEFECTO,
     CLAVE_TAMANO_MAXIMO_FUENTE,
+    CLAVE_UMBRAL_RETRASO,
     leer_clave_cifrados,
     leer_rate_limit_por_dominio,
     leer_reintento_base,
@@ -63,6 +64,7 @@ _CONFIGURACION_INICIAL = {
     CLAVE_FRECUENCIA_MINIMA: "60",
     CLAVE_FRECUENCIA_MAXIMA: "86400",
     CLAVE_MISFIRE_GRACIA: "60",
+    CLAVE_UMBRAL_RETRASO: "3600",  # gracia adicional a la cadencia antes de «retrasado» (B53)
     CLAVE_TAMANO_MAXIMO_FUENTE: "104857600",  # 100 MiB
     CLAVE_RATE_LIMIT_POR_DOMINIO: "1",  # 1 petición/segundo por dominio
     CLAVE_REINTENTOS_DEFECTO: "2",  # intentos adicionales por petición (B51/B56)

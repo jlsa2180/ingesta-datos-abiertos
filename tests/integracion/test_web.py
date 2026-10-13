@@ -3,9 +3,11 @@
 # sin red y sin depender de la composición completa (`ingesta.composicion`, que además
 # monta el programador real — fuera de alcance de estas pruebas). Cubre altas válidas e
 # inválidas, ambos destinos, idioma, catálogo persistente, la regla de imports de `web`
-# y los 200/400/404 del historial de ejecuciones.
+# y los 200/400/404 del historial de ejecuciones. Desde B53 también la salud persistida
+# que `RepositorioOrigenes.salud()` deriva de la evidencia ya guardada (sin web: B57).
 
 import ast
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,8 @@ from ingesta.almacenamiento import (
     RepositorioEjecuciones,
     RepositorioOrigenes,
 )
+from ingesta.catalogo import SolicitudAltaOrigen
+from ingesta.config import CLAVE_UMBRAL_RETRASO, ErrorConfiguracion
 from ingesta.web import crear_app
 
 RUTA_WEB = Path(__file__).parents[2] / "src" / "ingesta" / "web"
@@ -482,3 +486,149 @@ def test_el_detalle_de_una_ejecucion_en_curso_no_inventa_fin_ni_conteos(cliente,
     assert "Programada" in r.text
     # fin, duración, tres conteos y detalle de error: nada inventado para una abierta
     assert r.text.count("<dd>—</dd>") == 6
+
+
+# ------------------------------------------------------- salud de orígenes (B53)
+
+UMBRAL = "300"  # segundos de gracia sembrados en la BD de esta sección
+
+
+@pytest.fixture
+def ruta_salud(tmp_path, reloj) -> Path:
+    """BD propia de la sección: migraciones y `umbral_retraso_segundos` sembrado.
+
+    La siembra es la misma que hace la composición al arrancar (NFR6: nada en duro);
+    sin ella, `salud()` falla nombrando la clave en vez de inventarse un umbral.
+    """
+    ruta = tmp_path / "salud.sqlite"
+    with Repositorio(ruta, reloj=reloj.ahora) as repo:
+        repo.poner_configuracion(CLAVE_UMBRAL_RETRASO, UMBRAL)
+    return ruta
+
+
+def _puerto_salud(ruta_bd, reloj) -> RepositorioOrigenes:
+    return RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
+
+
+def _alta_salud(ruta_bd, reloj, nombre):
+    """Alta por el puerto, sin el formulario: B53 no presenta nada (eso es B57)."""
+    return _puerto_salud(ruta_bd, reloj).dar_de_alta(
+        SolicitudAltaOrigen(nombre=nombre, tipo="json_api", url="https://example.org/api")
+    )
+
+
+def _programar_salud(ruta_bd, reloj, origen_id, frecuencia, *, activa=True):
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        repo.cambiar_programacion(origen_id, programacion_activa=activa, frecuencia=frecuencia)
+
+
+def _salud_de_nombre(ruta_bd, reloj, nombre):
+    origen_id = _id_de(ruta_bd, reloj, nombre)
+    (salud,) = [s for s in _puerto_salud(ruta_bd, reloj).salud() if s.origen_id == origen_id]
+    return salud
+
+
+def _id_de(ruta_bd, reloj, nombre):
+    (resumen,) = [o for o in _puerto_salud(ruta_bd, reloj).listar() if o.nombre == nombre]
+    return resumen.id
+
+
+def test_salud_de_un_origen_recien_alta_es_nunca_ejecutado_con_la_evidencia_del_alta(
+    ruta_salud, reloj
+):
+    origen = _alta_salud(ruta_salud, reloj, "Recien")
+    salud = _salud_de_nombre(ruta_salud, reloj, "Recien")
+    assert salud.origen_id == origen.id
+    assert salud.estado == "nunca_ejecutado"  # la ausencia de ejecuciones nunca es éxito
+    assert salud.referencia == reloj.momento  # el alta es la base mientras no haya ejecuciones
+    assert salud.iniciada is salud.terminada is salud.resultado is None
+    assert salud.error_estructural is False
+
+
+def test_salud_se_apoya_en_la_ultima_completada_y_ignora_una_abierta(ruta_salud, reloj):
+    _alta_salud(ruta_salud, reloj, "EnMarcha")
+    completada = _sembrar_ejecucion(
+        ruta_salud, reloj, _id_de(ruta_salud, reloj, "EnMarcha"), resultado="ok_con_cambios"
+    )
+    _sembrar_ejecucion(  # sigue abierta: no sustituye ni completa la última evidencia
+        ruta_salud, reloj, _id_de(ruta_salud, reloj, "EnMarcha"), tipo="programada"
+    )
+    salud = _salud_de_nombre(ruta_salud, reloj, "EnMarcha")
+    assert salud.estado == "ok_con_cambios"
+    assert (salud.iniciada, salud.terminada, salud.resultado) == (
+        completada.iniciada,
+        completada.terminada,
+        "ok_con_cambios",
+    )
+
+
+def test_salud_marca_retrasada_al_avanzar_el_reloj_y_se_reproduce_tras_reabrir(ruta_salud, reloj):
+    """Criterio 2 de B53: el retraso se deriva con reloj inyectable y sin migración, y
+    el estado se reproduce tras cerrar y reabrir la aplicación — sin memoria ni logs."""
+    _alta_salud(ruta_salud, reloj, "Programado")
+    _programar_salud(ruta_salud, reloj, _id_de(ruta_salud, reloj, "Programado"), "600")
+    _sembrar_ejecucion(
+        ruta_salud, reloj, _id_de(ruta_salud, reloj, "Programado"), resultado="ok_sin_cambios"
+    )
+    antes = _salud_de_nombre(ruta_salud, reloj, "Programado")
+    assert antes.estado == "ok"  # dentro de la cadencia (600 + 300) aún no es retraso
+
+    reloj.avanzar(timedelta(seconds=901))  # cadencia 600 + umbral 300, y un segundo más
+
+    salud = _salud_de_nombre(ruta_salud, reloj, "Programado")
+    assert salud.estado == "retrasado"
+    assert salud.retraso_segundos == 906
+    assert salud.resultado == "ok_sin_cambios"  # el último resultado queda en el DTO
+
+    with Repositorio(ruta_salud, reloj=reloj.ahora):
+        pass  # cerrar y reabrir la aplicación: solo persiste la SQLite
+    (tras_reabrir,) = _puerto_salud(ruta_salud, reloj).salud()
+    assert tras_reabrir == salud
+
+
+def test_salud_retrasada_desde_el_alta_cuando_nunca_se_ejecuto(ruta_salud, reloj):
+    """D1: sin ejecuciones, la base del retraso es `creado_en` (criterio 2 de B53)."""
+    _alta_salud(ruta_salud, reloj, "Nunca")
+    _programar_salud(ruta_salud, reloj, _id_de(ruta_salud, reloj, "Nunca"), "600")
+    creado_en = reloj.momento
+    reloj.avanzar(timedelta(seconds=901))
+    salud = _salud_de_nombre(ruta_salud, reloj, "Nunca")
+    assert salud.estado == "retrasado"
+    assert salud.resultado is salud.iniciada is None
+    assert salud.referencia == creado_en  # cae en el alta, nunca en un éxito inventado
+    assert salud.retraso_segundos == 901
+
+
+def test_salud_distingue_el_error_estructural_por_prefijo_exacto(ruta_salud, reloj):
+    """Criterio 3 de B53: `ErrorEstructura:` al inicio; la entrada vacía y las
+    subcadenas interiores no reciben la categoría."""
+    casos = (
+        ("Estructural", "ErrorEstructura: el selector no resolvió ninguna <table>"),
+        ("Vacia", "entrada vacía: la fuente no devolvió filas"),
+        ("Subcadena", "fallo previo; luego llegó ErrorEstructura: como subcadena"),
+    )
+    for nombre, detalle in casos:
+        origen = _alta_salud(ruta_salud, reloj, nombre)
+        _sembrar_ejecucion(ruta_salud, reloj, origen.id, resultado="error", detalle_error=detalle)
+    por_nombre = {nombre: _salud_de_nombre(ruta_salud, reloj, nombre) for nombre, _ in casos}
+    assert [s.estado for s in por_nombre.values()] == ["error", "error", "error"]
+    assert [s.error_estructural for s in por_nombre.values()] == [True, False, False]
+
+
+def test_salud_de_un_origen_pausado_gana_al_retraso_y_no_deriva_retraso(ruta_salud, reloj):
+    _alta_salud(ruta_salud, reloj, "Pausado")
+    origen_id = _id_de(ruta_salud, reloj, "Pausado")
+    _programar_salud(ruta_salud, reloj, origen_id, "600")
+    _sembrar_ejecucion(ruta_salud, reloj, origen_id, resultado="ok_sin_cambios")
+    _programar_salud(ruta_salud, reloj, origen_id, "600", activa=False)
+    reloj.avanzar(timedelta(seconds=100000))
+    salud = _salud_de_nombre(ruta_salud, reloj, "Pausado")
+    assert salud.estado == "pausado"
+    assert salud.retraso_segundos is None
+
+
+def test_salud_sin_la_clave_umbral_falla_nominandola(ruta_bd, reloj):
+    """NFR6: sin valor en duro; la BD sin sembrar es un error que nombra la clave."""
+    _alta_salud(ruta_bd, reloj, "SinUmbral")
+    with pytest.raises(ErrorConfiguracion, match=CLAVE_UMBRAL_RETRASO):
+        _puerto_salud(ruta_bd, reloj).salud()

@@ -11,6 +11,7 @@ CLAVE_FRECUENCIA_MINIMA = "frecuencia_minima"
 CLAVE_FRECUENCIA_MAXIMA = "frecuencia_maxima"
 CLAVE_TAMANO_MAXIMO_FUENTE = "tamano_maximo_fuente"
 CLAVE_MISFIRE_GRACIA = "misfire_gracia_segundos"
+CLAVE_UMBRAL_RETRASO = "umbral_retraso_segundos"
 CLAVE_RATE_LIMIT_POR_DOMINIO = "rate_limit_default_por_dominio"
 CLAVE_REINTENTOS_DEFECTO = "reintentos_default"
 CLAVE_REINTENTO_BASE = "reintento_base_segundos"
@@ -133,6 +134,18 @@ def leer_misfire_gracia(leer_clave: Callable[[str], object]) -> int:
     clave, el arranque del programador falla nombrándola (NFR6).
     """
     return entero_positivo(CLAVE_MISFIRE_GRACIA, leer_clave(CLAVE_MISFIRE_GRACIA))
+
+
+def leer_umbral_retraso(leer_clave: Callable[[str], object]) -> int:
+    """Segundos de gracia ADICIONALES a la cadencia antes de ver un origen retrasado (B53, D1).
+
+    Es un umbral de salud, no de disparo: ``misfire_gracia_segundos`` gobierna el margen
+    con que APScheduler aún ejecuta un trabajo atrasado; este decide, con reloj aparte y
+    sobre la evidencia persistida, que la cadencia esperada de un origen activo ya no se
+    cumple (``retraso > cadencia + umbral``). Sin valor en duro: una clave ausente o mal
+    formada es un error que la nombra (NFR6).
+    """
+    return entero_positivo(CLAVE_UMBRAL_RETRASO, leer_clave(CLAVE_UMBRAL_RETRASO))
 
 
 def numero_positivo(clave: str, valor: object) -> float:

@@ -3,13 +3,13 @@
 ID: SUB-catalogo
 RUTA: src/ingesta/catalogo/
 ESTADO: produccion
-RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16 y, desde B15, el modelo, la validación y la serialización del bundle de exportación/importación de configuración) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
+RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B53, el cálculo puro de su salud persistente, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16 y, desde B15, el modelo, la validación y la serialización del bundle de exportación/importación de configuración) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
 DEPENDE-DE: stdlib `dataclasses`/`datetime`/`decimal`/`json`/`typing`/`unicodedata`/`urllib.parse`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
 USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y, desde B15, `PuertoBundle` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`)
 PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_catalogo_bundle.py (reglas puras del bundle, B15) e tests/integracion/test_bundle.py (exportar/previsualizar/importar, B15), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/integracion/test_web.py
 DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`, regla del bundle), ADR-0003, D3, D7, D11, CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion
 RIESGO: medio
-VERIFICADO: 2026-09-28
+VERIFICADO: 2026-10-13
 
 ## Objetivo y límites
 
@@ -34,6 +34,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 |---|---|
 | Puerto y tipos del historial de rutas | `rutas.py` (`PuertoRutasExtraccion`, `EventoRutaExtraccion`, `validar_contexto_cambio`, `ORIGENES_CAMBIO`) |
 | Puerto y tipos de alta/listado de orígenes (B23) | `origenes.py` (`PuertoOrigenes`, `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`, `ErrorAltaOrigen`, `calcular_estado_origen`, `validar_configuracion_extraccion`, `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`) |
+| Salud persistente de orígenes (B53) | `origenes.py` (`SaludOrigen`, `calcular_salud`, `cadencia_segundos`, `es_error_estructural`, `PREFIJO_ERROR_ESTRUCTURA`, `ESTADOS_SALUD`) |
 | Puerto y tipos de consulta de ejecuciones (B24) | `ejecuciones.py` (`PuertoEjecuciones`, `EjecucionConsulta`, `ErrorFiltroEjecucion`, `validar_filtro_ejecucion`, `FILTROS_EJECUCION`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`) |
 | Puerto y tipos de carpetas (B16) | `carpetas.py` (`PuertoCarpetas`, `CarpetaConsulta`, `NodoCarpeta`, `ContenidoCarpeta`, `ResumenEliminacion`, `ErrorCarpeta`, `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`) |
 | Modelo, puerto y serialización del bundle (B15) | `bundle.py` (`PuertoBundle`, `BundleDatos`/`BundleDestino`/`BundleCarpeta`/`BundleOrigen`/`BundleCampo`, `VistaPreviaBundle` con `AltaPrevista`/`ReutilizacionPrevista`/`ConflictoBundle`, `ResumenImportacion`, `ErrorBundle`, `bundle_a_dict`, `serializar_bundle`, `cortesia_exportable`, `exigir_url_sin_credenciales`, constantes `SCHEMA_VERSION`, `TIPOS_*_BUNDLE`, `DECISION_SIN_CONFLICTOS`); `_bundle_esquema.py` (validación completa: `bundle_de_texto`, `bundle_de_dict`) y `_bundle_tipos.py` (validadores escalares), privados |
@@ -56,7 +57,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | Nuevo puerto o tipo público | `rutas.py`, `origenes.py`, `ejecuciones.py`, `carpetas.py` o `bundle.py` + `__init__.py`; su implementación en `almacenamiento` | test_historial_rutas / test_catalogo_origenes / test_puerto_ejecuciones / test_catalogo_carpetas / test_catalogo_bundle + test_fachada_repositorio | CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion | romper a `fuentes` o `web`, que solo pueden importar aquí |
 | Cambiar el orden o la forma canónica de las carpetas | `carpetas.py` (`construir_arbol`, `_clave_orden`, `forma_canonica_carpeta`) | test_catalogo_carpetas + test_puerto_carpetas | CONTRACT-carpetas-eliminacion-conserva | un orden no determinista o una colisión que deje de detectarse |
 | Cambiar tipos de conector u destinos disponibles en el alta | `origenes.py` (`TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`) | test_catalogo_origenes + test_web | FLOW-web-alta-origen | ofrecer un tipo sin conector real o exponer `bd_externa` antes de F03 |
-| Cambiar la derivación del estado de un origen | `origenes.py` (`calcular_estado_origen`) | test_catalogo_origenes | — | un estado que no está en `ESTADOS_ORIGEN` o que no cuadra con `definicion-tecnica.md` |
+| Cambiar la derivación del estado de un origen | `origenes.py` (`calcular_estado_origen`) y, desde B53, `calcular_salud` | test_catalogo_origenes | CONTRACT-error-estructura (prefijo `ErrorEstructura:`) | un estado que no está en `ESTADOS_ORIGEN`/`ESTADOS_SALUD` o que no cuadra con `definicion-tecnica.md` |
 | Cambiar la validación del contexto | `rutas.py` (`validar_contexto_cambio`) | test_historial_rutas::test_cambio_con_actor_motivacion_u_origen_incompletos… | CONTRACT-historial-rutas-atomico | aceptar eventos incompletos o rechazar cambios legítimos |
 | Añadir un atributo al evento | `rutas.py` (`EventoRutaExtraccion`) + migración nueva en `almacenamiento/migraciones.py` | test_historial_rutas completo | CONTRACT-esquema-versionado | editar la tabla sin migración |
 
@@ -102,6 +103,19 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   `resultado_ultima_ejecucion`) y traduce a los cinco estados de
   `definicion-tecnica.md` (`nunca_ejecutado`, `ok`, `ok_con_cambios`, `error`,
   `pausado`). CONFIRMADO POR PRUEBA (`test_catalogo_origenes.py`).
+- `calcular_salud` (B53) es la derivación completa de la salud, también función pura,
+  con reloj (`ahora`) y umbral (`umbral_retraso_segundos` de `Configuracion`, que lee
+  el puerto de `almacenamiento`) inyectados y solo evidencia primitiva persistida.
+  Estados de `ESTADOS_SALUD` con precedencia `pausado` → `retrasado` — activo con
+  `retraso > cadencia + umbral`, D1 del estudio: referencia = `iniciada` de la última
+  completada, o `creado_en` si nunca se ejecutó — → resultado de la última completada
+  → `nunca_ejecutado`: la ausencia de ejecuciones nunca equivale a éxito y una
+  evidencia sin `resultado` (una ejecución abierta) no completa ni sustituye a la
+  anterior. El listado de B23 sigue usando `calcular_estado_origen` (cinco estados): la
+  web no cambia hasta B57. `SaludOrigen.error_estructural` sale solo del prefijo
+  exacto `ErrorEstructura:` (CONTRACT-error-estructura); la entrada vacía no lo es.
+  CONFIRMADO EN CÓDIGO (`origenes.py` `calcular_salud`), CONFIRMADO POR PRUEBA
+  (test_catalogo_origenes.py; integración en test_web.py con SQLite real).
 
 - `PuertoEjecuciones` (B24) entrega `EjecucionConsulta` congelados con **exactamente** lo
   que el ejecutor (B20) escribió en `Ejecucion`: ni recalcula conteos ni resultados, ni

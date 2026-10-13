@@ -13,11 +13,14 @@ from ingesta.catalogo import (
     TIPOS_ORIGEN_DISPONIBLES,
     ErrorAltaOrigen,
     ResumenOrigen,
+    SaludOrigen,
     SolicitudAltaOrigen,
     SolicitudDestino,
     calcular_estado_origen,
+    calcular_salud,
     validar_configuracion_extraccion,
 )
+from ingesta.config import leer_umbral_retraso
 
 from .identificadores import normalizar_identificador
 from .modelos import ErrorNombreColisiona, OrigenRegistro
@@ -42,6 +45,36 @@ class RepositorioOrigenes:
     def listar(self) -> list[ResumenOrigen]:
         with self._fabrica() as repo:
             return [self._resumen(repo, origen) for origen in repo.origenes()]
+
+    def salud(self) -> list[SaludOrigen]:
+        """La salud persistida de todos los orígenes (B53), sin migración nueva.
+
+        Solo evidencia existente: `origen` (``creado_en``, ``programacion_activa``,
+        ``frecuencia``), su última ejecución COMPLETADA (una abierta no cuenta, como en
+        ``listar``) y `umbral_retraso_segundos` de Configuracion (NFR6: sin la clave,
+        el error la nombra; nada en duro). El reloj es el del `Repositorio` de esta
+        llamada — inyectable en pruebas —, así que el mismo estado se reproduce tras
+        cerrar y reabrir la aplicación: no hay memoria entre llamadas.
+        """
+        with self._fabrica() as repo:
+            umbral = leer_umbral_retraso(repo.configuracion)
+            ahora = repo.ahora()
+            return [
+                calcular_salud(
+                    origen_id=origen.id,
+                    programacion_activa=origen.programacion_activa,
+                    frecuencia=origen.frecuencia,
+                    creado_en=origen.creado_en,
+                    iniciada=ultima.iniciada if ultima else None,
+                    terminada=ultima.terminada if ultima else None,
+                    resultado=ultima.resultado if ultima else None,
+                    detalle_error=ultima.detalle_error if ultima else None,
+                    ahora=ahora,
+                    umbral_retraso=umbral,
+                )
+                for origen in repo.origenes()
+                for ultima in (repo.ultima_ejecucion_completada(origen.id),)
+            ]
 
     def dar_de_alta(self, solicitud: SolicitudAltaOrigen) -> ResumenOrigen:
         if solicitud.tipo not in TIPOS_ORIGEN_DISPONIBLES:
