@@ -57,6 +57,70 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Opus 5.5   Modo: completa   Commit/rama revisada: be4a723 (feat/B56-integrar-reintentos)
+Verificación: make verificar test → verde (982 passed; ATLAS OK con 1 aviso: archivo.py 437 líneas;
+  lint OK; 0 errores de seguimiento). Repetido con --durations: ninguna prueba nueva duerme de verdad
+  (las dos más lentas, 1,0 s y 0,5 s, son cortesía real de B50 en pruebas previas, no de B56).
+Criterios de la tarjeta:
+  1. cumplido en código: con política, el reintento ocurre DENTRO de leer() y el núcleo ve una
+     lectura (una ejecución, una versión); agotado, la política eleva el último error tal cual y
+     ejecutor.py (intacto) deja `error` con "Tipo: mensaje", sin conteos ni cambio de vigente; otro
+     origen sigue. P15 e2e lo prueba con fuentes falsas sobre la política real (ver hallazgo 5).
+  2. cumplido: recuperación/agotamiento/404 en los cuatro conectores, robots transitorio, Retry-After,
+     ErrorTamano sin reintento, cadena CKAN → archivo (resolución y descarga delegada). P07 verde.
+  3. cumplido: siembra (solo claves ausentes: instalaciones existentes también arrancan), lectura con
+     validación de config/limites.py, UNA PoliticaReintentos para despachador y programador; los 5
+     `raise ErrorHttp` de fuentes rellenan estado y retry_after (rg). Prueba de claves sembradas OK.
+  4. cumplido para todo valor que la composición admite: serie precalculada e índice acotado; prueba
+     con 2000 reintentos sin OverflowError ni esperas reales (ver hallazgo 3 para base ≤ 0).
+  5. cumplido: test_agotar_el_presupuesto_no_elimina_los_turnos_de_cortesia ([2.0, 1.0, 0.5]).
+  Sin doble espera: con política el conector NO llama a esperar_turno; la política reserva turno en
+  cada intento con la cortesía que lleva dentro. Robots: _robots.py y la regla 404→permite / 200 con
+  Disallow→ErrorRobots no cambian; un robots 5xx agotado sigue abortando con ErrorHttp; ErrorRobots no
+  es transitorio. No encuentro relajación alguna de robots.txt (no localicé en el diff el "robots
+  permisivo corregido al vuelo" que cita el relevo: no hay cambio en esa lógica).
+  No-objetivos respetados: no se tocan destinos, programación ni la clasificación/cálculo de B51
+  (salvo la guarda del criterio 4); sin red en pruebas.
+Checklist de lineamientos: ✓ 1, 3, 5, 6, 7 | hallazgo en 2 (h1), 4 (h4), 8 (h2)
+Hallazgos:
+  1. (BLOQUEANTE) tests/integracion/test_tabla_html.py: el bloque nuevo de B56 se insertó DENTRO de
+     test_el_limite_por_content_length_y_por_chunks_cubre_robots_y_pagina. Su cola (chunks sin
+     Content-Length fiable con ClienteFalso y "el límite justo se acepta") quedó pegada al final de
+     test_un_retry_after_valido_del_429_en_la_pagina_se_respeta. Las aserciones aún se ejecutan, pero
+     la prueba del límite ya no prueba los chunks que nombra y la de Retry-After mezcla otro caso: un
+     fallo en una oculta la otra y el CHANGE-MAP de tabla_html apunta a una prueba que ya no cubre lo
+     que dice. Devolver esas líneas a su prueba original (comparar con main) sin tocar las de B56.
+  2. (menor) Atlas desfasado: docs/atlas/subsistemas/fuentes.md §CHANGE-MAP, filas "Cambiar los
+     límites y la cortesía de tabla_html" y "Cambiar la cortesía por dominio compartida (B50)", siguen
+     citando `tabla_html.py (_esperar_turno)`, que B56 eliminó (ahora `_pedir`).
+  3. (menor) _reintentos.py __init__: el bucle `while esperas[-1] < self._tope` no termina si
+     base_segundos ≤ 0 (0·2 = 0 y un negativo se aleja hacia −inf): bucle infinito con memoria sin
+     límite en vez de un error. La composición no lo alcanza (numero_positivo rechaza 0, negativos y
+     no finitos), pero PoliticaReintentos es pública en la fachada de `fuentes`. Basta validar base y
+     tope > 0 y finitos en el constructor con ErrorConfiguracion (como ya hace con reintentos_defecto)
+     o cortar la serie por longitud. Análisis de código; no pude ejecutar la sonda (sin permiso para
+     scripts sueltos).
+  4. (menor) `_pedir` está copiado idéntico en json_api, archivo y tabla_html (y en línea en ckan) y
+     los tres conectores leen el atributo privado `reintentos._cortesia`; si llegan `cortesia` y
+     `reintentos` distintos, la cortesía inyectada se ignora en silencio. Un helper común en
+     `_reintentos.py` (p. ej. `PoliticaReintentos.cortesia` pública + `pedir_con(...)`) quitaría la
+     duplicación y bajaría archivo.py de 400 líneas. Sobre el aviso de 437 líneas: NO exige partirlo
+     en esta tarjeta (es aviso, ATLAS OK, y el crecimiento es de B56 por el cierre de la descarga);
+     queda como nota para una tarjeta técnica, idealmente junto a este helper.
+  5. (menor) "Motivo seguro": P15 e2e solo lo comprueba con un mensaje falso de FuenteAgotada; los
+     mensajes reales de los conectores incluyen la URL (json_api usa `respuesta.request.url`, con la
+     query). No es regresión de B56 (mensajes previos, sin autenticación en F02 y tabla_html rechaza
+     userinfo), pero si un origen pusiera un token en `parametros` acabaría en detalle_error. Nota
+     para B53 (monitor de salud) o una tarjeta de seguridad: sanear URL/query en el detalle.
+  6. (menor) test_composicion no prueba que construir_app arme la política CON los valores de
+     Configuracion (la prueba de "compartida" construye la política a mano y llama a construir_fuente).
+     Lo confirma la lectura del código; una prueba que cambie p. ej. reintentos_default en la BD y lo
+     observe en el conector cerraría el hueco.
+Veredicto: CAMBIOS (solo por el hallazgo 1; 2 y 3 conviene resolverlos en la misma ronda por ser de
+  minutos; 4-6 pueden quedar como notas a decisión del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
