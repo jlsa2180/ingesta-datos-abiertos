@@ -189,6 +189,84 @@ Hallazgos:
 Veredicto: CAMBIOS (por el hallazgo 8; 9 y 10 pueden ir en la misma ronda)
 ```
 
+```text
+Ronda 3 · Revisor: Validador · Claude Opus 5.5   Modo: completa (seguridad)
+Commit/rama revisada: 6b0621d sobre 398302c · feat/B57-presentacion-salud (git show 6b0621d),
+  contra los hallazgos 8, 9 y 10 de la ronda 2 (4 y 5 de la ronda 1 siguen como notas del PO).
+Verificación: make verificar test → verde (1088 passed, cobertura 98 %, Seguimiento 0 errores /
+  5 avisos ajenos, ATLAS OK con el aviso conocido de archivo.py). Sonda desechable fuera del
+  repo (58 mensajes + 7 de rendimiento) y comparación lado a lado con el saneador de 398302c.
+Criterios de la tarjeta:
+  1. falta: el saneado ya no deja escapar la query, pero el fallback nuevo deja a la vista la
+     contraseña entera en URLs cuyo userinfo trae / ? # o un «＠» de ancho completo
+     (hallazgo 11). Resto sin regresión: vista con SaludOrigen, seis estados es/en, «Nunca»
+     sin éxito, enlace al historial, evidencia persistida intacta; app.py y la página de
+     detalle no cambian en este commit y siguen pasando por catalogo.detalle_error_seguro.
+  2-5. cumplidos, sin regresión (P17 y P10 en verde dentro de las 1088).
+Comprobación de los hallazgos de la ronda 2:
+  8. resuelto en lo que se refiere a la QUERY. Los cinco casos reproducidos salen limpios
+     (OData «Productos('abc')?$filter=x&token=secreto» → «…/Productos('abc')»; a'b, a"b,
+     a<b> → ruta conservada sin query; «us:pa'ss@h.es» → «https://h.es/a»). También limpios:
+     «#f?token=», «?#token=», «h.es?token=», «https://?token=», «??token=», «@» en la ruta
+     («/users/@juan/x?token=…» conserva la ruta) y en la query («?mail=a@b.es&token=…»),
+     varios «@» («a:b@c:d@h.es»), IPv6 con puerto (sigue perdiendo corchetes, nota 5),
+     «[::1» sin cerrar, puerto 99999, esquema y host en mayúsculas, URL pegada a otra URL,
+     «…?token=secreto,https://b.es/…», puntuación final con y sin query («(https://h.es/a).»
+     intacta; con query se pierde «).», nota 4), \n, \t, NBSP, ZWSP, mensaje de
+     raise_for_status de httpx (la URL de MDN queda íntegra) y repr «'…?token=…'».
+     Prosa legítima legible («…/v1/datos: el servidor tardó.», «ErrorEstructura: …»,
+     «a=b & c» sin URL, sin cambios). Rendimiento lineal, sin retroceso: 8 MB de
+     «http://'» en 0,02 s; 1 MB de «@», «:», «[», «?» o 50 000 URLs ≤ 0,06 s.
+     La propiedad de hypothesis: la estrategia (todo imprimible no blanco) sí incluye
+     ' " < > ( ) [ ] { } % ? # @ / e impostores en ruta y userinfo, y la propiedad no es
+     tautológica (secreto de la query ausente y prefijo intacto). Pero es INCOMPLETA: genera
+     userinfo y no afirma nada sobre él, así que no podía ver el hallazgo 11.
+  9. resuelto: límite documentado en el docstring y fijado con
+     test_limite_documentado_query_con_blanco_sin_codificar_sin_forma_de_parametro
+     (reproducido: «?token=sec reto fin» → «https://h.es/a reto fin»). En la práctica
+     _url_de rechaza cualquier isspace() en la URL de configuración, así que no es alcanzable
+     hoy por json_api.
+  10. resuelto en código, INTERFACES y web.md; queda «blanco ASCII» en la entrada de
+     §Cambios de esta tarjeta, que irá al CHANGELOG (hallazgo 12).
+Checklist de lineamientos: ✓ 1-8 salvo seguridad (hallazgo 11) y atlas (hallazgo 13).
+Hallazgos:
+  11. (BLOQUEANTE · regresión de este commit) La rama `except ValueError` de
+     _url_presentable devuelve la autoridad CRUDA cuando no hay «@» ASCII en ella, y
+     urlsplit lanza ValueError precisamente cuando la contraseña ocupa el lugar del puerto.
+     Reproducido, 398302c → 6b0621d:
+       «https://usuario:secreto/1@h.es/a» → «https://usuario/1@h.es/a» → SIN CAMBIOS
+       «https://usuario:secreto#1@h.es/a» → «https://usuario» → «https://usuario:secreto/»
+       «https://usuario:secreto?1@h.es/a» → «https://usuario» → «https://usuario:secreto/»
+       «https://u:secreto＠h.es/a» (U+FF20) → 500 por ValueError → SIN CAMBIOS
+     El último desmiente la afirmación del docstring y de la nota de la tarjeta («fallback
+     … impostores Unicode de '/' o '@': el recorte seguro no depende de poder parsear»):
+     el fallback busca «@» ASCII, y urlsplit falló justo porque NFKC(«＠») == «@».
+     Contexto: es la familia de la nota 5 (URL inválida por / ? # sin codificar en la
+     contraseña), que el PO dejó como nota cuando la fuga era parcial; este commit la
+     convierte en fuga TOTAL y la extiende a ? y #. _url_de acepta estas URLs (netloc no
+     vacío, sin query). Con contraseña numérica también llega por un mensaje real
+     («fallo de red pidiendo https://usuario:1234#x@h.es/a: …» → «https://usuario:1234»,
+     igual que en la ronda 2: httpx la toma por puerto y conecta).
+     Propuesta: (a) en el fallback no emitir nunca la autoridad cruda: tras quitar hasta el
+     último «@» — buscado sobre unicodedata.normalize("NFKC", …) —, quedarse solo con lo
+     anterior al primer «:» (lo que hacía hostname en la ronda 2), o presentar solo el
+     esquema; (b) decisión del PO para cerrar la nota 5: si la autoridad lleva «:» y hay
+     «@» antes del primer ?/#, tratar como userinfo todo hasta ese último «@» (coste: una
+     URL con puerto y «@» en la ruta pierde el host, del lado seguro); (c) ampliar la
+     propiedad: secreto también en el userinfo (contraseña con / ? # ＠ forzados vía
+     st.sampled_from además de st.characters) y afirmar que no sobrevive; añadir los
+     cuatro casos de arriba al parametrize.
+  12. (menor · doc) §Cambios de la tarjeta (va al CHANGELOG) sigue diciendo «hasta el
+     siguiente blanco ASCII — comillas, ángulos y signos incluidos…»: alinearla con la
+     regla de la ronda 3 (URL hasta el siguiente blanco Unicode, userinfo hasta el último @).
+  13. (menor · atlas) INTERFACES §INTF-catalogo-origenes conserva RUTA origenes.py:154,
+     pero el commit añadió 7 líneas encima y `class PuertoOrigenes` está ahora en la 161
+     (en 398302c sí estaba en la 154); atlas --check no lo detecta.
+  Notas 4 y 5 de la ronda 1: siguen como notas salvo lo que el hallazgo 11 agrava.
+Veredicto: CAMBIOS (por el hallazgo 11; 12 y 13 pueden ir en la misma ronda; 11(b) lo
+  decide el PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
