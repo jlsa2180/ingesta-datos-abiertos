@@ -24,6 +24,7 @@ from ingesta.fuentes import (
     ErrorRed,
     ErrorRespuesta,
     FuenteJsonApi,
+    PoliticaReintentos,
     validar_configuracion,
 )
 
@@ -940,3 +941,113 @@ def test_el_rate_limit_del_origen_manda_sobre_el_global(respx_mock):
 def test_un_rate_limit_global_no_valido_se_rechaza_al_construir(mal):
     with pytest.raises(ErrorConfiguracion, match="rate_limit_default_por_dominio"):
         CortesiaPorDominio(rate_limit_por_defecto=mal)
+
+
+# -- política de reintentos integrada (B56, P15) -----------------------------------
+
+
+def _politica(reloj: RelojCortesia, **valores) -> PoliticaReintentos:
+    """Una política de pruebas sobre la cortesía del reloj falso, sin cortesía
+    global: las esperas registradas son solo las de reintento (backoff/Retry-After)."""
+    valores.setdefault("base_segundos", 0.5)
+    valores.setdefault("tope_segundos", 10.0)
+    valores.setdefault("presupuesto_segundos", 60.0)
+    valores.setdefault("reintentos_defecto", 2)
+    return PoliticaReintentos(
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+        espera=reloj.dormir,
+        **valores,
+    )
+
+
+def _pagina_unica() -> dict:
+    return configuracion(parametros=None, paginacion=None)
+
+
+@pytest.mark.parametrize(
+    ("respuestas", "error", "peticiones", "esperas"),
+    [
+        # recuperación: un 503 transitorio y la página sana a la siguiente
+        ([Response(503), Response(200, json=fixture("pagina_1.json"))], None, 2, [0.5]),
+        # recuperación: también un timeout de red es transitorio
+        (
+            [httpx.ReadTimeout("se agotó la espera"), Response(200, json=fixture("pagina_1.json"))],
+            None,
+            2,
+            [0.5],
+        ),
+        # agotamiento: el 503 persiste los reintentos adicionales y eleva el último error
+        ([Response(503)] * 3, ErrorHttp, 3, [0.5, 1.0]),
+        # no reintento: un 404 es definitivo, falla en el primer intento
+        ([Response(404)], ErrorHttp, 1, []),
+    ],
+)
+def test_la_politica_cubre_recuperacion_agotamiento_y_no_reintento(
+    respx_mock, respuestas, error, peticiones, esperas
+):
+    ruta = respx_mock.get(URL).mock(side_effect=respuestas)
+    reloj = RelojCortesia()
+    conector = FuenteJsonApi(reintentos=_politica(reloj))
+
+    if error is None:
+        filas = list(conector.leer(origen(configuracion_extraccion=_pagina_unica())))
+        assert [fila["pais"] for fila in filas] == ["España", "Francia"]
+    else:
+        with pytest.raises(error) as info:
+            list(conector.leer(origen(configuracion_extraccion=_pagina_unica())))
+        # el ErrorHttp lleva el estado y el Retry-After ausente de la última respuesta
+        assert info.value.estado == respuestas[-1].status_code
+        assert info.value.retry_after is None
+
+    assert ruta.call_count == peticiones
+    assert reloj.esperas == esperas
+
+
+def test_un_retry_after_valido_del_429_se_respeta_por_encima_del_backoff(respx_mock):
+    ruta = respx_mock.get(URL).mock(
+        side_effect=[
+            Response(429, headers={"retry-after": "3"}),
+            Response(200, json=fixture("pagina_1.json")),
+        ]
+    )
+    reloj = RelojCortesia()
+    conector = FuenteJsonApi(reintentos=_politica(reloj))
+
+    filas = list(conector.leer(origen(configuracion_extraccion=_pagina_unica(), cortesia={})))
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia"]
+    assert ruta.call_count == 2
+    # la cabecera viajó en el ErrorHttp y la política negoció 3 s (no la base 0,5)
+    assert reloj.esperas == [3.0]
+
+
+def test_los_reintentos_del_origen_mandan_sobre_el_global_de_la_politica(respx_mock):
+    ruta = respx_mock.get(URL).mock(
+        side_effect=[Response(503)] * 3 + [Response(200, json=fixture("pagina_1.json"))]
+    )
+    reloj = RelojCortesia()
+    conector = FuenteJsonApi(reintentos=_politica(reloj))  # el global sería 2
+
+    filas = list(
+        conector.leer(origen(configuracion_extraccion=_pagina_unica(), cortesia={"reintentos": 3}))
+    )
+
+    assert [fila["pais"] for fila in filas] == ["España", "Francia"]
+    assert ruta.call_count == 4  # el declarado en el origen: tres adicionales
+    assert reloj.esperas == [0.5, 1.0, 2.0]
+
+
+def test_un_reintentos_del_origen_invalido_falla_antes_del_primer_http(respx_mock):
+    respx_mock.get(URL).mock(return_value=Response(200, json=fixture("pagina_1.json")))
+    reloj = RelojCortesia()
+    conector = FuenteJsonApi(reintentos=_politica(reloj))
+
+    with pytest.raises(ErrorConfiguracion, match="cortesia.reintentos"):
+        list(
+            conector.leer(
+                origen(configuracion_extraccion=_pagina_unica(), cortesia={"reintentos": "2"})
+            )
+        )
+
+    assert respx_mock.calls == []
+    assert reloj.esperas == []

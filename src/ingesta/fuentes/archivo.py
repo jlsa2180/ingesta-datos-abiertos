@@ -28,6 +28,7 @@ from ._config_archivo import (
     validar_configuracion,
 )
 from ._cortesia import CortesiaPorDominio
+from ._reintentos import PoliticaReintentos
 from .json_api import MOTIVACION_AUTOMATICA
 
 
@@ -45,7 +46,11 @@ class FuenteArchivo:
     - la cortesía por dominio (B50) espacia la descarga según ``cortesia.rate_limit``
       del origen o el global ``rate_limit_default_por_dominio`` que viaja en la
       ``CortesiaPorDominio`` inyectada (la composición comparte una instancia entre
-      todos los conectores, también entre orígenes concurrentes);
+      todos los conectores, también entre orígenes concurrentes); con la
+      ``PoliticaReintentos`` inyectada (B56) la descarga reintenta sus fallos
+      transitorios con esperas acotadas (``cortesia.reintentos`` del origen sobre el
+      global ``reintentos_default``): cada intento reserva turno en la cortesía que
+      viaja dentro de la política;
     - la descarga va por streaming al temporal que el parser necesita, con el límite
       comprobado contra ``Content-Length`` y también sobre los bytes acumulados;
       en XLSX el límite cubre además el contenido descomprimido (el fichero es un
@@ -73,6 +78,7 @@ class FuenteArchivo:
         motivacion: str = "",
         origen_cambio: str = "sistema",
         cortesia: CortesiaPorDominio | None = None,
+        reintentos: PoliticaReintentos | None = None,
     ) -> None:
         if (
             isinstance(tamano_maximo_fuente, bool)
@@ -93,7 +99,13 @@ class FuenteArchivo:
         self._actor = actor
         self._motivacion = motivacion
         self._origen_cambio = origen_cambio
-        self._cortesia = cortesia or CortesiaPorDominio()
+        self._reintentos = reintentos
+        # con política, la cortesía que viaja DENTRO de ella es la que manda en las
+        # peticiones (es una sola pieza: mismo reloj y misma espera); sin política,
+        # la cortesía inyectada o una propia
+        self._cortesia = (
+            reintentos._cortesia if reintentos is not None else cortesia or CortesiaPorDominio()
+        )
 
     def leer(self, origen: OrigenArchivo) -> Iterable[Mapping[str, object]]:
         """Descarga el fichero del origen y entrega una fila por línea/fila de datos.
@@ -114,7 +126,7 @@ class FuenteArchivo:
         cliente = self._cliente or httpx.Client(timeout=config.timeout)
         ruta = temporal(config.formato)
         try:
-            self._descargar(cliente, config, ruta)
+            self._descargar(cliente, config, ruta, origen.cortesia)
             with ExitStack() as pila:
                 brutas, cabecera, normalizar = self._abrir(config, ruta, pila)
                 # mapeo resuelto contra la cabecera: la entrega al catálogo no va a medias
@@ -131,7 +143,13 @@ class FuenteArchivo:
             if cliente_propio:
                 cliente.close()
 
-    def _descargar(self, cliente: httpx.Client, config: ConfiguracionArchivo, ruta: str) -> None:
+    def _descargar(
+        self,
+        cliente: httpx.Client,
+        config: ConfiguracionArchivo,
+        ruta: str,
+        seccion_cortesia: Mapping[str, Any] | None,
+    ) -> None:
         """Descarga por streaming al temporal, con el límite en dos controles.
 
         ``Content-Length`` se comprueba al empezar (rechazo inmediato sin
@@ -139,40 +157,68 @@ class FuenteArchivo:
         defensa real cuando la cabecera falta o miente. Un superávit aborta con
         ``ErrorTamano`` antes de parsear; el temporal queda a cero y lo limpia el
         ``finally`` de ``_recorrer``. La petición espera su turno de cortesía por
-        dominio (el rate limit del origen, o el global heredado).
+        dominio (el rate limit del origen, o el global heredado) y, con la política
+        inyectada (B56), reintenta sus fallos transitorios según la sección
+        ``cortesia`` del origen.
         """
-        self._cortesia.esperar_turno(config.url, config.rate_limit)
-        # el timeout de cortesía manda también sobre un cliente inyectado (por
-        # petición, sin mutar el cliente propio del llamador)
-        extra = {"timeout": config.timeout} if config.timeout is not None else {}
-        acumulado = 0
-        try:
-            with cliente.stream("GET", config.url, **extra) as respuesta:
-                if not 200 <= respuesta.status_code < 300:
-                    raise ErrorHttp(
-                        f"la descarga respondió {respuesta.status_code} para {config.url}"
-                    )
-                declarado = _entero_de(respuesta.headers.get("content-length"))
-                if declarado is not None and declarado > self._tamano_maximo:
-                    raise ErrorTamano(
-                        f"la descarga de {config.url} declara Content-Length "
-                        f"{declarado} y supera tamano_maximo_fuente={self._tamano_maximo}"
-                    )
-                with open(ruta, "wb") as fichero:
-                    for trozo in respuesta.iter_bytes():
-                        acumulado += len(trozo)
-                        if acumulado > self._tamano_maximo:
-                            raise ErrorTamano(
-                                f"la descarga de {config.url} supera "
-                                f"tamano_maximo_fuente={self._tamano_maximo} "
-                                f"({acumulado} bytes acumulados, sin Content-Length "
-                                "fiable)"
-                            )
-                        fichero.write(trozo)
-        except httpx.TimeoutException as error:
-            raise ErrorRed(f"timeout descargando {config.url}: {error}") from error
-        except httpx.HTTPError as error:
-            raise ErrorRed(f"fallo de red descargando {config.url}: {error}") from error
+
+        def descargar() -> None:
+            # el timeout de cortesía manda también sobre un cliente inyectado (por
+            # petición, sin mutar el cliente propio del llamador)
+            extra = {"timeout": config.timeout} if config.timeout is not None else {}
+            acumulado = 0
+            try:
+                with cliente.stream("GET", config.url, **extra) as respuesta:
+                    if not 200 <= respuesta.status_code < 300:
+                        raise ErrorHttp(
+                            f"la descarga respondió {respuesta.status_code} para {config.url}",
+                            estado=respuesta.status_code,
+                            retry_after=respuesta.headers.get("retry-after"),
+                        )
+                    declarado = _entero_de(respuesta.headers.get("content-length"))
+                    if declarado is not None and declarado > self._tamano_maximo:
+                        raise ErrorTamano(
+                            f"la descarga de {config.url} declara Content-Length "
+                            f"{declarado} y supera tamano_maximo_fuente={self._tamano_maximo}"
+                        )
+                    with open(ruta, "wb") as fichero:
+                        for trozo in respuesta.iter_bytes():
+                            acumulado += len(trozo)
+                            if acumulado > self._tamano_maximo:
+                                raise ErrorTamano(
+                                    f"la descarga de {config.url} supera "
+                                    f"tamano_maximo_fuente={self._tamano_maximo} "
+                                    f"({acumulado} bytes acumulados, sin Content-Length "
+                                    "fiable)"
+                                )
+                            fichero.write(trozo)
+            except httpx.TimeoutException as error:
+                raise ErrorRed(f"timeout descargando {config.url}: {error}") from error
+            except httpx.HTTPError as error:
+                raise ErrorRed(f"fallo de red descargando {config.url}: {error}") from error
+
+        self._pedir(config.url, config.rate_limit, seccion_cortesia, descargar)
+
+    def _pedir(
+        self,
+        url: str,
+        rate_limit: float | None,
+        seccion_cortesia: Mapping[str, Any] | None,
+        accion: Callable[[], Any],
+    ) -> Any:
+        """Ejecuta una petición con turno de cortesía y, si la hay, reintentos.
+
+        Sin política inyectada es el comportamiento de B50 (turno y una petición);
+        con ella, cada intento —el primero incluido— reserva turno en la cortesía
+        que viaja dentro de la política y los fallos transitorios esperan y se
+        reintentan según la sección ``cortesia`` del origen.
+        """
+        if self._reintentos is None:
+            self._cortesia.esperar_turno(url, rate_limit)
+            return accion()
+        return self._reintentos.ejecutar(
+            accion, url=url, rate_limit=rate_limit, cortesia=seccion_cortesia
+        )
 
     def _abrir(
         self, config: ConfiguracionArchivo, ruta: str, pila: ExitStack

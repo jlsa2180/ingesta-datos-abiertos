@@ -17,13 +17,20 @@ from fastapi.testclient import TestClient
 
 from ingesta import composicion
 from ingesta.almacenamiento import Repositorio
-from ingesta.config import CLAVE_RATE_LIMIT_POR_DOMINIO
+from ingesta.config import (
+    CLAVE_RATE_LIMIT_POR_DOMINIO,
+    CLAVE_REINTENTO_BASE,
+    CLAVE_REINTENTO_PRESUPUESTO,
+    CLAVE_REINTENTO_TOPE,
+    CLAVE_REINTENTOS_DEFECTO,
+)
 from ingesta.fuentes import (
     CortesiaPorDominio,
     FuenteArchivo,
     FuenteCkan,
     FuenteJsonApi,
     FuenteTablaHtml,
+    PoliticaReintentos,
 )
 
 REGISTROS = {"datos": [{"pais": "ES", "valor": "1"}, {"pais": "PT", "valor": "2"}]}
@@ -50,6 +57,45 @@ def servidor_json():
     hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
     hilo.start()
     yield f"http://127.0.0.1:{servidor.server_address[1]}"
+    servidor.shutdown()
+    servidor.server_close()
+
+
+@pytest.fixture
+def servidor_inestable():
+    """Un puerto local real que falla con 503 las primeras peticiones y cuenta todas.
+
+    La clase del manejador es nueva en cada prueba: los contadores no viajan entre
+    pruebas. La prueba ajusta `fallos` antes del alta y lee `recibidas` tras el apagado.
+    """
+
+    class _Inestable(http.server.BaseHTTPRequestHandler):
+        fallos = 0
+        recibidas = 0
+        url = ""
+
+        def do_GET(self):
+            type(self).recibidas += 1
+            if type(self).recibidas <= type(self).fallos:
+                self.send_response(503)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            cuerpo = json.dumps(REGISTROS).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def log_message(self, formato, *args):  # silencio: nada de ruido en la salida
+            pass
+
+    servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Inestable)
+    _Inestable.url = f"http://127.0.0.1:{servidor.server_address[1]}"
+    hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+    hilo.start()
+    yield _Inestable
     servidor.shutdown()
     servidor.server_close()
 
@@ -192,6 +238,84 @@ def test_la_configuracion_inicial_siembra_el_rate_limit_por_dominio(tmp_path):
     with Repositorio(ruta_bd) as repo:
         sembrada = repo.configuracion(CLAVE_RATE_LIMIT_POR_DOMINIO)
         assert sembrada is not None and float(sembrada) > 0
+
+
+def test_la_configuracion_inicial_siembra_las_cuatro_claves_de_reintentos(tmp_path):
+    """Criterio 3 de B56: al arrancar no falta ninguna clave de la política."""
+    ruta_bd = tmp_path / "control" / "app.sqlite"
+    with TestClient(composicion.construir_app(ruta_bd)):
+        pass
+
+    with Repositorio(ruta_bd) as repo:
+        for clave in (
+            CLAVE_REINTENTOS_DEFECTO,
+            CLAVE_REINTENTO_BASE,
+            CLAVE_REINTENTO_TOPE,
+            CLAVE_REINTENTO_PRESUPUESTO,
+        ):
+            sembrada = repo.configuracion(clave)
+            assert sembrada is not None and float(sembrada) > 0, clave
+
+
+def test_la_politica_de_reintentos_compartida_llega_a_todos_los_conectores(tmp_path, reloj):
+    """Criterio 3 de B56: una sola `PoliticaReintentos` para todo el proceso, también
+    a la `FuenteArchivo` delegada de ckan (la cadena CKAN → archivo reintenta igual)."""
+    with Repositorio(tmp_path / "control.sqlite", reloj=reloj.ahora) as repo:
+        compartida = PoliticaReintentos(
+            cortesia=CortesiaPorDominio(),
+            base_segundos=0.5,
+            tope_segundos=10.0,
+            presupuesto_segundos=60.0,
+            reintentos_defecto=2,
+        )
+        conectores = [
+            composicion.construir_fuente(
+                repo.crear_origen(f"o-{tipo}", tipo, url="https://example.org"),
+                repo,
+                tamano_maximo=1024,
+                reintentos=compartida,
+            )
+            for tipo in ("json_api", "ckan", "archivo_csv", "tabla_html")
+        ]
+
+        # la MISMA instancia viaja a todos y la cortesía que lleva dentro es una
+        for conector in conectores:
+            assert conector._reintentos is compartida
+            assert compartida._cortesia is conector._cortesia
+        # ckan la pasa también a su FuenteArchivo interna (resolución y descarga)
+        assert conectores[1]._archivo._reintentos is compartida
+
+
+def test_construir_app_arma_la_politica_con_los_valores_guardados(tmp_path, servidor_inestable):
+    """Criterio 3 de B56: la política que `construir_app` arma nace de la `Configuracion`
+    guardada (NFR6: nada en duro), no de los valores de fábrica. Se observa en el
+    conector que construye el despachador para la primera ingesta: con
+    `reintentos_default` subido a 3 en la BD, tres 503 seguidos se recuperan en el
+    cuarto intento; con el valor sembrado (2) la ingesta quedaría en `error` ahí."""
+    ruta_bd = tmp_path / "control" / "app.sqlite"
+    with TestClient(composicion.construir_app(ruta_bd)):
+        pass  # el lifespan siembra las claves con sus valores de fábrica
+
+    with Repositorio(ruta_bd) as repo:
+        repo.poner_configuracion(CLAVE_REINTENTOS_DEFECTO, "3")  # el sembrado fue 2
+        repo.poner_configuracion(CLAVE_REINTENTO_BASE, "0.01")  # backoff breve en reloj real
+        repo.poner_configuracion(CLAVE_RATE_LIMIT_POR_DOMINIO, "1000")  # cortesía sin espera
+    servidor_inestable.fallos = 3
+
+    with TestClient(composicion.construir_app(ruta_bd)) as cliente:
+        alta = cliente.post(
+            "/origenes", data=datos_alta(servidor_inestable.url), follow_redirects=False
+        )
+        assert alta.status_code == 303  # aceptada sin esperar a la extracción
+    # al salir del context manager el apagado ya esperó a la ingesta aceptada
+
+    assert servidor_inestable.recibidas == 4  # el intento y los 3 reintentos que manda la BD
+    with Repositorio(ruta_bd) as repo:
+        (origen,) = repo.origenes()
+        ejecucion = repo.ultima_ejecucion_completada(origen.id)
+        assert ejecucion is not None
+        assert ejecucion.tipo == "manual"
+        assert ejecucion.resultado == "ok_con_cambios"  # el cuarto intento publicó
 
 
 def test_la_ruta_por_defecto_viene_del_entorno(monkeypatch, tmp_path):

@@ -1,9 +1,12 @@
 # P01 y P13 (conteos): ingesta de punta a punta con una Fuente falsa — cambio detectado,
 # paridad entre destinos, estados finales y coordinación atómica con almacenamiento (B21).
+# P15 (B56): reintentos de fallos transitorios DENTRO de la fuente con la política real
+# de `fuentes` y reloj/espera falsos — sin red ni esperas reales.
 
 from datetime import timedelta
 
 from ingesta.almacenamiento import DestinoSqliteInterna, tabla_datos, tabla_historico
+from ingesta.fuentes import CortesiaPorDominio, ErrorRed, PoliticaReintentos
 from ingesta.nucleo import clave_canonica, ejecutar_ingesta, hash_archivo, hash_fila
 
 
@@ -22,6 +25,73 @@ class FuenteQueFalla:
 
     def leer(self, origen):
         raise RuntimeError("la fuente no responde (inyectado)")
+
+
+class RelojMonotonico:
+    """Monótono falso para la política: dormir apunta la espera y avanza el tiempo."""
+
+    def __init__(self) -> None:
+        self.momento = 0.0
+        self.esperas: list[float] = []
+
+    def ahora(self) -> float:
+        return self.momento
+
+    def dormir(self, segundos: float) -> None:
+        self.esperas.append(segundos)
+        self.momento += segundos
+
+
+def politica_de_pruebas(reloj: RelojMonotonico) -> PoliticaReintentos:
+    """La política real de `fuentes` con reloj/espera falsos: la misma que la
+    composición inyecta a los conectores, sin turnos de cortesía que ensucien
+    las esperas registradas."""
+    return PoliticaReintentos(
+        cortesia=CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir),
+        espera=reloj.dormir,
+        base_segundos=0.5,
+        tope_segundos=10.0,
+        presupuesto_segundos=60.0,
+        reintentos_defecto=2,
+    )
+
+
+class FuenteTransitoria:
+    """Fuente falsa que reintenta DENTRO de `leer` con la política real (P15).
+
+    Simula el conector integrado de B56: la petición falla dos veces con un
+    error transitorio (`ErrorRed`) y la política la reintenta; a la tercera
+    entrega las filas. El núcleo solo ve una lectura sana.
+    """
+
+    def __init__(self, filas: list[dict], politica: PoliticaReintentos) -> None:
+        self.filas = filas
+        self.politica = politica
+
+    def leer(self, origen):
+        intentos: list[int] = []
+
+        def accion():
+            intentos.append(1)
+            if len(intentos) < 3:
+                raise ErrorRed("fallo de red transitorio pidiendo la página (inyectado)")
+            return iter(self.filas)
+
+        return self.politica.ejecutar(accion, url="https://ejemplo.test/datos")
+
+
+class FuenteAgotada:
+    """Fuente falsa cuyo fallo transitorio persiste: agota los reintentos de la
+    política y eleva el último error, como un conector real sin servicio."""
+
+    def __init__(self, politica: PoliticaReintentos) -> None:
+        self.politica = politica
+
+    def leer(self, origen):
+        def accion():
+            raise ErrorRed("el servicio no responde (inyectado)")
+
+        return self.politica.ejecutar(accion, url="https://ejemplo.test/datos")
 
 
 class DestinoQueCorta(DestinoSqliteInterna):
@@ -164,6 +234,49 @@ def test_un_fallo_de_extraccion_registra_error_y_no_publica_nada(repo):
     assert repo.versiones(origen.id) == []
     # el error no envenena el origen: la siguiente ejecución funciona
     assert conteos(ejecuta(repo, origen, [fila("es", 1)])) == ("ok_con_cambios", 1, 0, 0)
+
+
+def test_un_fallo_transitorio_recuperado_deja_una_sola_ejecucion_y_publicacion(repo):
+    """P15: la política reintenta DENTRO de la fuente y el núcleo ve una lectura
+    sana: UNA ejecución `ok_con_cambios` y UNA versión publicada."""
+    reloj = RelojMonotonico()
+    origen = crear_origen(repo, "transitorio")
+    filas = [fila("es", 1), fila("fr", 2)]
+
+    resumen = ejecutar_ingesta(repo, origen, FuenteTransitoria(filas, politica_de_pruebas(reloj)))
+
+    assert conteos(resumen) == ("ok_con_cambios", 2, 0, 0)
+    assert len(repo.versiones(origen.id)) == 1  # una sola publicación, no una por intento
+    assert repo.version_vigente(origen.id).hash_archivo == hash_de(filas)
+    # los dos reintentos esperaron el backoff real (0,5 y 1 s), sin dormir de verdad
+    assert reloj.esperas == [0.5, 1.0]
+
+
+def test_agotados_los_reintentos_queda_una_ejecucion_error_segura_y_otros_siguen(repo):
+    """P15: el agotamiento deja UNA ejecución `error` con categoría (tipo) y último
+    motivo seguros, sin conteos parciales ni versión nueva; la versión vigente no
+    se altera y el fallo no detiene a otros orígenes."""
+    origen = crear_origen(repo, "agotado")
+    ejecuta(repo, origen, [fila("es", 1)])
+    vigente_antes = repo.version_vigente(origen.id)
+    estado_antes = repo.estado_fila(origen.id)
+    monotonico = RelojMonotonico()
+
+    resumen = ejecutar_ingesta(repo, origen, FuenteAgotada(politica_de_pruebas(monotonico)))
+
+    assert resumen.ejecucion.resultado == "error"
+    # categoría y último motivo seguros: el tipo del error y su mensaje, sin cuerpos
+    assert resumen.ejecucion.detalle_error.startswith("ErrorRed:")
+    assert "no responde" in resumen.ejecucion.detalle_error
+    assert resumen.ejecucion.filas_nuevas is None  # sin conteos parciales
+    assert repo.version_vigente(origen.id).id == vigente_antes.id  # la vigente sigue
+    assert repo.estado_fila(origen.id) == estado_antes
+    assert len(repo.versiones(origen.id)) == 1
+    assert monotonico.esperas == [0.5, 1.0]  # los backoff del agotamiento
+
+    # el fallo de un origen no detiene a los demás
+    otro = crear_origen(repo, "sano")
+    assert conteos(ejecuta(repo, otro, [fila("es", 1)])) == ("ok_con_cambios", 1, 0, 0)
 
 
 def test_la_entrada_vacia_se_registra_como_error_y_no_elimina_lo_ingerido(repo, reloj):

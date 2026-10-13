@@ -24,6 +24,7 @@ from ._config_ckan import (
     validar_descubrimiento,
 )
 from ._cortesia import CortesiaPorDominio
+from ._reintentos import PoliticaReintentos
 from ._sobre_ckan import (
     ACCION_BUSCAR,
     ACCION_MOSTRAR,
@@ -47,17 +48,20 @@ class FuenteCkan:
     """Conector de portales CKAN con descubrimiento y selección por id (B10).
 
     Implementa el protocolo ``Fuente`` de nucleo de forma estructural (no lo
-    importa). Cliente HTTP, puerto del catálogo, cortesía por dominio y límite
-    ``tamano_maximo_fuente`` se inyectan al construir y viajan juntos a la
-    ``FuenteArchivo`` interna, que asume toda la descarga y el parseo (streaming,
-    límites, normalización y entrega auditada del mapeo): aquí solo se descubre y
-    se resuelve. El ``timeout`` de cortesía de la búsqueda se inyecta al construir
-    (sin origen que lo declare); la resolución y la descarga usan el
-    ``cortesia.timeout`` del origen, igual que B09/B13. La cortesía por dominio
-    (B50) espacia la resolución y cada descarga: el rate limit del origen manda,
-    sin él hereda el global que viaja en la ``CortesiaPorDominio`` compartida, y
-    la descarga puede caer en un dominio distinto del portal (cada uno con su
-    turno propio).
+    importa). Cliente HTTP, puerto del catálogo, cortesía por dominio, política de
+    reintentos (B56) y límite ``tamano_maximo_fuente`` se inyectan al construir y
+    viajan juntos a la ``FuenteArchivo`` interna, que asume toda la descarga y el
+    parseo (streaming, límites, normalización y entrega auditada del mapeo): aquí
+    solo se descubre y se resuelve. El ``timeout`` de cortesía de la búsqueda se
+    inyecta al construir (sin origen que lo declare); la resolución y la descarga
+    usan el ``cortesia.timeout`` del origen, igual que B09/B13. La cortesía por
+    dominio (B50) espacia la resolución y cada descarga: el rate limit del origen
+    manda, sin él hereda el global que viaja en la ``CortesiaPorDominio`` compartida,
+    y la descarga puede caer en un dominio distinto del portal (cada uno con su
+    turno propio). La política de reintentos cubre la cadena completa CKAN →
+    archivo: cada acción de la API y la descarga delegada reintenta sus fallos
+    transitorios con la MISMA política, que reserva el turno de cada intento en la
+    cortesía que viaja dentro de ella.
 
     - ``descubrir`` recibe la URL base del portal (http/https, SIN el endpoint
       ``/api/3/action``), una consulta no vacía y un límite entero positivo, y
@@ -82,12 +86,21 @@ class FuenteCkan:
         origen_cambio: str = "sistema",
         timeout: httpx.Timeout | None = None,
         cortesia: CortesiaPorDominio | None = None,
+        reintentos: PoliticaReintentos | None = None,
     ) -> None:
         # la MISMA cortesía gobierna la resolución y la descarga delegada: los
-        # turnos por dominio (y el global heredado) viajan con el objeto compartido
-        self._cortesia = cortesia or CortesiaPorDominio()
+        # turnos por dominio (y el global heredado) viajan con el objeto compartido.
+        # Con política, la cortesía que viaja DENTRO de ella es la que manda (una
+        # sola pieza: mismo reloj y misma espera); sin política, la inyectada o una
+        # propia
+        self._reintentos = reintentos
+        self._cortesia = (
+            reintentos._cortesia if reintentos is not None else cortesia or CortesiaPorDominio()
+        )
         # el límite y el contexto de auditoría los valida FuenteArchivo al
-        # construirse: un solo criterio para ambos conectores (el mismo que B13)
+        # construirse: un solo criterio para ambos conectores (el mismo que B13);
+        # la política viaja con la cortesía para que la cadena CKAN → archivo
+        # reintente con la misma (criterio 2 de B56)
         self._archivo = FuenteArchivo(
             tamano_maximo_fuente=tamano_maximo_fuente,
             cliente=cliente,
@@ -96,6 +109,7 @@ class FuenteCkan:
             motivacion=motivacion,
             origen_cambio=origen_cambio,
             cortesia=self._cortesia,
+            reintentos=reintentos,
         )
         self._cliente = cliente
         self._timeout = timeout
@@ -119,6 +133,7 @@ class FuenteCkan:
             {"q": config.consulta, "rows": config.limite},
             config.timeout,
             None,  # sin origen que declare rate limit: hereda el global de la cortesía
+            None,  # y sin sección cortesía: hereda los reintentos del global
         )
         return datasets_de(documento)
 
@@ -137,10 +152,12 @@ class FuenteCkan:
     def _entregar(
         self, origen: OrigenCkan, config: ConfiguracionCkan
     ) -> Iterator[Mapping[str, object]]:
-        recurso = self._resolver(config)
+        recurso = self._resolver(config, origen.cortesia)
         yield from self._archivo.leer(_vista_de(origen, config, recurso))
 
-    def _resolver(self, config: ConfiguracionCkan) -> RecursoResuelto:
+    def _resolver(
+        self, config: ConfiguracionCkan, seccion_cortesia: Mapping[str, Any] | None
+    ) -> RecursoResuelto:
         """Localiza el recurso declarado por id en el dataset devuelto por CKAN.
 
         Exige el dataset solicitado y exactamente un recurso con el id; un
@@ -153,6 +170,7 @@ class FuenteCkan:
             {"id": config.dataset_id},
             config.timeout,
             config.rate_limit,
+            seccion_cortesia,
         )
         resultado = sobre_de(documento, ACCION_MOSTRAR)
         if resultado.get("id") != config.dataset_id:
@@ -188,21 +206,20 @@ class FuenteCkan:
         parametros: dict[str, str | int],
         timeout: httpx.Timeout | None,
         rate_limit: float | None,
+        seccion_cortesia: Mapping[str, Any] | None,
     ) -> Any:
         """Ejecuta una acción de la API de CKAN y devuelve el documento JSON.
 
         Construye ``GET <base>/api/3/action/<accion>`` con los parámetros dados.
         La petición espera su turno de cortesía por dominio (el rate limit del
-        origen, o el global heredado). Los fallos de red, HTTP no 2xx y JSON
-        malformado se traducen a la jerarquía de errores de ``fuentes`` sin
-        incluir el cuerpo completo.
+        origen, o el global heredado) y, con la política inyectada (B56), reintenta
+        sus fallos transitorios según la sección ``cortesia`` del origen. Los
+        fallos de red, HTTP no 2xx y JSON malformado se traducen a la jerarquía de
+        errores de ``fuentes`` sin incluir el cuerpo completo.
         """
-        cliente_propio = self._cliente is None
-        cliente = self._cliente or httpx.Client()
-        url = f"{url_base}/api/3/action/{accion}"
-        self._cortesia.esperar_turno(url, rate_limit)
-        extra = {"timeout": timeout} if timeout is not None else {}
-        try:
+
+        def pedir() -> Any:
+            extra = {"timeout": timeout} if timeout is not None else {}
             try:
                 respuesta = cliente.get(url, params=parametros, **extra)
             except httpx.TimeoutException as error:
@@ -213,7 +230,9 @@ class FuenteCkan:
                 ) from error
             if not 200 <= respuesta.status_code < 300:
                 raise ErrorHttp(
-                    f"la API de {accion} respondió {respuesta.status_code} para {url_base}"
+                    f"la API de {accion} respondió {respuesta.status_code} para {url_base}",
+                    estado=respuesta.status_code,
+                    retry_after=respuesta.headers.get("retry-after"),
                 )
             try:
                 documento = json.loads(respuesta.text)
@@ -222,6 +241,17 @@ class FuenteCkan:
                     f"la respuesta de {accion} no es JSON válido: {error}"
                 ) from error
             return documento
+
+        cliente_propio = self._cliente is None
+        cliente = self._cliente or httpx.Client()
+        url = f"{url_base}/api/3/action/{accion}"
+        try:
+            if self._reintentos is None:
+                self._cortesia.esperar_turno(url, rate_limit)
+                return pedir()
+            return self._reintentos.ejecutar(
+                pedir, url=url, rate_limit=rate_limit, cortesia=seccion_cortesia
+            )
         finally:
             if cliente_propio:
                 cliente.close()
