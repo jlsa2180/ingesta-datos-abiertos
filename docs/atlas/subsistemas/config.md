@@ -3,13 +3,13 @@
 ID: SUB-config
 RUTA: src/ingesta/config/
 ESTADO: produccion
-RESPONSABILIDAD: límites y umbrales de producto leídos y validados de la entidad Configuracion (NFR6), sin valores en duro; catálogos i18n es/en y resolución de idioma (NFR2, B23); desde B25, credenciales locales cifradas de forma autenticada (NFR5): serialización canónica, sobre versionado y clave explícita de INGESTA_CLAVE_CIFRADO
+RESPONSABILIDAD: límites y umbrales de producto leídos y validados de la entidad Configuracion (NFR6), sin valores en duro; catálogos i18n es/en y resolución de idioma (NFR2, B23); desde B25, credenciales locales cifradas de forma autenticada (NFR5): serialización canónica, sobre versionado y clave explícita de INGESTA_CLAVE_CIFRADO. Desde B53, `umbral_retraso_segundos` (`leer_umbral_retraso`, `entero_positivo`): gracia ADICIONAL a la cadencia antes de ver retrasado un origen activo — clave de salud propia, distinta de `misfire_gracia_segundos`, que solo gobierna el margen del disparo de APScheduler.
 DEPENDE-DE: ninguno (stdlib; el lector de claves de `Configuracion` se inyecta), DEP-cryptography (solo `secretos.py`: AES-256-GCM de PyCA)
 USADO-POR: nucleo (programador B22), fuentes (los límites `tamano_maximo_fuente` y `rate_limit_default_por_dominio` llegan inyectados a sus conectores, B13/B50), almacenamiento lo consulta para `versiones_max` y usa `secretos` al guardar/leer credenciales (B25), composición (`clave_cifrados` lee la variable del entorno, B25; la composición lee los límites al arrancar y arma la `CortesiaPorDominio` compartida, B50), web (B23 consume `i18n.texto`/`resolver_idioma` para toda cadena visible; nunca `almacenamiento`)
 PROBADO-POR: tests/unit/test_configuracion.py (P09), tests/unit/test_i18n.py (P05), tests/integracion/test_seguridad.py (P08, B25)
 DOCS: definicion-tecnica.md §Modelo de datos (Configuracion) y §Configuración, NFR2, NFR5, NFR6, plan-pruebas.md (P05, P08, P09)
 RIESGO: medio
-VERIFICADO: 2026-09-28
+VERIFICADO: 2026-10-13
 
 ## Objetivo y límites
 
@@ -107,6 +107,13 @@ Detalle completo: `awk -F '\t' '$2=="config"' docs/atlas/generado/ARCHIVOS.tsv`
   el cero. Las duraciones del backoff (`reintento_base_segundos`, `reintento_tope_segundos`,
   `reintento_presupuesto_segundos`) son `numero_positivo` en segundos. CONFIRMADO EN CÓDIGO
   (`limites.py`), CONFIRMADO POR PRUEBA (test_configuracion.py, B51).
+- **Umbral de salud, no de disparo (B53):** `umbral_retraso_segundos` es
+  `entero_positivo` en segundos y decide — con reloj aparte, sobre evidencia persistida —
+  cuándo la cadencia de un origen activo venció (`retraso > cadencia + umbral`); es
+  deliberadamente OTRA clave frente a `misfire_gracia_segundos` (margen del disparo de
+  APScheduler): cambiar uno no mueve el otro. La siembra la hace la composición, como el
+  resto de claves. CONFIRMADO EN CÓDIGO (`limites.py` `leer_umbral_retraso`),
+  CONFIRMADO POR PRUEBA (test_configuracion.py, B53; test_composicion.py, semilla).
 - **Sin valores por defecto ni en duro:** una clave ausente o mal formada es `ErrorConfiguracion`
   (subclase de `ValueError`) que nombra la clave; quien llama decide si eso detiene el arranque o
   descarta el origen (así lo hace el programador, SUB-nucleo). CONFIRMADO EN CÓDIGO

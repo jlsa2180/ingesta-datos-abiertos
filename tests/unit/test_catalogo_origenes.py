@@ -1,12 +1,23 @@
-# Reglas puras del puerto de orígenes (B23): sin SQL ni HTTP, deterministas.
+# Reglas puras del puerto de orígenes (B23; salud de B53): sin SQL ni HTTP, deterministas.
+
+from dataclasses import FrozenInstanceError
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from ingesta.catalogo import (
+    ESTADOS_SALUD,
+    PREFIJO_ERROR_ESTRUCTURA,
     ErrorAltaOrigen,
+    SaludOrigen,
+    cadencia_segundos,
     calcular_estado_origen,
+    calcular_salud,
+    es_error_estructural,
     validar_configuracion_extraccion,
 )
+
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def test_configuracion_vacia_o_solo_espacios_es_objeto_vacio():
@@ -82,3 +93,221 @@ def test_un_origen_con_frecuencia_y_activo_no_esta_pausado():
         programacion_activa=True, frecuencia="600", resultado_ultima_ejecucion=None
     )
     assert estado == "nunca_ejecutado"
+
+
+# -- salud persistente (B53, criterios 1-3): cálculo puro con reloj inyectable ------------
+
+
+def _salud(
+    *,
+    ahora=T0 + timedelta(seconds=10),
+    programacion_activa=False,
+    frecuencia=None,
+    creado_en=T0,
+    umbral_retraso=300,
+    iniciada=None,
+    terminada=None,
+    resultado=None,
+    detalle_error=None,
+):
+    return calcular_salud(
+        origen_id="o1",
+        programacion_activa=programacion_activa,
+        frecuencia=frecuencia,
+        creado_en=creado_en,
+        ahora=ahora,
+        umbral_retraso=umbral_retraso,
+        iniciada=iniciada,
+        terminada=terminada,
+        resultado=resultado,
+        detalle_error=detalle_error,
+    )
+
+
+def test_estados_salud_son_los_del_listado_mas_retrasado():
+    assert ESTADOS_SALUD == (
+        "nunca_ejecutado",
+        "ok",
+        "ok_con_cambios",
+        "error",
+        "pausado",
+        "retrasado",
+    )
+
+
+def test_salud_sin_ejecuciones_y_dentro_de_cadencia_es_nunca_ejecutado():
+    """La ausencia de ejecuciones nunca equivale a éxito (criterio 1 de B53)."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        ahora=T0 + timedelta(seconds=800),  # cadencia 600 + umbral 300: aún no vence
+    )
+    assert salud.estado == "nunca_ejecutado"
+    assert salud.referencia == T0  # la base del retraso es el alta, no hay ejecuciones
+    assert salud.retraso_segundos == 800
+    assert salud.cadencia_segundos == 600
+    assert salud.frecuencia == "600"
+    assert salud.iniciada is salud.terminada is salud.resultado is salud.detalle_error is None
+
+
+def test_salud_sin_ejecuciones_pasada_la_cadencia_mas_umbral_es_retrasada():
+    """D1: nunca ejecutado + cadencia vencida (creado_en de referencia) es retrasado."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        ahora=T0 + timedelta(seconds=901),  # un segundo más que 600 + 300
+    )
+    assert salud.estado == "retrasado"
+
+
+def test_igualar_el_limite_de_retraso_no_es_retraso_un_segundo_mas_si():
+    for delta, esperado in ((900, "nunca_ejecutado"), (901, "retrasado")):
+        salud = _salud(
+            programacion_activa=True,
+            frecuencia="600",
+            umbral_retraso=300,
+            ahora=T0 + timedelta(seconds=delta),
+        )
+        assert salud.estado == esperado, delta
+
+
+def test_el_retraso_se_mide_desde_el_inicio_de_la_ultima_completada():
+    """D1: la referencia es la `iniciada` de la última completada, como mide el scheduler."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="3600",
+        iniciada=T0 + timedelta(seconds=30),
+        terminada=T0 + timedelta(seconds=90),
+        resultado="ok_sin_cambios",
+        ahora=T0 + timedelta(seconds=3900),  # desde iniciada: 3870 < 3600 + 300
+    )
+    assert salud.estado == "ok"
+    assert salud.referencia == T0 + timedelta(seconds=30)
+    assert salud.retraso_segundos == 3870
+
+
+def test_salud_traduce_el_resultado_de_la_ultima_completada():
+    salud = _salud(
+        iniciada=T0,
+        terminada=T0 + timedelta(seconds=5),
+        resultado="ok_con_cambios",
+        ahora=T0 + timedelta(seconds=10),
+    )
+    assert salud.estado == "ok_con_cambios"
+    assert (salud.iniciada, salud.terminada, salud.resultado) == (
+        T0,
+        T0 + timedelta(seconds=5),
+        "ok_con_cambios",
+    )
+    assert salud.retraso_segundos is None  # sin programación activa no hay retraso
+
+
+def test_salud_retrasada_gana_al_resultado_obsoleto_y_lo_conserva():
+    """Lo fresco de un origen activo vencido es que la cadencia no se cumple (D1); el
+    último resultado queda íntegro en el DTO para quien presente (B57)."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        iniciada=T0,
+        terminada=T0 + timedelta(seconds=5),
+        resultado="error",
+        detalle_error="ErrorEstructura: el selector no resolvió ninguna <table>",
+        ahora=T0 + timedelta(seconds=1000),
+    )
+    assert salud.estado == "retrasado"
+    assert salud.resultado == "error"
+    assert salud.detalle_error.startswith(PREFIJO_ERROR_ESTRUCTURA)
+    assert salud.error_estructural is True
+
+
+def test_paused_gana_al_retraso_y_no_deriva_retraso():
+    """Un origen con frecuencia e inactivo se ve pausado pase lo que pase (criterio 1 de B23)."""
+    salud = _salud(
+        programacion_activa=False,
+        frecuencia="600",
+        iniciada=T0,
+        terminada=T0 + timedelta(seconds=5),
+        resultado="ok_sin_cambios",
+        ahora=T0 + timedelta(seconds=100000),
+    )
+    assert salud.estado == "pausado"
+    assert salud.retraso_segundos is None
+
+
+def test_una_evidencia_sin_resultado_no_cuenta_como_completada():
+    """Una ejecución abierta no sustituye ni completa la última evidencia (criterio 1)."""
+    salud = _salud(
+        iniciada=T0 + timedelta(seconds=60),
+        resultado=None,
+        detalle_error=None,
+        ahora=T0 + timedelta(seconds=70),
+    )
+    assert salud.estado == "nunca_ejecutado"
+    assert (salud.iniciada, salud.terminada, salud.detalle_error) == (None, None, None)
+    assert salud.referencia == T0  # sin completada, la base vuelve al alta
+
+
+@pytest.mark.parametrize("frecuencia", [None, "abc", "0", "-60", "600.5"])
+def test_sin_cadencia_derivabla_no_hay_retraso_ni_estado_retrasado(frecuencia):
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia=frecuencia,
+        iniciada=T0,
+        terminada=T0 + timedelta(seconds=5),
+        resultado="ok_sin_cambios",
+        ahora=T0 + timedelta(seconds=10**6),
+    )
+    assert salud.estado == "ok"
+    assert salud.cadencia_segundos is None
+    assert salud.retraso_segundos is None
+
+
+def test_cadencia_segundos_traduce_la_forma_canonica():
+    assert cadencia_segundos("600") == 600
+    assert cadencia_segundos("3600") == 3600
+    assert cadencia_segundos(None) is None
+    assert cadencia_segundos("1h") is None
+
+
+def test_un_reloj_atrasado_no_da_retraso_negativo():
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        creado_en=T0 + timedelta(seconds=500),  # el alta es posterior al reloj de la consulta
+        ahora=T0,
+    )
+    assert salud.retraso_segundos == 0
+
+
+def test_la_salud_es_un_registro_inmutable():
+    salud = _salud()
+    assert isinstance(salud, SaludOrigen)
+    with pytest.raises(FrozenInstanceError):
+        salud.estado = "ok"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize(
+    ("detalle", "esperado"),
+    [
+        (None, False),
+        ("", False),
+        ("entrada vacía: la fuente no devolvió filas; por política no se publica nada", False),
+        ("ErrorEstructura: el selector no resolvió ninguna <table>", True),
+        ("ErrorEstructura: la cabecera de la tabla tiene columnas duplicadas", True),
+        ("xErrorEstructura: pegado delante", False),
+        ("fallo previo; luego llegó ErrorEstructura: como subcadena", False),
+        ("errorestructura: en minúsculas no es la señal", False),
+    ],
+)
+def test_error_estructural_solo_con_el_prefijo_exacto_al_inicio(detalle, esperado):
+    """Contrato de F02 (criterio 3 de B53): por prefijo exacto, nunca por subcadenas."""
+    assert es_error_estructural(detalle) is esperado
+
+
+def test_la_salud_marca_lo_estructural_desde_el_detalle_persistido():
+    salud = _salud(resultado="error", detalle_error="ErrorEstructura: tabla ausente")
+    assert salud.error_estructural is True
+    salud = _salud(resultado="error", detalle_error="RuntimeError: boom")
+    assert salud.error_estructural is False
+    salud = _salud(resultado="ok_con_cambios")
+    assert salud.error_estructural is False

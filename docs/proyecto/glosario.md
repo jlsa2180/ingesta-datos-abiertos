@@ -17,6 +17,6 @@
 | Estado de fila | Clave + hash de cada fila vigente, en la SQLite interna, para detectar cambios | caché de hashes | `EstadoFila` |
 | Carpeta | Agrupación jerárquica de orígenes | grupo, categoría | `Carpeta` |
 | Bundle | Fichero JSON de exportación/importación de configuración | backup, dump | `bundle` |
-| Estado de salud | Situación derivada de un origen: `ok`, `ok_con_cambios`, `error`, `pausado`, `nunca_ejecutado` | status | `estado_salud` |
+| Estado de salud | Situación derivada de un origen: `ok`, `ok_con_cambios`, `error`, `pausado`, `nunca_ejecutado` y, desde B53, `retrasado` (activo cuya cadencia esperada lleva más de `umbral_retraso_segundos` sin cumplirse) | status | `estado_salud` |
 
 Términos del proceso (tarjeta, fase, ADR, DoR/DoD…): `docs/proceso/marco-trabajo.md`.

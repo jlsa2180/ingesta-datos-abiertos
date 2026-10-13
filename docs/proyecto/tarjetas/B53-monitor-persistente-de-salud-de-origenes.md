@@ -1,17 +1,17 @@
 # B53 — Monitor persistente de salud de orígenes
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 50
 CUBRE: CE2, NFR7, R1, R8
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
-INICIO: —
+INICIO: 2026-10-13
 CIERRE: —
-RAMA: —
+RAMA: feat/B53-nucleo-salud
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -62,9 +62,24 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: núcleo de salud persistente de orígenes (B53): en `catalogo.origenes`, el DTO
+  congelado `SaludOrigen` y el cálculo puro `calcular_salud` con reloj y umbral inyectados
+  (D1 del estudio), los estados `ESTADOS_SALUD` (los cinco del listado más `retrasado`) y
+  los auxiliares `cadencia_segundos`, `es_error_estructural` y `PREFIJO_ERROR_ESTRUCTURA`;
+  en `almacenamiento`, `RepositorioOrigenes.salud()` lo deriva para todos los orígenes
+  solo de evidencia persistida (última ejecución completada, `creado_en`, programación y
+  frecuencia), sin migración.
+- Añadido: clave de `Configuracion` `umbral_retraso_segundos` (`config.leer_umbral_retraso`,
+  `entero_positivo`), distinta de `misfire_gracia_segundos`, sembrada por la composición
+  (3600 s) como las claves de B51/B56.
+- Impacto en comportamiento: ninguno visible aún: `listar()` y la web no cambian (la
+  presentación y el saneado de `detalle_error` son B57); no se toca `nucleo/programador.py`.
+  El reconocimiento de la rotura estructural por el prefijo exacto `ErrorEstructura:` —
+  con la entrada vacía fuera de la categoría — queda documentado como contrato de F02
+  (CONTRACT-error-estructura) para B53 y B54.
+- Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/almacenamiento.md,
+  subsistemas/config.md · INTERFACES INTF-catalogo-origenes · CONTRATOS
+  CONTRACT-error-estructura · glosario (estado `retrasado`)
 
 ## Notas
 
@@ -75,3 +90,18 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-10-13 · Contraste con `main`: no se prevé migración. Ya existen la programación y fecha de alta del origen, el historial de ejecuciones con error y el trabajo con próxima ejecución; falta el DTO/cálculo de salud, el umbral, el saneado y la presentación. Decisiones incorporadas: D1 se adopta con clave propia; `ErrorEstructura:` es señal contractual por prefijo exacto; una tabla sin filas no es rotura estructural; la URL/query se sanea al presentar, con prueba de token. D2/D3 y las preguntas de avisos quedan para B54.
 - 2026-10-13 · **Estimación:** el alcance cruza catálogo, almacenamiento, configuración, web/i18n, composición, atlas y P17; no cabe con margen en una sesión de Desarrollador GLM 5.3 Flash de 45 min. Se deja en Backlog para que el PO decida este corte: (1) conservar B53 para el núcleo de salud —DTO y cálculo puro, clave `umbral_retraso_segundos`, ampliación de `RepositorioOrigenes` sobre datos existentes, reloj/configuración inyectados y pruebas unitarias/integración, sin web—; (2) crear con el siguiente ID de `make ids` una tarjeta dependiente de B53 para presentación segura —saneado de URL/query, web, i18n es/en, composición y P17 e2e/reinicio—. La primera tocaría `catalogo/origenes.py`, `almacenamiento/puerto_origenes.py`, `config/{limites,__init__}.py`, composición solo para inyección y sus pruebas; la segunda, `catalogo/ejecuciones.py` si aloja el saneado, `web/{app.py,plantillas/origenes_lista.html}`, i18n, composición y pruebas web/e2e. Ambas actualizan atlas; la segunda depende de la primera y B54 depende de ambas.
 - 2026-10-13 · El PO acepta el corte propuesto: B53 queda como núcleo de salud sin web, pasa a Listo y B57 recoge la presentación segura.
+- 2026-10-13 · Implementado el núcleo de salud sin web. La evidencia persistida BASTÓ (no
+  hay migración): la prueba de cierre y reapertura de la SQLite reproduce el mismo
+  `SaludOrigen` (criterio 2). Decisiones propias del Desarrollador que el Validador/PO
+  deben revisar: (1) `retrasado` precede al resultado obsoleto — lo más fresco de un
+  origen activo vencido es que la cadencia no se cumple —, y el último resultado y
+  detalle quedan íntegros en el DTO para B57; (2) el límite es estricto: igualar
+  `cadencia + umbral` no es retraso, un segundo más sí; (3) `pausado` conserva su
+  precedencia y no deriva retraso (D1 dice «para un origen activo»); (4) una frecuencia
+  no canónica no explota: `cadencia_segundos` la trata como sin cadencia (la
+  reconciliación del programador ya la descarta); (5) `calcular_estado_origen` queda
+  intacto con sus cinco estados para el listado de B23 — así la web no cambia hasta B57.
+  Sigue: B57 (presentación segura) y B54 (avisos, consumirá `es_error_estructural`).
+  Fricción: el sandbox bloqueó `make tablero` y `ruff format` directos; el tablero
+  quedó regenerado vía `make atlas` y el formato se aplicó a mano según lo que pide el
+  formateador.

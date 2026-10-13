@@ -23,6 +23,7 @@ from ingesta.config import (
     CLAVE_REINTENTO_PRESUPUESTO,
     CLAVE_REINTENTO_TOPE,
     CLAVE_REINTENTOS_DEFECTO,
+    CLAVE_UMBRAL_RETRASO,
 )
 from ingesta.fuentes import (
     CortesiaPorDominio,
@@ -255,6 +256,18 @@ def test_la_configuracion_inicial_siembra_las_cuatro_claves_de_reintentos(tmp_pa
         ):
             sembrada = repo.configuracion(clave)
             assert sembrada is not None and float(sembrada) > 0, clave
+
+
+def test_la_configuracion_inicial_siembra_el_umbral_de_retraso(tmp_path):
+    """Criterio 2 de B53: sin la clave sembrada, la salud de orígenes fallaría al
+    arrancar en una instalación limpia (NFR6: nada en duro)."""
+    ruta_bd = tmp_path / "control" / "app.sqlite"
+    with TestClient(composicion.construir_app(ruta_bd)):
+        pass
+
+    with Repositorio(ruta_bd) as repo:
+        sembrada = repo.configuracion(CLAVE_UMBRAL_RETRASO)
+        assert sembrada is not None and int(sembrada) > 0
 
 
 def test_la_politica_de_reintentos_compartida_llega_a_todos_los_conectores(tmp_path, reloj):

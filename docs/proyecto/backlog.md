@@ -7,15 +7,15 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (1/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B53](tarjetas/B53-monitor-persistente-de-salud-de-origenes.md) | Monitor persistente de salud de orígenes | funcionalidad | F02 | CE2, NFR7, R1, R8 | — | — | 2026-10-03 | — | — |  |
+| [B53](tarjetas/B53-monitor-persistente-de-salud-de-origenes.md) | Monitor persistente de salud de orígenes | funcionalidad | F02 | CE2, NFR7, R1, R8 | — | GLM 5.3 Flash | 2026-10-03 | 2026-10-13 | — |  |
+
+## Listo (0/5)
+
+—
 
 ## Backlog (20)
 
