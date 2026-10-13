@@ -20,6 +20,7 @@ from ._config import (
 )
 from ._config_tabla_html import (
     ConfiguracionTablaHtml,
+    ErrorEstructura,
     ErrorRobots,
     OrigenTablaHtml,
 )
@@ -50,6 +51,7 @@ __all__ = [
     "DatasetDescubierto",
     "ErrorConfiguracion",
     "ErrorDato",
+    "ErrorEstructura",
     "ErrorHttp",
     "ErrorLectura",
     "ErrorPaginacion",

@@ -15,7 +15,7 @@ BundleDatos	clase	src/ingesta/catalogo/bundle.py	110	catalogo
 BundleDestino	clase	src/ingesta/catalogo/bundle.py	57	catalogo
 BundleOrigen	clase	src/ingesta/catalogo/bundle.py	76	catalogo
 buscar_nodo	funcion	src/ingesta/catalogo/carpetas.py	190	catalogo
-cabecera_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	55	fuentes
+cabecera_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	63	fuentes
 calcular_estado_origen	funcion	src/ingesta/catalogo/origenes.py	124	catalogo
 camino_hasta	funcion	src/ingesta/catalogo/carpetas.py	201	catalogo
 campo_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	250	almacenamiento
@@ -24,7 +24,7 @@ carpeta_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	224	almace
 CarpetaConsulta	clase	src/ingesta/catalogo/carpetas.py	31	catalogo
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	63	almacenamiento
 catalogo	funcion	src/ingesta/config/i18n/__init__.py	19	config
-celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	83	fuentes
+celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	98	fuentes
 cifrar_credenciales	funcion	src/ingesta/config/secretos.py	95	config
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
 clave_cifrados	funcion	src/ingesta/composicion.py	80	paquete
@@ -33,7 +33,7 @@ ConfiguracionArchivo	clase	src/ingesta/fuentes/_config_archivo.py	35	fuentes
 ConfiguracionCkan	clase	src/ingesta/fuentes/_config_ckan.py	55	fuentes
 ConfiguracionDescubrimiento	clase	src/ingesta/fuentes/_config_ckan.py	45	fuentes
 ConfiguracionJsonApi	clase	src/ingesta/fuentes/_config.py	93	fuentes
-ConfiguracionTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	31	fuentes
+ConfiguracionTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	44	fuentes
 ConflictoBundle	clase	src/ingesta/catalogo/bundle.py	139	catalogo
 construir_app	funcion	src/ingesta/composicion.py	146	paquete
 construir_arbol	funcion	src/ingesta/catalogo/carpetas.py	144	catalogo
@@ -41,7 +41,7 @@ construir_fuente	funcion	src/ingesta/composicion.py	97	paquete
 construir_solicitud	funcion	src/ingesta/web/formularios.py	26	web
 ContenidoCarpeta	clase	src/ingesta/catalogo/carpetas.py	49	catalogo
 contexto_base	funcion	src/ingesta/web/ayudas.py	13	web
-contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	128	fuentes
+contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	151	fuentes
 cortesia_exportable	funcion	src/ingesta/catalogo/bundle.py	257	catalogo
 CortesiaPorDominio	clase	src/ingesta/fuentes/_cortesia.py	29	fuentes
 crear_app	funcion	src/ingesta/web/app.py	59	web
@@ -76,6 +76,7 @@ ErrorConfiguracion	clase	src/ingesta/config/limites.py	29	config
 ErrorConfiguracion	clase	src/ingesta/fuentes/_config.py	31	fuentes
 ErrorCredencial	clase	src/ingesta/config/secretos.py	48	config
 ErrorDato	clase	src/ingesta/fuentes/_config.py	68	fuentes
+ErrorEstructura	clase	src/ingesta/fuentes/_config_tabla_html.py	31	fuentes
 ErrorFiltroEjecucion	clase	src/ingesta/catalogo/ejecuciones.py	23	catalogo
 ErrorHttp	clase	src/ingesta/fuentes/_config.py	43	fuentes
 ErrorLectura	clase	src/ingesta/fuentes/_config.py	35	fuentes
@@ -84,7 +85,7 @@ ErrorPaginacion	clase	src/ingesta/fuentes/_config.py	72	fuentes
 ErrorRecurso	clase	src/ingesta/fuentes/_config_ckan.py	39	fuentes
 ErrorRed	clase	src/ingesta/fuentes/_config.py	39	fuentes
 ErrorRespuesta	clase	src/ingesta/fuentes/_config.py	64	fuentes
-ErrorRobots	clase	src/ingesta/fuentes/_config_tabla_html.py	26	fuentes
+ErrorRobots	clase	src/ingesta/fuentes/_config_tabla_html.py	27	fuentes
 ErrorSecretos	clase	src/ingesta/config/secretos.py	32	config
 ErrorTamano	clase	src/ingesta/fuentes/_config_archivo.py	30	fuentes
 ErrorTextoNoTraducido	clase	src/ingesta/config/i18n/__init__.py	15	config
@@ -125,7 +126,7 @@ MixinCarpetas	clase	src/ingesta/almacenamiento/_carpetas.py	8	almacenamiento
 MixinCatalogo	clase	src/ingesta/almacenamiento/_catalogo.py	23	almacenamiento
 MixinVersiones	clase	src/ingesta/almacenamiento/_versiones.py	9	almacenamiento
 NodoCarpeta	clase	src/ingesta/catalogo/carpetas.py	41	catalogo
-normalizado	funcion	src/ingesta/fuentes/_tabla_sencilla.py	142	fuentes
+normalizado	funcion	src/ingesta/fuentes/_tabla_sencilla.py	165	fuentes
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
 numero_positivo	funcion	src/ingesta/config/limites.py	138	config
 objeto_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	36	catalogo
@@ -134,7 +135,7 @@ OrigenArchivo	clase	src/ingesta/fuentes/_config_archivo.py	49	fuentes
 OrigenCkan	clase	src/ingesta/fuentes/_config_ckan.py	71	fuentes
 OrigenJsonApi	clase	src/ingesta/fuentes/_config.py	105	fuentes
 OrigenRegistro	clase	src/ingesta/almacenamiento/modelos.py	80	almacenamiento
-OrigenTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	41	fuentes
+OrigenTablaHtml	clase	src/ingesta/fuentes/_config_tabla_html.py	54	fuentes
 pagina_de_error	funcion	src/ingesta/web/ayudas.py	24	web
 Paginacion	clase	src/ingesta/fuentes/_config.py	77	fuentes
 permite	funcion	src/ingesta/fuentes/_robots.py	62	fuentes
@@ -149,7 +150,7 @@ PuertoEjecuciones	clase	src/ingesta/catalogo/ejecuciones.py	59	catalogo
 PuertoOrigenes	clase	src/ingesta/catalogo/origenes.py	88	catalogo
 PuertoRutasExtraccion	clase	src/ingesta/catalogo/rutas.py	75	catalogo
 PuertoTrabajos	clase	src/ingesta/nucleo/trabajos.py	21	nucleo
-rechazar_spans	funcion	src/ingesta/fuentes/_tabla_sencilla.py	47	fuentes
+rechazar_spans	funcion	src/ingesta/fuentes/_tabla_sencilla.py	55	fuentes
 RecursoDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	43	fuentes
 RecursoResuelto	clase	src/ingesta/fuentes/ckan.py	40	fuentes
 registrar_dependencias	funcion	src/ingesta/nucleo/programador.py	61	nucleo
@@ -171,19 +172,19 @@ ResumenSincronizacion	clase	src/ingesta/nucleo/programador.py	120	nucleo
 retry_after_segundos	funcion	src/ingesta/fuentes/_reintentos.py	46	fuentes
 ReutilizacionPrevista	clase	src/ingesta/catalogo/bundle.py	130	catalogo
 ruta_bd_por_defecto	funcion	src/ingesta/composicion.py	76	paquete
-seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	107	fuentes
+seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	127	fuentes
 serializar_bundle	funcion	src/ingesta/catalogo/bundle.py	245	catalogo
 sin_relleno	funcion	src/ingesta/fuentes/_celdas_archivo.py	52	fuentes
 sobre_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	92	fuentes
 SolicitudAltaOrigen	clase	src/ingesta/catalogo/origenes.py	55	catalogo
 SolicitudDestino	clase	src/ingesta/catalogo/origenes.py	47	catalogo
 tabla_datos	funcion	src/ingesta/almacenamiento/identificadores.py	33	almacenamiento
-tabla_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	16	fuentes
+tabla_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	21	fuentes
 tabla_historico	funcion	src/ingesta/almacenamiento/identificadores.py	38	almacenamiento
 temporal	funcion	src/ingesta/fuentes/_celdas_archivo.py	45	fuentes
 texto	funcion	src/ingesta/config/i18n/__init__.py	29	config
 texto_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	8	catalogo
-texto_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	123	fuentes
+texto_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	146	fuentes
 texto_o_nulo_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	17	catalogo
 tipo_archivo_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	164	fuentes
 TrabajosApscheduler	clase	src/ingesta/nucleo/trabajos.py	42	nucleo
@@ -194,7 +195,7 @@ validar_clave	funcion	src/ingesta/config/secretos.py	85	config
 validar_configuracion	funcion	src/ingesta/fuentes/_config.py	115	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_archivo.py	59	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_ckan.py	98	fuentes
-validar_configuracion	funcion	src/ingesta/fuentes/_config_tabla_html.py	51	fuentes
+validar_configuracion	funcion	src/ingesta/fuentes/_config_tabla_html.py	64	fuentes
 validar_configuracion_extraccion	funcion	src/ingesta/catalogo/origenes.py	102	catalogo
 validar_contexto_cambio	funcion	src/ingesta/catalogo/rutas.py	49	catalogo
 validar_descubrimiento	funcion	src/ingesta/fuentes/_config_ckan.py	81	fuentes

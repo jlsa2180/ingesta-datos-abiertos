@@ -31,7 +31,10 @@ tabla_html valida URL sin credenciales, selector CSS y mapeo antes del primer HT
 espera inyectables) y descarga robots y página por streaming con el límite `tamano_maximo_fuente`;
 el selector debe resolver una única `<table>` sencilla (cabecera `<th>` única, datos `<td>` sin
 spans ni tablas anidadas) y el mapeo casa cabeceras visibles normalizadas renombrándolas a nombres
-técnicos, con celda vacía como nulo y sin inferencia de tipos. Desde B50 los cuatro conectores HTTP
+técnicos, con celda vacía como nulo y sin inferencia de tipos. Desde B52 cualquier cambio de
+estructura —tabla ausente, selector no único, cabeceras necesarias cambiadas, filas incompatibles
+o mapeo no resoluble— es `ErrorEstructura`, la categoría estable (subtipo de `ErrorRespuesta`)
+que consumen el monitor y las alertas de B53/B54. Desde B50 los cuatro conectores HTTP
 comparten la cortesía por dominio (`_cortesia.py`): cada petición espera su turno según el
 `cortesia.rate_limit` del origen o el global `rate_limit_default_por_dominio` heredado de
 `Configuracion`, incluso con orígenes concurrentes del mismo dominio. Desde B56 integran además
@@ -63,8 +66,8 @@ Detalle completo: `awk -F '\t' '$2=="fuentes"' docs/atlas/generado/ARCHIVOS.tsv`
 | Conector tabla_html | `tabla_html.py` (`FuenteTablaHtml`, robots.txt del origen, cortesía por dominio, límites de descarga y entrega del mapeo) |
 | Cortesía compartida (privado) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`: turnos por dominio con reloj/espera inyectables y global heredado, seguros para hilos) |
 | Política de reintentos (privado, B51; integrada en B56) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`: fallos transitorios, intentos adicionales del origen sobre el global y backoff acotado por tope y presupuesto con `Retry-After` válido en 429/503, turno en cada intento; la inyectan los cuatro conectores desde B56) |
-| Tabla sencilla (privado) | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`: selector único, estructura válida y texto normalizado sobre el árbol de selectolax) |
-| Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_config_tabla_html.py` (`ErrorRobots`, `validar_configuracion` de tabla_html, protocolo `OrigenTablaHtml`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
+| Tabla sencilla (privado) | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`: selector único, estructura válida y texto normalizado sobre el árbol de selectolax; todo cambio de estructura es `ErrorEstructura`) |
+| Config declarativa (privado) | `_config.py` (errores comunes, `validar_configuracion` de json_api, protocolo `OrigenJsonApi`), `_config_archivo.py` (`ErrorTamano`, `validar_configuracion` de archivo, protocolo `OrigenArchivo`), `_config_ckan.py` (`ErrorRecurso`, validación de origen ckan y de descubrimiento, protocolo `OrigenCkan`), `_config_tabla_html.py` (`ErrorRobots`, `ErrorEstructura`, `validar_configuracion` de tabla_html, protocolo `OrigenTablaHtml`), `_sobre_ckan.py` (sobre CKAN, datasets y recursos descubiertos, compatibilidad de formatos) |
 | Robots.txt (privado) | `_robots.py` (`url_robots`, `reglas_de`, `permite`: subconjunto mínimo de RFC 9309) |
 | Helpers de celdas (privado) | `_celdas_archivo.py` (`valor_csv`, `valor_xlsx`, `temporal`, `sin_relleno`) |
 
@@ -97,7 +100,7 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
 | Cambiar los límites y la cortesía de tabla_html | `tabla_html.py` (`_bytes_de`, `_pedir`, `FuenteTablaHtml.__init__`) | test_tabla_html (Content-Length excesivo, chunks sin cabecera, límite justo, timeout con cliente inyectado, rate limit con reloj falso y por dominio) | CONTRACT-tabla-html-declarativa | descargas incontroladas o rachas de peticiones al mismo dominio |
 | Cambiar la cortesía por dominio compartida (B50) | `_cortesia.py` (`CortesiaPorDominio`, `dominio_de`), `json_api.py` (`_pagina`), `archivo.py` (`_descargar`), `ckan.py` (`_accion`, delegación), `tabla_html.py` (`_pedir`), `composicion.py` (`construir_fuente`) | test_json_api/test_archivo/test_ckan/test_tabla_html (dominios compartidos, concurrencia, herencia del global, declarado sobre global, sin robots ajenos), test_configuracion (la clave) | CONTRACT-tabla-html-declarativa, NFR6 | rachas al mismo dominio entre conectores o hilos; un valor de política en duro |
 | Cambiar la política de reintentos (B51) o su integración (B56) | `_reintentos.py` (`PoliticaReintentos`, `es_transitorio`, `retry_after_segundos`, `reintentos_de`, `_espera_de`), `_config.py` (`ErrorHttp`: `estado`, `retry_after`), `json_api.py`/`archivo.py`/`ckan.py`/`tabla_html.py` (`_pedir` y los `raise ErrorHttp` con estado y `retry_after`), `composicion.py` (`construir_fuente`, siembra de las cuatro claves), la fachada de `fuentes` | test_cortesia (transitorios, reintentos del origen, Retry-After, tope, presupuesto, recuento extremo sin desbordar, presupuesto frente a cortesía), test_json_api/test_archivo/test_ckan/test_tabla_html (recuperación, agotamiento y no reintento, cadena CKAN → archivo, retry-after), test_composicion (claves sembradas, política compartida), test_cambio_detectado (P15) | NFR6, R2 | reintentar fallos no transitorios; esperas sin acotar; un `Retry-After` abusivo; valores en duro; turnos de cortesía duplicados o divergentes entre la política y el conector |
-| Cambiar el parseo y la entrega de tabla_html | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`), `tabla_html.py` (`_entregar_campos`), `_config_tabla_html.py` (`ErrorRobots`) | test_tabla_html (selector cero/múltiple/no-table, cabeceras vacías/duplicadas, filas irregulares, spans, anidadas, mapeo huérfano sin catálogo, entrega con contexto), e2e test_ingesta_tabla_html | CONTRACT-tabla-html-declarativa, INTF-catalogo-rutas-extraccion | tablas complejas parseadas mal; altas a medias o mapeo desfasado |
+| Cambiar el parseo y la entrega de tabla_html | `_tabla_sencilla.py` (`tabla_de`, `cabecera_de`, `celdas_de`, `seleccion_de`), `tabla_html.py` (`_entregar_campos`), `_config_tabla_html.py` (`ErrorRobots`, `ErrorEstructura`) | test_tabla_html (selector cero/múltiple/no-table, cabeceras vacías/duplicadas, filas irregulares, spans, anidadas, mapeo huérfano sin catálogo, entrega con contexto, categoría `ErrorEstructura` y frontera UTF-8), e2e test_ingesta_tabla_html (P16) | CONTRACT-tabla-html-declarativa, INTF-catalogo-rutas-extraccion | tablas complejas parseadas mal; altas a medias o mapeo desfasado |
 | Añadir un conector (socrata…) | nuevo fichero + `__init__.py` | test propio con su fixture, sin red | INTF-nucleo-fuente | duplicar validación o persistir desde fuentes |
 
 ## Reglas locales
@@ -182,8 +185,12 @@ Consume del catálogo: INTF-catalogo-rutas-extraccion (`PuertoRutasExtraccion`,
   estado/timeout/red → jerarquía de errores. El selector debe resolver exactamente
   una `<table>` sencilla y TODO el mapeo se resuelve contra la cabecera
   normalizada tras validar la tabla completa (pequeña por alcance y límite): la
-  entrega al catálogo no llega nunca con filas inválidas por descubrir —
-  CONFIRMADO POR PRUEBA (test_tabla_html, test_ingesta_tabla_html).
+  entrega al catálogo no llega nunca con filas inválidas por descubrir. Desde
+  B52 esos fallos de estructura llevan la categoría estable `ErrorEstructura`
+  (subtipo de `ErrorRespuesta`): no es transitoria —la política de B51 no la
+  reintenta— y su detalle nombra la URL del origen y la causa, sin copiar
+  contenido de celdas — CONFIRMADO POR PRUEBA (test_tabla_html,
+  test_ingesta_tabla_html P16).
 - Desde B50 la cortesía por dominio es COMPARTIDA entre los cuatro conectores
   (json_api, archivo, ckan y tabla_html): la composición construye UNA
   `CortesiaPorDominio` (`_cortesia.py`) con el global

@@ -13,6 +13,7 @@ import httpx
 from ._config import (
     ErrorConfiguracion,
     ErrorLectura,
+    ErrorRespuesta,
     _rate_limit_de,
     _rechazar_claves_desconocidas,
     _timeout_de,
@@ -25,6 +26,18 @@ _CLAVES_CONFIG = ("selector", "mapeo")
 
 class ErrorRobots(ErrorLectura):
     """El robots.txt del origen deniega la URL declarada: no se pide la página."""
+
+
+class ErrorEstructura(ErrorRespuesta):
+    """La tabla de la página cambió de estructura: fallo de ingesta diagnosticable.
+
+    Categoría estable (B52) para el monitor y las alertas: el selector ya no
+    resuelve una única ``<table>`` sencilla, las cabeceras necesarias cambiaron,
+    hay celdas o filas incompatibles o el mapeo ya no se puede resolver. Es un
+    ``ErrorRespuesta`` (la respuesta llegó, pero sin la forma declarada) y NO es
+    transitorio: reintentar la petición reproduce el mismo resultado, así que la
+    política de reintentos (B51) no lo vuelve a intentar.
+    """
 
 
 @dataclass(frozen=True)
