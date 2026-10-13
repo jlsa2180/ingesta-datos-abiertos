@@ -5,7 +5,8 @@ import inspect
 
 import ingesta.almacenamiento as paquete
 import ingesta.almacenamiento.repositorio as modulo_repositorio
-from ingesta.almacenamiento import Repositorio, RepositorioBundle
+from ingesta.almacenamiento import Repositorio, RepositorioBundle, RepositorioOrigenes
+from ingesta.catalogo import PuertoOrigenes
 
 SUPERFICIE_PUBLICA = {
     "ahora",
@@ -80,3 +81,11 @@ def test_el_puerto_del_bundle_esta_expuesto_con_su_superficie():
         "motivacion",
         "decision",
     ]
+
+
+def test_el_puerto_de_origenes_declara_la_misma_superficie_que_su_implementacion():
+    """Criterio 4 de B57: el protocolo y `RepositorioOrigenes` no vuelven a divergir
+    (en B53 `salud()` existió solo en la implementación, fuera del `PuertoOrigenes`)."""
+    assert {n for n in dir(RepositorioOrigenes) if not n.startswith("_")} == {
+        n for n in dir(PuertoOrigenes) if not n.startswith("_")
+    }

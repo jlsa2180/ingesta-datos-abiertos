@@ -1,10 +1,12 @@
-# Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
-# RepositorioOrigenes/RepositorioEjecuciones reales (SQLite) con un despachador falso;
-# sin red y sin depender de la composición completa (`ingesta.composicion`, que además
-# monta el programador real — fuera de alcance de estas pruebas). Cubre altas válidas e
-# inválidas, ambos destinos, idioma, catálogo persistente, la regla de imports de `web`
-# y los 200/400/404 del historial de ejecuciones. Desde B53 también la salud persistida
-# que `RepositorioOrigenes.salud()` deriva de la evidencia ya guardada (sin web: B57).
+# Web (B23 alta y listado; B24 historial de ejecuciones; B57 presentación de la salud):
+# TestClient sobre RepositorioOrigenes/RepositorioEjecuciones reales (SQLite) con un
+# despachador falso; sin red y sin depender de la composición completa
+# (`ingesta.composicion`, que además monta el programador real — fuera de alcance de
+# estas pruebas). Cubre altas válidas e inválidas, ambos destinos, idioma, catálogo
+# persistente, la regla de imports de `web` y los 200/400/404 del historial de
+# ejecuciones. Desde B53 la salud persistida que `RepositorioOrigenes.salud()` deriva
+# de la evidencia ya guardada y desde B57 su presentación en la vista de orígenes, con
+# el saneado de `detalle_error` al presentar (criterio 1 de B57).
 
 import ast
 from datetime import timedelta
@@ -19,12 +21,14 @@ from ingesta.almacenamiento import (
     RepositorioEjecuciones,
     RepositorioOrigenes,
 )
-from ingesta.catalogo import SolicitudAltaOrigen
+from ingesta.catalogo import PuertoOrigenes, SolicitudAltaOrigen
 from ingesta.config import CLAVE_UMBRAL_RETRASO, ErrorConfiguracion
 from ingesta.web import crear_app
 
 RUTA_WEB = Path(__file__).parents[2] / "src" / "ingesta" / "web"
 MODULOS_PROHIBIDOS = ("almacenamiento", "fuentes", "sqlite3", "httpx")
+
+UMBRAL = "300"  # segundos de gracia sembrados en las BD de esta prueba, como hace la composición
 
 DATOS_VALIDOS = {
     "nombre": "Indicadores",
@@ -62,8 +66,10 @@ def despachador() -> DespachadorFalso:
 @pytest.fixture
 def ruta_bd(tmp_path, reloj) -> Path:
     ruta = tmp_path / "control.sqlite"
-    with Repositorio(ruta, reloj=reloj.ahora):
-        pass  # solo para aplicar migraciones y sembrar el destino sqlite_interna por defecto
+    with Repositorio(ruta, reloj=reloj.ahora) as repo:
+        # migraciones, destino sqlite_interna por defecto y el umbral de salud que la
+        # composición siembra al arrancar (NFR6: sin la clave, `salud()` la nombra)
+        repo.poner_configuracion(CLAVE_UMBRAL_RETRASO, UMBRAL)
     return ruta
 
 
@@ -488,9 +494,7 @@ def test_el_detalle_de_una_ejecucion_en_curso_no_inventa_fin_ni_conteos(cliente,
     assert r.text.count("<dd>—</dd>") == 6
 
 
-# ------------------------------------------------------- salud de orígenes (B53)
-
-UMBRAL = "300"  # segundos de gracia sembrados en la BD de esta sección
+# ------------------------------------------------------- salud de orígenes (B53/B57)
 
 
 @pytest.fixture
@@ -627,8 +631,137 @@ def test_salud_de_un_origen_pausado_gana_al_retraso_y_no_deriva_retraso(ruta_sal
     assert salud.retraso_segundos is None
 
 
-def test_salud_sin_la_clave_umbral_falla_nominandola(ruta_bd, reloj):
+def test_salud_sin_la_clave_umbral_falla_nominandola(tmp_path, reloj):
     """NFR6: sin valor en duro; la BD sin sembrar es un error que nombra la clave."""
-    _alta_salud(ruta_bd, reloj, "SinUmbral")
+    ruta = tmp_path / "sin-umbral.sqlite"
+    with Repositorio(ruta, reloj=reloj.ahora):
+        pass  # migraciones y destino por defecto, sin la clave de salud
+    _alta_salud(ruta, reloj, "SinUmbral")
     with pytest.raises(ErrorConfiguracion, match=CLAVE_UMBRAL_RETRASO):
-        _puerto_salud(ruta_bd, reloj).salud()
+        _puerto_salud(ruta, reloj).salud()
+
+
+# ---------------------------------------------- presentación de la salud (B57, criterio 1)
+
+
+@pytest.fixture
+def cliente_salud(ruta_salud, reloj, despachador):
+    """El TestClient sobre la BD de la sección de salud, con su umbral ya sembrado."""
+    app = crear_app(
+        origenes=RepositorioOrigenes(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
+        ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
+        carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
+        despachador=despachador,
+    )
+    with TestClient(app) as client:
+        yield client, RepositorioOrigenes(lambda: Repositorio(ruta_salud, reloj=reloj.ahora))
+
+
+def test_el_puerto_de_origenes_satisface_el_protocolo_de_catalogo(cliente_salud):
+    """Criterio 4 de B57: `salud()` es parte del `PuertoOrigenes` declarado en catálogo."""
+    _, origenes = cliente_salud
+    assert isinstance(origenes, PuertoOrigenes)
+
+
+def test_el_listado_presenta_la_salud_con_sus_seis_estados(cliente_salud, ruta_salud, reloj):
+    """Criterio 1 de B57: la vista consume el DTO de B53 y muestra `nunca_ejecutado`,
+    `ok`, `ok_con_cambios`, `error`, `pausado` y `retrasado`, con inicio y resultado de
+    la última completada, frecuencia y cadencia; una abierta no sustituye la evidencia."""
+    client, _ = cliente_salud
+    sin_cambios = _alta_salud(ruta_salud, reloj, "SinCambios")
+    _sembrar_ejecucion(ruta_salud, reloj, sin_cambios.id, resultado="ok_sin_cambios")
+    con_cambios = _alta_salud(ruta_salud, reloj, "ConCambios")
+    _sembrar_ejecucion(ruta_salud, reloj, con_cambios.id, resultado="ok_con_cambios")
+    _sembrar_ejecucion(ruta_salud, reloj, con_cambios.id)  # abierta: no sustituye la evidencia
+    en_error = _alta_salud(ruta_salud, reloj, "EnError")
+    _sembrar_ejecucion(ruta_salud, reloj, en_error.id, resultado="error")
+    _alta_salud(ruta_salud, reloj, "Nunca")
+    vencido = _alta_salud(ruta_salud, reloj, "Vencido")
+    _programar_salud(ruta_salud, reloj, vencido.id, "600")
+    en_pausa = _alta_salud(ruta_salud, reloj, "EnPausa")
+    _programar_salud(ruta_salud, reloj, en_pausa.id, "600")
+    _programar_salud(ruta_salud, reloj, en_pausa.id, "600", activa=False)
+
+    reloj.avanzar(timedelta(seconds=901))  # cadencia 600 + umbral 300, y un segundo más
+
+    r_es = client.get("/origenes")
+    assert r_es.status_code == 200
+    assert "Nunca ejecutado" in r_es.text
+    assert "<td>OK</td>" in r_es.text
+    assert "OK (sin cambios)" in r_es.text
+    assert "OK (con cambios)" in r_es.text
+    assert ">Error<" in r_es.text
+    assert "Pausado" in r_es.text
+    assert "Retrasado" in r_es.text
+    # frecuencia y cadencia esperada en segundos, del propio DTO de salud (Vencido y EnPausa)
+    assert r_es.text.count("<td>600 s</td>") == 4
+    r_en = client.get("/origenes?idioma=en")
+    assert r_en.status_code == 200
+    assert "Never run" in r_en.text
+    assert "Overdue" in r_en.text
+    assert "Paused" in r_en.text
+    assert "OK (no changes)" in r_en.text
+    # en ningún idioma la ausencia de ejecuciones se presenta como éxito
+    assert r_es.text.count("<td>—</td>") >= 2  # Nunca: sin inicio ni resultado
+    assert "Never" not in r_es.text and "Overdue" not in r_es.text
+
+
+def test_el_listado_sanea_el_ultimo_error_y_consulta_el_historial_real(
+    cliente_salud, ruta_salud, reloj
+):
+    """Criterio 1 de B57: el mensaje realista de `json_api` —la URL de la petición con
+    sus parámetros, tal como la persiste el ejecutor— pierde credenciales, query y
+    fragmento AL PRESENTAR; ni `token` ni `secreto` aparecen en el HTML de ningún
+    idioma, la causa sigue legible y el enlace al historial real de B24 permanece."""
+    client, origenes = cliente_salud
+    origen = _alta_salud(ruta_salud, reloj, "ConToken")
+    detalle = (
+        "ErrorHttp: la API respondió 500 para "
+        "https://uscriptor:palabra_secreta@datos.ejemplo.es/api/indicadores"
+        "?token=secreto&pagina=2"
+    )
+    _sembrar_ejecucion(ruta_salud, reloj, origen.id, resultado="error", detalle_error=detalle)
+
+    for idioma in ("es", "en"):
+        r = client.get(f"/origenes?idioma={idioma}")
+        assert r.status_code == 200
+        assert "token" not in r.text  # ni el nombre del parámetro
+        assert "secreto" not in r.text  # ni su valor
+        assert "uscriptor" not in r.text and "palabra_secreta" not in r.text  # sin credenciales
+        assert "https://datos.ejemplo.es/api/indicadores" in r.text  # la causa sigue legible
+        assert "la API respondió 500" in r.text
+        assert f"/origenes/{origen.id}/ejecuciones" in r.text  # enlace al historial real
+    # el saneado es solo de presentación: la evidencia persistida queda intacta
+    (salud,) = [s for s in origenes.salud() if s.origen_id == origen.id]
+    assert salud.detalle_error == detalle
+    assert salud.error_estructural is False  # no lleva el prefijo del contrato
+
+
+def test_el_error_estructural_se_presenta_por_el_prefijo_exacto(cliente_salud, ruta_salud, reloj):
+    """Criterio 2 de B57 en la vista: la categoría estructural sale solo del prefijo
+    `ErrorEstructura:` al inicio del detalle persistido; la entrada vacía genérica no la
+    recibe, y en la presentación ambas se ven como `error` con su detalle saneado."""
+    client, origenes = cliente_salud
+    estructural = _alta_salud(ruta_salud, reloj, "Estructural")
+    _sembrar_ejecucion(
+        ruta_salud,
+        reloj,
+        estructural.id,
+        resultado="error",
+        detalle_error="ErrorEstructura: el selector no resolvió ninguna <table>",
+    )
+    vacia = _alta_salud(ruta_salud, reloj, "Vacia")
+    _sembrar_ejecucion(
+        ruta_salud,
+        reloj,
+        vacia.id,
+        resultado="error",
+        detalle_error="entrada vacía: la fuente no devolvió filas; por política no se publica nada",
+    )
+    r = client.get("/origenes")
+    assert r.text.count(">Error<") >= 2  # ambas filas se presentan como error
+    assert "el selector no resolvió ninguna" in r.text
+    assert "entrada vacía" in r.text
+    estados = {s.origen_id: s for s in origenes.salud()}
+    assert estados[estructural.id].error_estructural is True
+    assert estados[vacia.id].error_estructural is False

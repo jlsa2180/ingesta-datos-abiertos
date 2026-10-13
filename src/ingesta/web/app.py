@@ -8,6 +8,8 @@
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -23,8 +25,11 @@ from ingesta.catalogo import (
     PuertoCarpetas,
     PuertoEjecuciones,
     PuertoOrigenes,
+    ResumenOrigen,
+    SaludOrigen,
     buscar_nodo,
     camino_hasta,
+    detalle_error_seguro,
     validar_filtro_ejecucion,
 )
 from ingesta.config import resolver_idioma
@@ -54,6 +59,44 @@ def _nombre_de_origen(origenes: PuertoOrigenes, origen_id: str) -> str:
         if origen.id == origen_id:
             return origen.nombre
     raise KeyError(origen_id)
+
+
+@dataclass(frozen=True)
+class _VistaOrigen:
+    """La fila del listado de orígenes lista para presentar (B57, criterio 1).
+
+    Une el `ResumenOrigen` del catálogo con su `SaludOrigen` (B53) y lleva el
+    ``detalle_error`` ya saneado por la capa de catálogo: la plantilla no decide nada
+    y ningún secreto de la evidencia persistida puede colarse en el HTML. ``estado``
+    es uno de `ESTADOS_SALUD` (los seis estados de la salud, ``retrasado`` incluido).
+    """
+
+    id: str
+    nombre: str
+    tipo: str
+    destino_tipo: str
+    estado: str
+    iniciada: datetime | None
+    resultado: str | None
+    detalle_error: str | None  # ya sin credenciales, query ni fragmento de sus URLs
+    frecuencia: str | None
+    cadencia_segundos: int | None
+
+
+def _vista_de_origen(origen: ResumenOrigen, salud: SaludOrigen) -> _VistaOrigen:
+    """La fila del origen: identidad del `ResumenOrigen` y salud de B53 ya saneada."""
+    return _VistaOrigen(
+        id=origen.id,
+        nombre=origen.nombre,
+        tipo=origen.tipo,
+        destino_tipo=origen.destino_tipo,
+        estado=salud.estado,
+        iniciada=salud.iniciada,
+        resultado=salud.resultado,
+        detalle_error=detalle_error_seguro(salud.detalle_error),
+        frecuencia=salud.frecuencia,
+        cadencia_segundos=salud.cadencia_segundos,
+    )
 
 
 def crear_app(
@@ -92,9 +135,10 @@ def crear_app(
     async def listar_origenes(
         request: Request, idioma: str | None = None, carpeta: str | None = None
     ) -> HTMLResponse:
-        """La vista de orígenes (B16 criterio 3): la raíz y el árbol navegable siempre
-        visibles, y en la carpeta pedida (la raíz si no se indica) sus subcarpetas y
-        sus orígenes directos."""
+        """La vista de orígenes (B16 criterio 3; salud de B57 criterio 1): la raíz y el
+        árbol navegable siempre visibles, y en la carpeta pedida (la raíz si no se
+        indica) sus subcarpetas y sus orígenes directos con la salud de B53 — última
+        ejecución, resultado, último error saneado, frecuencia y cadencia."""
         contexto = contexto_base(request, idioma)
         try:
             arbol = carpetas.arbol()
@@ -103,12 +147,17 @@ def crear_app(
             return error_404(plantillas, request, contexto, contexto["idioma"])
         id_carpeta = carpeta_actual.id if carpeta_actual else None
         nodo_actual = buscar_nodo(arbol, id_carpeta) if id_carpeta else None
+        salud_por_origen = {s.origen_id: s for s in origenes.salud()}
         contexto.update(
             arbol=arbol,
             camino=camino_hasta(arbol, id_carpeta) if id_carpeta else (),
             id_carpeta_actual=id_carpeta,
             subcarpetas=nodo_actual.subcarpetas if nodo_actual else arbol,
-            origenes=[o for o in origenes.listar() if o.carpeta_id == id_carpeta],
+            origenes=[
+                _vista_de_origen(origen, salud_por_origen[origen.id])
+                for origen in origenes.listar()
+                if origen.carpeta_id == id_carpeta
+            ],
         )
         return plantillas.TemplateResponse(request, "origenes_lista.html", contexto)
 

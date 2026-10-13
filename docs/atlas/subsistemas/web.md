@@ -3,25 +3,28 @@
 ID: SUB-web
 RUTA: src/ingesta/web/
 ESTADO: produccion
-RESPONSABILIDAD: interfaz web local mínima (B23): registrar orígenes manualmente, lanzar su primera ingesta sin bloquear la interfaz, listar los orígenes con destino y estado, consultar desde B24 el historial de ejecuciones de cada origen (listado con filtro y detalle) y organizar desde B16 los orígenes en carpetas y subcarpetas, en español e inglés
+RESPONSABILIDAD: interfaz web local mínima (B23): registrar orígenes manualmente, lanzar su primera ingesta sin bloquear la interfaz, listar los orígenes con destino, estado y — desde B57 — su salud persistida de B53 (última ejecución, resultado, último error saneado, frecuencia y cadencia), consultar desde B24 el historial de ejecuciones de cada origen (listado con filtro y detalle) y organizar desde B16 los orígenes en carpetas y subcarpetas, en español e inglés
 DEPENDE-DE: catalogo (INTF-catalogo-origenes: `PuertoOrigenes`; INTF-catalogo-ejecuciones: `PuertoEjecuciones`; INTF-catalogo-carpetas: `PuertoCarpetas`, B16), nucleo (INTF-nucleo-despacho: `PuertoDespacho`), config (API-config-i18n), DEP-fastapi, DEP-jinja2
 USADO-POR: ingesta.composicion (raíz de composición fuera de este subsistema: monta `RepositorioOrigenes`/`RepositorioEjecuciones`/`RepositorioCarpetas`/`Despachador`/`Programador` reales y llama a `crear_app`)
 PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_web_carpetas.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py (P10), tests/e2e/test_carpetas.py (B16), tests/unit/test_i18n.py (P05), tests/unit/test_importacion_web.py (sonda de importación)
 DOCS: definicion-tecnica.md §Arquitectura e Interfaz MVP, D4, D7, D11, NFR2, NFR3, NFR7, tarjetas B23, B24 y B16
 RIESGO: medio
-VERIFICADO: 2026-09-28
+VERIFICADO: 2026-10-13
 
 ## Objetivo y límites
 
 FastAPI + Jinja2, sin JavaScript ni build de frontend (D4). Expone exactamente cinco rutas:
 
-- `GET /origenes`: la vista de orígenes (B16): la raíz y el árbol de carpetas navegable
-  siempre visibles, camino de navegación (breadcrumb), y en la carpeta pedida
-  (`?carpeta=`; la raíz si falta) sus subcarpetas y sus orígenes directos con tipo,
-  destino, estado derivado (`nunca_ejecutado` / `ok` / `ok_con_cambios` / `error` /
-  `pausado`) y enlace a su historial; un catálogo vacío no es un error. Formularios para
-  crear subcarpeta aquí, renombrar, mover (a cualquier carpeta o a la raíz) y enlazar a
-  la confirmación de eliminación de cada subcarpeta, y para mover cada origen.
+- `GET /origenes`: la vista de orígenes (B16; salud desde B57): la raíz y el árbol de
+  carpetas navegable siempre visibles, camino de navegación (breadcrumb), y en la
+  carpeta pedida (`?carpeta=`; la raíz si falta) sus subcarpetas y sus orígenes directos
+  con tipo, destino, el estado de salud (`nunca_ejecutado` / `ok` / `ok_con_cambios` /
+  `error` / `pausado` / `retrasado`, B53), inicio y resultado de la última ejecución
+  completada, último error saneado (`catalogo.detalle_error_seguro`), frecuencia y
+  cadencia esperada, y enlace a su historial; un catálogo vacío no es un error.
+  Formularios para crear subcarpeta aquí, renombrar, mover (a cualquier carpeta o a la
+  raíz) y enlazar a la confirmación de eliminación de cada subcarpeta, y para mover
+  cada origen.
 - `GET /origenes/nuevo`: formulario de alta manual.
 - `POST /origenes`: valida y da de alta el origen por `PuertoOrigenes.dar_de_alta`; ante un
   error de validación (tipo desconocido, JSON inválido, destino csv sin carpeta, campos
@@ -115,9 +118,19 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
   (`test_web.py::test_idioma_por_defecto_es_espanol_y_se_puede_pedir_ingles`,
   `::test_idioma_desconocido_cae_al_por_defecto`).
 - **El listado no guarda estado en memoria:** cada `GET /origenes` vuelve a llamar a
-  `PuertoOrigenes.listar()`, que lee el catálogo persistido; dos instancias del puerto
+  `PuertoOrigenes.listar()` y, desde B57, a `PuertoOrigenes.salud()` (INTF-catalogo-origenes),
+  que leen el catálogo persistido; dos instancias del puerto
   sobre el mismo fichero ven lo mismo. CONFIRMADO POR PRUEBA
   (`test_web.py::test_el_listado_lee_siempre_el_catalogo_persistido_no_un_estado_en_memoria`).
+- **El último error solo se presenta saneado (B57):** el `detalle_error` de la salud
+  pasa por `catalogo.detalle_error_seguro` antes de renderizar — ninguna URL del
+  mensaje conserva usuario/contraseña, query ni fragmento (un token de `json_api` no
+  aparece en el HTML de ningún idioma) — y la evidencia persistida queda intacta; la
+  categoría estructural la trae el DTO solo por el prefijo exacto del
+  CONTRACT-error-estructura. CONFIRMADO POR PRUEBA
+  (`test_web.py::test_el_listado_sanea_el_ultimo_error_y_consulta_el_historial_real`,
+  `::test_el_error_estructural_se_presenta_por_el_prefijo_exacto`,
+  `tests/e2e/test_historial.py` P17).
 - **El historial solo consulta por el puerto (B24):** las rutas de ejecuciones no tocan
   `almacenamiento` ni SQL; consumen `PuertoEjecuciones` (INYECTADO en `crear_app`), cuyos
   DTO congelados traen exactamente lo que B20 escribió. El filtro se valida contra el

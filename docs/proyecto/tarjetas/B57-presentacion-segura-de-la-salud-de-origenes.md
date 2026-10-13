@@ -1,17 +1,17 @@
 # B57 — Presentación segura de la salud de orígenes
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 55
 CUBRE: CE2, NFR2, NFR7, R1, R8
 PRUEBAS: P17, P10
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-10-13
-INICIO: —
+INICIO: 2026-10-13
 CIERRE: —
-RAMA: —
+RAMA: feat/B57-presentacion-salud
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -64,9 +64,36 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: la vista de orígenes (`GET /origenes`) presenta la salud persistida de B53:
+  estado con los seis de `ESTADOS_SALUD` (`retrasado` incluido), inicio y resultado de
+  la última ejecución completada — una abierta no sustituye la evidencia y la ausencia
+  de ejecuciones nunca se muestra como éxito —, último error, frecuencia configurada,
+  cadencia esperada y el enlace al historial real de B24; columnas y `estado_retrasado`
+  en los catálogos i18n es/en (`Overdue` en inglés), sin texto en duro (NFR2).
+- Añadido: `catalogo.detalle_error_seguro` (criterio 1): saneado de presentación que
+  elimina usuario/contraseña y query/fragmento de toda URL incrustada en
+  `detalle_error` (p. ej. un error realista de `json_api` con `?token=secreto`) sin
+  modificar la evidencia persistida; la prueba demuestra que ni `token` ni `secreto`
+  aparecen en el HTML de ningún idioma, la causa sigue legible y el enlace al historial
+  permanece.
+- Corregido: `cadencia_segundos` acepta solo la forma decimal canónica del programador
+  (`entero_positivo`/`_DECIMAL`): `+60`, `" 60"`, `6_0` y dígitos Unicode (`٦٠`)
+  devuelven `None` (añadidos al `parametrize`) y `60` sigue derivando 60 segundos
+  (hallazgo 2 de la revisión de B53).
+- Cambiado: `PuertoOrigenes` declara `salud() -> list[SaludOrigen]`, que
+  `RepositorioOrigenes` ya implementaba; INTERFACES §INTF-catalogo-origenes la
+  documenta como parte del protocolo y una prueba de conformidad estructural (más el
+  `isinstance` con la implementación real) evita que vuelvan a divergir (hallazgo 3 de
+  la revisión de B53). Nombres de prueba alineados con el glosario: «derivable» y
+  «pausado»; no quedan los antiguos (hallazgo 4).
+- Impacto en comportamiento: el estado del listado pasa a ser el de salud (un origen
+  activo vencido se ve `Retrasado`); las BD necesitan `umbral_retraso_segundos`
+  sembrado — la composición lo siembra al arrancar (NFR6) — y sin él la vista falla
+  nombrando la clave, como `salud()`. P17 (e2e, reloj controlado y reinicio) cubre
+  fallo HTTP, fallo estructural solo por el prefijo exacto, entrada vacía no
+  estructural, retraso/misfire, recuperación, pausa y reinicio; P10 sigue en verde.
+- Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/web.md ·
+  INTERFACES INTF-catalogo-origenes y API-web-rutas-origenes · CONTRATOS ninguno
 
 ## Notas
 
@@ -74,3 +101,19 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 
 - 2026-10-13 · Creada por decisión del PO al aceptar el corte de B53. Permanece en Backlog y pasará a Listo cuando B53 esté Hecha.
 - 2026-10-13 · DoR revisada contra B53 fusionada: dependencia satisfecha y código, pruebas e interfaces localizados. Incorporados los hallazgos 2–4 de la revisión de B53. El alcance sigue cabiendo, con margen ajustado, en una sesión de GLM 5.3 Flash de hasta 45 min: las tres correcciones son locales (`origenes.py`, protocolo/atlas y nombres/parametrize) y se ejecutan junto a la presentación ya acotada. Pasa a Listo; B54 permanece en Backlog.
+- 2026-10-13 · Implementado en `feat/B57-presentacion-salud` (`make verificar test` en
+  verde: 1072 pruebas). Decisiones propias del Desarrollador a revisar: (1) el estado
+  del listado pasa a ser el de salud (`SaludOrigen.estado`, seis estados) porque el
+  criterio 1 exige presentar `retrasado`, que `ResumenOrigen.estado` no puede dar;
+  `calcular_estado_origen` queda intacto en catálogo. (2) El saneado vive en
+  `catalogo.detalle_error_seguro` y no en `web`: así ningún consumidor presenta un
+  secreto; el detalle de la página de ejecución de B24 sigue mostrándose tal cual
+  (regla local de B24, no-objetivo de esta tarjeta). (3) El listado llama a `salud()`
+  en cada petición y la BD sin la clave falla nombrándola (NFR6): los fixtures que
+  renderizan `/origenes` siembran `umbral_retraso_segundos` como hace la composición,
+  y `test_salud_sin_la_clave_umbral_falla_nominandola` monta ahora su propia BD sin
+  sembrar. (4) `SaludOrigen` se movió encima del Protocol para poder anotar el retorno
+  de `salud()` sin `from __future__`. (5) Traducción elegida para `retrasado`:
+  «Overdue» (el glosario no fijaba una en inglés). Fricción: el sandbox bloqueó
+  `make tablero` y `ruff format` directos; el formato se aplicó a mano según lo que
+  pide el formateador y el tablero queda para el Asistente del PO.

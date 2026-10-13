@@ -7,15 +7,15 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (1/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B57](tarjetas/B57-presentacion-segura-de-la-salud-de-origenes.md) | Presentación segura de la salud de orígenes | funcionalidad | F02 | CE2, NFR2, NFR7, R1, R8 | P17, P10 | — | 2026-10-13 | — | — |  |
+| [B57](tarjetas/B57-presentacion-segura-de-la-salud-de-origenes.md) | Presentación segura de la salud de orígenes | funcionalidad | F02 | CE2, NFR2, NFR7, R1, R8 | P17, P10 | GLM 5.3 Flash | 2026-10-13 | 2026-10-13 | — |  |
+
+## Listo (0/5)
+
+—
 
 ## Backlog (19)
 

@@ -13,6 +13,7 @@ from ingesta.catalogo import (
     cadencia_segundos,
     calcular_estado_origen,
     calcular_salud,
+    detalle_error_seguro,
     es_error_estructural,
     validar_configuracion_extraccion,
 )
@@ -220,7 +221,7 @@ def test_salud_retrasada_gana_al_resultado_obsoleto_y_lo_conserva():
     assert salud.error_estructural is True
 
 
-def test_paused_gana_al_retraso_y_no_deriva_retraso():
+def test_pausado_gana_al_retraso_y_no_deriva_retraso():
     """Un origen con frecuencia e inactivo se ve pausado pase lo que pase (criterio 1 de B23)."""
     salud = _salud(
         programacion_activa=False,
@@ -247,8 +248,12 @@ def test_una_evidencia_sin_resultado_no_cuenta_como_completada():
     assert salud.referencia == T0  # sin completada, la base vuelve al alta
 
 
-@pytest.mark.parametrize("frecuencia", [None, "abc", "0", "-60", "600.5"])
-def test_sin_cadencia_derivabla_no_hay_retraso_ni_estado_retrasado(frecuencia):
+@pytest.mark.parametrize(
+    "frecuencia", [None, "abc", "0", "-60", "600.5", "+60", " 60", "6_0", "٦٠"]
+)
+def test_sin_cadencia_no_derivable_no_hay_retraso_ni_estado_retrasado(frecuencia):
+    """Solo la forma canónica del programador deriva cadencia (criterio 3 de B57); lo
+    que el programador no programaría tampoco se considera vencido aquí."""
     salud = _salud(
         programacion_activa=True,
         frecuencia=frecuencia,
@@ -263,10 +268,19 @@ def test_sin_cadencia_derivabla_no_hay_retraso_ni_estado_retrasado(frecuencia):
 
 
 def test_cadencia_segundos_traduce_la_forma_canonica():
+    assert cadencia_segundos("60") == 60
     assert cadencia_segundos("600") == 600
     assert cadencia_segundos("3600") == 3600
     assert cadencia_segundos(None) is None
     assert cadencia_segundos("1h") is None
+
+
+@pytest.mark.parametrize("frecuencia", ["+60", " 60", "6_0", "٦٠"], ids=str)
+def test_cadencia_segundos_rechaza_lo_no_canonico_igual_que_el_programador(frecuencia):
+    """Criterio 3 de B57: `int()` a pelo aceptaba estos casos que el programador
+    (entero_positivo/_DECIMAL) rechaza; la salud no deriva una cadencia que nadie
+    programaría (hallazgo 2 de la revisión de B53)."""
+    assert cadencia_segundos(frecuencia) is None
 
 
 def test_un_reloj_atrasado_no_da_retraso_negativo():
@@ -311,3 +325,55 @@ def test_la_salud_marca_lo_estructural_desde_el_detalle_persistido():
     assert salud.error_estructural is False
     salud = _salud(resultado="ok_con_cambios")
     assert salud.error_estructural is False
+
+
+# -- saneado de presentación del último error (B57, criterio 1) ---------------------------
+
+
+def test_el_detalle_sin_urls_se_presenta_tal_cual():
+    """Sin URL no hay nada que sane: la causa queda íntegra, también la estructural."""
+    detalle = "ErrorEstructura: el selector no resolvió ninguna <table>"
+    assert detalle_error_seguro(detalle) == detalle
+    assert detalle_error_seguro(None) is None
+
+
+def test_el_saneado_quita_credenciales_query_y_fragmento_de_la_url_incrustada():
+    """Criterio 1 de B57: toda URL del mensaje —incrustada o no— pierde
+    usuario/contraseña, query y fragmento, y el resto del mensaje queda legible."""
+    detalle = (
+        "ErrorHttp: la API respondió 500 para "
+        "https://usuario:secreta@datos.ejemplo.es/api/indicadores?token=secreto&pagina=2#fallo"
+    )
+    assert detalle_error_seguro(detalle) == (
+        "ErrorHttp: la API respondió 500 para https://datos.ejemplo.es/api/indicadores"
+    )
+
+
+def test_el_saneado_conserva_la_url_ya_segura_y_el_puerto_de_la_autoridad():
+    """Una URL sin credenciales, query ni fragmento se presenta idéntica; con puerto,
+    se conserva junto al host."""
+    assert detalle_error_seguro("fallo pidiendo https://datos.ejemplo.es/api") == (
+        "fallo pidiendo https://datos.ejemplo.es/api"
+    )
+    assert detalle_error_seguro("timeout pidiendo https://datos.ejemplo.es:8443/v1: timeout") == (
+        "timeout pidiendo https://datos.ejemplo.es:8443/v1: timeout"
+    )
+
+
+def test_el_saneado_trata_todas_las_urls_del_mensaje():
+    detalle = (
+        "reenvío de https://usuario:secreta@datos.ejemplo.es/a?token=secreto hacia "
+        "https://otro.ejemplo.es/b#ancla"
+    )
+    assert detalle_error_seguro(detalle) == (
+        "reenvío de https://datos.ejemplo.es/a hacia https://otro.ejemplo.es/b"
+    )
+
+
+def test_el_saneado_no_explica_la_causa_en_ningun_idioma_solo_quita_lo_sensible():
+    """La causa legible se conserva tal cual se persistió (los mensajes de `fuentes` son
+    técnicos): el idioma lo pone el catálogo i18n alrededor, no el saneado."""
+    detalle = "timeout pidiendo https://usuario:secreta@datos.ejemplo.es/x: se agotó la espera"
+    assert detalle_error_seguro(detalle) == (
+        "timeout pidiendo https://datos.ejemplo.es/x: se agotó la espera"
+    )

@@ -3,9 +3,11 @@
 # implementa sobre `Repositorio`; `web` solo conoce este módulo.
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol, runtime_checkable
+from urllib.parse import urlsplit, urlunsplit
 
 # Conectores realmente disponibles para el alta manual (subconjunto de
 # almacenamiento.modelos.TIPOS_FUENTE): "socrata" aún no tiene conector (queda para su
@@ -30,6 +32,17 @@ ESTADOS_SALUD = (*ESTADOS_ORIGEN, "retrasado")
 # tabla que conserva la cabecera y pierde las filas cierra en «entrada vacía: ...»
 # (error genérico) y NO recibe esta categoría.
 PREFIJO_ERROR_ESTRUCTURA = "ErrorEstructura:"
+
+# La misma forma decimal canónica que el programador (`entero_positivo`/`_DECIMAL` de
+# `config.limites`): texto ASCII de dígitos, sin signo, espacios, separadores ni
+# dígitos de otra escritura. Se replica aquí a propósito: `catalogo` no importa `config`
+# ni nada fuera de la stdlib (criterio 3 de B57).
+_DECIMAL = re.compile(r"[0-9]+")
+
+# Una URL http(s) dentro del texto: desde el esquema hasta el primer espacio, ángulo o
+# comilla. Los mensajes que `fuentes` hace persistir intercalan la URL sin escapar
+# (p. ej. «la API respondió 500 para https://…?token=…»).
+_URL_EN_TEXTO = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 
 _ESTADOS_POR_RESULTADO = {
     "ok_sin_cambios": "ok",
@@ -98,19 +111,50 @@ class ResumenOrigen:
     carpeta_id: str | None = None
 
 
+@dataclass(frozen=True)
+class SaludOrigen:
+    """La salud persistida de un origen, lista para presentar (B53); nada de filas SQL.
+
+    ``iniciada``/``terminada``/``resultado``/``detalle_error`` son exactamente la última
+    ejecución COMPLETADA (una abierta no sustituye ni completa la evidencia); sin
+    completadas, todo ello es ``None`` y la ausencia de ejecuciones nunca equivale a
+    éxito. ``referencia`` es la base del retraso (el inicio de esa ejecución, o
+    ``creado_en`` si nunca se ejecutó); ``retraso_segundos``, los segundos que la
+    evidencia lleva sin renovarse al reloj de la consulta (solo con programación activa
+    y cadencia derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural``
+    sale del prefijo exacto del contrato de F02; al presentar, ``detalle_error`` se pasa
+    por `detalle_error_seguro` (B57) y la evidencia queda intacta.
+    """
+
+    origen_id: str
+    estado: str
+    frecuencia: str | None
+    cadencia_segundos: int | None
+    referencia: datetime | None
+    iniciada: datetime | None
+    terminada: datetime | None
+    resultado: str | None
+    detalle_error: str | None
+    error_estructural: bool
+    retraso_segundos: int | None
+
+
 @runtime_checkable
 class PuertoOrigenes(Protocol):
-    """Lo que `web` consume para listar y dar de alta orígenes (INTF-catalogo-origenes).
+    """Lo que `web` consume para listar, dar de alta y medir la salud de orígenes
+    (INTF-catalogo-origenes).
 
     `almacenamiento` lo implementa sobre `Repositorio`: cada alta válida confirma el
     origen (y, si hace falta, un destino csv nuevo o reutilizado) en una operación del
-    catálogo; el listado vuelve a leerlo siempre del catálogo persistido, nunca de un
-    estado en memoria de la sesión (criterio 7 de B23).
+    catálogo; el listado y la salud vuelven a leerlo siempre del catálogo persistido,
+    nunca de un estado en memoria de la sesión (criterio 7 de B23).
     """
 
     def listar(self) -> list[ResumenOrigen]: ...
 
     def dar_de_alta(self, solicitud: SolicitudAltaOrigen) -> ResumenOrigen: ...
+
+    def salud(self) -> list[SaludOrigen]: ...
 
 
 def validar_configuracion_extraccion(texto: str) -> dict:
@@ -168,44 +212,41 @@ def es_error_estructural(detalle_error: str | None) -> bool:
 def cadencia_segundos(frecuencia: str | None) -> int | None:
     """La frecuencia configurada como segundos, o ``None`` si no hay cadencia derivable.
 
-    La forma persistida es la canónica (`frecuencia_canonica`: texto decimal de segundos
-    enteros); una frecuencia ausente, no positiva o no canónica no permite esperar nada
-    de un origen y aquí no explota: la reconciliación del programador ya la descarta.
+    La forma persistida es la canónica (`frecuencia_canonica`: texto decimal ASCII de
+    segundos enteros, la misma de `entero_positivo`/`_DECIMAL` que valida el
+    programador); una frecuencia ausente, no positiva o no canónica — ``+60``, `` 60``,
+    ``6_0``, ``٦٠`` — no permite esperar nada de un origen y aquí no explota: la
+    reconciliación del programador ya la descarta (criterio 3 de B57).
     """
-    if frecuencia is None:
+    if frecuencia is None or not _DECIMAL.fullmatch(frecuencia):
         return None
-    try:
-        intervalo = int(frecuencia)
-    except ValueError:
-        return None
+    intervalo = int(frecuencia)
     return intervalo if intervalo > 0 else None
 
 
-@dataclass(frozen=True)
-class SaludOrigen:
-    """La salud persistida de un origen, lista para presentar (B53); nada de filas SQL.
+def detalle_error_seguro(detalle_error: str | None) -> str | None:
+    """El detalle listo para PRESENTAR (B57): URLs sin credenciales, query ni fragmento.
 
-    ``iniciada``/``terminada``/``resultado``/``detalle_error`` son exactamente la última
-    ejecución COMPLETADA (una abierta no sustituye ni completa la evidencia); sin
-    completadas, todo ello es ``None`` y la ausencia de ejecuciones nunca equivale a
-    éxito. ``referencia`` es la base del retraso (el inicio de esa ejecución, o
-    ``creado_en`` si nunca se ejecutó); ``retraso_segundos``, los segundos que la
-    evidencia lleva sin renovarse al reloj de la consulta (solo con programación activa
-    y cadencia derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural``
-    sale del prefijo exacto del contrato de F02; saneado y presentación quedan en B57.
+    La evidencia persistida no se toca (el detalle histórico de B24 y el contrato
+    CONTRACT-error-estructura quedan intactos): este saneado es solo de presentación y
+    vive en `catalogo` para que ni `web` ni nadie cuelgue un secreto por descuido. De
+    cada URL, incrustada o no en el mensaje, se conservan esquema, host y ruta y se
+    eliminan usuario/contraseña, query y fragmento —
+    ``https://u:p@datos.ejemplo.es/a?token=s#x`` queda en ``https://datos.ejemplo.es/a``
+    — con lo que la causa del mensaje sigue siendo legible en cualquier idioma.
     """
+    if detalle_error is None:
+        return None
 
-    origen_id: str
-    estado: str
-    frecuencia: str | None
-    cadencia_segundos: int | None
-    referencia: datetime | None
-    iniciada: datetime | None
-    terminada: datetime | None
-    resultado: str | None
-    detalle_error: str | None
-    error_estructural: bool
-    retraso_segundos: int | None
+    def _saneada(coincidencia: re.Match[str]) -> str:
+        partes = urlsplit(coincidencia.group(0))
+        try:
+            puerto = f":{partes.port}" if partes.port else ""
+        except ValueError:  # puerto mal formado en el texto: se presenta sin él
+            puerto = ""
+        return urlunsplit((partes.scheme, (partes.hostname or "") + puerto, partes.path, "", ""))
+
+    return _URL_EN_TEXTO.sub(_saneada, detalle_error)
 
 
 def calcular_salud(
