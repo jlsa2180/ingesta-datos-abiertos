@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B53** — Monitor persistente de salud de orígenes · prioridad 50
+- **B57** — Presentación segura de la salud de orígenes · prioridad 55
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -27,19 +27,20 @@
 - **B51** — Política común de reintentos acotados
 - **B52** — Detectar cambios estructurales en tablas HTML
 - **B56** — Integrar reintentos en conectores y núcleo
+- **B53** — Monitor persistente de salud de orígenes
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F02 (trabajo / tiempo) | 50 % / 24 % |
-| Semáforo (SPI) | 🟢 2.05 |
-| Fin previsto → previsión | 2026-11-13 → 2026-10-17 (-27 d) |
+| Avance F02 (trabajo / tiempo) | 60 % / 24 % |
+| Semáforo (SPI) | 🟢 2.46 |
+| Fin previsto → previsión | 2026-11-13 → 2026-10-16 (-28 d) |
 | Throughput (media 4 sem.) | 8.0 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 50 % |
-| Retrabajo (tarjetas con >1 ronda) | 44 % |
+| Retrabajo (tarjetas con >1 ronda) | 43 % |
 | Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 7 (4) |
 
@@ -53,7 +54,7 @@
 - ⚠️ diario 2026-09-28: día abierto sin `make fin-dia`
 - ⚠️ diario 2026-10-03: día abierto sin `make fin-dia`
 - ⚠️ rama test/B37-p11-fuentes-reales: 10 días sin integrar (máx. 2); parte la tarjeta o intégrala
-- ⚠️ 51 ramas locales ya integradas en main ocupan sitio: `make ramas` las lista, `make ramas LIMPIAR=1` las borra (solo las integradas)
+- ⚠️ 54 ramas locales ya integradas en main ocupan sitio: `make ramas` las lista, `make ramas LIMPIAR=1` las borra (solo las integradas)
 
 ## Siguientes IDs libres
 
