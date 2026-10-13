@@ -1,11 +1,11 @@
 # B53 — Monitor persistente de salud de orígenes
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 50
 CUBRE: CE2, NFR7, R1, R8
-PRUEBAS: P17, P10
+PRUEBAS: —
 RESPONSABLE: Desarrollador
 MODELO: —
 CREADA: 2026-10-03
@@ -31,16 +31,15 @@ VERSION: la rellena `make release`
 
 ## Brief
 
-- **Objetivo:** Mostrar una salud fiable por origen, incluidos fallos y ejecuciones programadas omitidas, a partir de evidencia persistida.
-- **Contexto:** depende de la nota B14, de la categoría de estructura de B52 y de las categorías seguras de error de B56. SUB-nucleo §CHANGE-MAP «Cambiar la sincronización o el disparo de trabajos»; SUB-catalogo §`calcular_estado_origen`; SUB-almacenamiento §CHANGE-MAP de consultas/migraciones; SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente»; API-nucleo-programador, INTF-catalogo-origenes, INTF-catalogo-ejecuciones y CONTRACT-programacion-persistente. `definicion-tecnica.md` §Modelo de datos (`estado_salud`, `ultimo_error`); R8 exige distinguir un anfitrión dormido de una fuente sana.
-- **Ficheros:** `src/ingesta/catalogo/origenes.py` y puerto de salud si procede, `src/ingesta/almacenamiento/{repositorio,migraciones}.py` solo si falta evidencia persistida, `src/ingesta/nucleo/programador.py`, `src/ingesta/web/{app.py,plantillas/origenes_lista.html}`, `src/ingesta/config/{limites.py,i18n/es.py,i18n/en.py}`, `src/ingesta/composicion.py`, pruebas unitarias/integración/e2e de catálogo, programación y web; atlas afectado.
+- **Objetivo:** Proveer un núcleo de salud fiable y persistente por origen, capaz de distinguir fallos y ejecuciones programadas omitidas sin depender de la web, memoria ni logs.
+- **Contexto:** depende de B14, B52 y B56, ya Hechas. SUB-catalogo §`calcular_estado_origen` y su CHANGE-MAP «Cambiar la derivación del estado de un origen»; SUB-almacenamiento §CHANGE-MAP de consultas (no de migraciones para este alcance); SUB-nucleo §programación; INTF-catalogo-origenes, API-almacenamiento-repositorio, API-nucleo-programador y CONTRACT-programacion-persistente. El código actual ya persiste `origen.creado_en`, `programacion_activa` y `frecuencia`; cada ejecución conserva inicio, fin, resultado y `detalle_error`; `job_programado` conserva la próxima ejecución. `RepositorioOrigenes` solo expone hoy el estado resumido de la última ejecución completada. Falta un DTO de salud y derivar/exponer última ejecución completada, cadencia y retraso. `definicion-tecnica.md` §Modelo de datos (`estado_salud`, `ultimo_error`) y R8 exigen distinguir un anfitrión dormido de una fuente sana. La presentación y el saneado del error quedan en B57, dependiente de esta tarjeta.
+- **Ficheros:** `src/ingesta/catalogo/{origenes,__init__}.py`; `src/ingesta/almacenamiento/{puerto_origenes,repositorio}.py` solo para ampliar consultas sobre evidencia existente (**sin migración prevista**); `src/ingesta/config/{limites,__init__}.py`; `src/ingesta/composicion.py` solo si el puerto necesita reloj/configuración inyectados; pruebas `tests/unit/{test_catalogo_origenes,test_configuracion}.py` y la cobertura de integración de `RepositorioOrigenes` en `tests/integracion/test_web.py`; atlas afectado. `nucleo/programador.py` se inspecciona para respetar su contrato, pero no se modifica salvo que una prueba demuestre que la evidencia persistida es insuficiente; en ese caso, detener y consultar antes de añadir migración.
 - **Criterios de aceptación:**
-  1. La vista de orígenes indica última ejecución, resultado, último error y cadencia esperada de cada origen activo. Distingue `nunca_ejecutado`, saludable, fallo, pausado y retraso de ejecución, sin convertir una ausencia de ejecuciones en éxito.
-  2. Un ciclo omitido o retrasado más allá de un umbral configurable queda visible tras reiniciar la aplicación; la lectura no depende de memoria ni logs. El umbral viene de `Configuracion` (NFR6), y la comprobación usa reloj inyectable.
-  3. Un fallo estructural de B52 se distingue de un fallo HTTP o de configuración; el error mostrado es seguro, legible en español e inglés y enlaza al historial real, sin inventar resultados de ejecuciones abiertas.
-  4. P17 cubre fallo, retraso/misfire, recuperación, pausa y reinicio; P10 sigue en verde.
-- **No-objetivos:** no publicar ni enviar alertas (B54), no reprogramar automáticamente un origen fallido ni convertir la web básica en el panel avanzado de F04.
-- **Cómo probar:** pruebas del puerto de salud, `uv run pytest tests/unit/test_programador.py tests/integracion/test_programador_persistente.py tests/e2e/test_historial.py tests/integracion/test_web.py tests/unit/test_i18n.py`; `make verificar test`.
+  1. Un DTO inmutable de salud expone la evidencia necesaria para presentar inicio y resultado de la última ejecución completada, último error, frecuencia configurada y cadencia esperada. El cálculo puro distingue `nunca_ejecutado`, `ok`, `ok_con_cambios`, `error`, `pausado` y `retrasado`; una ejecución abierta no sustituye ni completa la última evidencia y la ausencia de ejecuciones nunca equivale a éxito.
+  2. Se adopta D1 de `estudio-changedetection.md` §6: para un origen activo, el retraso se deriva con reloj inyectable de la evidencia persistida (última ejecución completada; `creado_en` si nunca se ejecutó), la frecuencia del origen y una clave nueva `umbral_retraso_segundos` de `Configuracion`. Es distinta de `misfire_gracia_segundos`, que solo gobierna el margen del disparo de APScheduler. El estado se reproduce tras cerrar y reabrir la aplicación, sin memoria ni logs y sin migración nueva; si la evidencia actual no basta, la implementación se detiene y solicita al PO una tarjeta de migración.
+  3. Se adopta como contrato de F02 el prefijo exacto `ErrorEstructura:` al inicio de `detalle_error`, generado por `_cerrar_en_error` a partir de `ErrorEstructura`; B53 y B54 lo consumen con `startswith("ErrorEstructura:")`, nunca por subcadenas. Renombrar la clase o cambiar ese formato exige actualizar el contrato y sus consumidores. Una tabla que conserva la cabecera y pierde todas las filas **no** cuenta como cambio de estructura: conserva el error genérico de entrada vacía y no recibe esa categoría.
+- **No-objetivos:** no presentar la salud ni sanear `detalle_error` (B57); no publicar ni enviar alertas (B54); no resolver D2/D3 ni las preguntas 1-3 y 5-6 de B14, que pertenecen al modelo/canal de avisos de B54; no reprogramar automáticamente un origen fallido; no guardar una columna de categoría ni modificar el detalle histórico persistido.
+- **Cómo probar:** `uv run pytest tests/unit/test_catalogo_origenes.py tests/unit/test_configuracion.py tests/integracion/test_web.py`; `make verificar test`.
 
 ## Revisión
 
@@ -73,3 +72,6 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 
 - 2026-10-03 · En Backlog hasta cerrar B14 y concretar su decisión sobre monitor. Prioridad propuesta, pendiente del PO.
 - 2026-10-12 · El corte de B51 añade B56 como dependencia para disponer de categorías seguras de error antes de construir la salud persistente.
+- 2026-10-13 · Contraste con `main`: no se prevé migración. Ya existen la programación y fecha de alta del origen, el historial de ejecuciones con error y el trabajo con próxima ejecución; falta el DTO/cálculo de salud, el umbral, el saneado y la presentación. Decisiones incorporadas: D1 se adopta con clave propia; `ErrorEstructura:` es señal contractual por prefijo exacto; una tabla sin filas no es rotura estructural; la URL/query se sanea al presentar, con prueba de token. D2/D3 y las preguntas de avisos quedan para B54.
+- 2026-10-13 · **Estimación:** el alcance cruza catálogo, almacenamiento, configuración, web/i18n, composición, atlas y P17; no cabe con margen en una sesión de Desarrollador GLM 5.3 Flash de 45 min. Se deja en Backlog para que el PO decida este corte: (1) conservar B53 para el núcleo de salud —DTO y cálculo puro, clave `umbral_retraso_segundos`, ampliación de `RepositorioOrigenes` sobre datos existentes, reloj/configuración inyectados y pruebas unitarias/integración, sin web—; (2) crear con el siguiente ID de `make ids` una tarjeta dependiente de B53 para presentación segura —saneado de URL/query, web, i18n es/en, composición y P17 e2e/reinicio—. La primera tocaría `catalogo/origenes.py`, `almacenamiento/puerto_origenes.py`, `config/{limites,__init__}.py`, composición solo para inyección y sus pruebas; la segunda, `catalogo/ejecuciones.py` si aloja el saneado, `web/{app.py,plantillas/origenes_lista.html}`, i18n, composición y pruebas web/e2e. Ambas actualizan atlas; la segunda depende de la primera y B54 depende de ambas.
+- 2026-10-13 · El PO acepta el corte propuesto: B53 queda como núcleo de salud sin web, pasa a Listo y B57 recoge la presentación segura.

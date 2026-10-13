@@ -32,7 +32,7 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Avisar una vez de cada fallo o retraso relevante de un origen y de su recuperación, con evidencia consultable sin leer logs.
-- **Contexto:** depende de B14 (canal recomendado) y B53 (salud). SUB-nucleo §CHANGE-MAP de estados y programación; SUB-catalogo §`calcular_estado_origen`; SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente»; SUB-almacenamiento §CHANGE-MAP de migraciones; CONTRACT-programacion-persistente y CONTRACT-sin-texto-claro-ni-telemetria. CE2 requiere alerta si falla; NFR5 prohíbe envío de datos por defecto.
+- **Contexto:** depende de B14 (canal recomendado), B53 (núcleo de salud) y B57 (presentación segura). SUB-nucleo §CHANGE-MAP de estados y programación; SUB-catalogo §`calcular_estado_origen`; SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente»; SUB-almacenamiento §CHANGE-MAP de migraciones; CONTRACT-programacion-persistente y CONTRACT-sin-texto-claro-ni-telemetria. CE2 requiere alerta si falla; NFR5 prohíbe envío de datos por defecto.
 - **Ficheros:** nuevo puerto/evento de avisos en `src/ingesta/catalogo/` o `src/ingesta/nucleo/`, implementación persistente en `src/ingesta/almacenamiento/`, disparo en `src/ingesta/nucleo/{ejecutor,programador}.py`, presentación en `src/ingesta/web/`, textos en `src/ingesta/config/i18n/{es,en}.py`, ensamblado en `src/ingesta/composicion.py`, pruebas de integración/e2e; atlas afectado. El canal concreto se fija al incorporar la conclusión de B14 al brief antes de pasar a Listo.
 - **Criterios de aceptación:**
   1. El primer fallo, la rotura estructural y el retraso de cadencia generan un aviso persistente por origen con categoría, hora y enlace a la evidencia; repetir el mismo estado no produce una avalancha. La recuperación genera un cierre o aviso de recuperación una sola vez.
@@ -72,3 +72,4 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-10-03 · En Backlog hasta incorporar la nota B14 y completar B53. Prioridad propuesta, pendiente del PO.
+- 2026-10-13 · El corte de salud añade B57 como dependencia para reutilizar la presentación saneada antes de construir los avisos.
