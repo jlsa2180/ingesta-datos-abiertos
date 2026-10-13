@@ -121,6 +121,34 @@ Veredicto: CAMBIOS (solo por el hallazgo 1; 2 y 3 conviene resolverlos en la mis
   minutos; 4-6 pueden quedar como notas a decisión del PO)
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude Sonnet 5.5   Modo: ligera   Commit/rama revisada: 51c9c7f (sobre 43203df)
+Verificación: make verificar test → verde (990 passed; ATLAS OK con el mismo aviso de archivo.py 437 líneas,
+  ya señalado en la ronda 1; seguimiento 0 errores; gitleaks sin secretos).
+Hallazgos de la ronda 1 revisados:
+  1. RESUELTO. `git diff main...HEAD` sobre tests/integracion/test_tabla_html.py son solo adiciones
+     (import de PoliticaReintentos + bloque B56). La cola (chunks sin Content-Length fiable y "límite justo")
+     vuelve a test_el_limite_por_content_length_y_por_chunks_cubre_robots_y_pagina; el bloque B56 queda
+     íntegro y la prueba de Retry-After termina en su propia aserción.
+  2. RESUELTO. `rg _esperar_turno docs/atlas` → sin resultados.
+  3. RESUELTO. `_segundos_validado` rechaza bool, no numéricos, ≤ 0, inf y nan con ErrorConfiguracion que
+     nombra la clave, y se ejecuta antes de calcular la serie (el bucle ya no puede ser infinito). 7 casos
+     unitarios (base 0/-0.5/inf/nan; tope 0/-1/inf) con match en el nombre de la clave.
+  6. RESUELTO. test_construir_app_arma_la_politica_con_los_valores_guardados siembra con un primer
+     construir_app, sube reintentos_default a 3 en la BD, reconstruye la app y da de alta contra un servidor
+     real que falla 3 veces con 503: exige 4 peticiones y ejecución ok_con_cambios. Con el valor sembrado (2)
+     acabaría en error, así que la prueba solo pasa si la política sale de Configuracion. Sin esperas
+     largas (base 0,01 y cortesía sin espera).
+  4 y 5: quedan como notas por decisión del PO (4 → tarjeta técnica con helper común en _reintentos.py,
+  junto al aviso de tamaño de archivo.py; 5 → B53 o tarjeta de seguridad).
+Criterios 1-5 de B56: sin regresión. El fix solo añade validación en el constructor de la política y pruebas;
+  los valores válidos de la composición se comportan igual y no se toca ejecutor.py ni la lógica de robots.
+Checklist de lineamientos: ✓ 1-8 en lo revisado (los puntos de la ronda 1 que motivaron hallazgo, 2/4/8, quedan
+  cerrados para h1 y h2; h4 sigue como nota).
+Hallazgos nuevos: Ninguno
+Veredicto: VISTO BUENO   (el Validador nunca escribe APROBADO: eso es del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
