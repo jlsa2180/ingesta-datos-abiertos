@@ -57,6 +57,66 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Opus 5.5   Modo: completa (seguridad: saneado NFR5/NFR2/NFR7/R1/R8)
+Commit/rama revisada: d43bd7d · feat/B57-presentacion-salud (git diff main...HEAD)
+Verificación: make verificar test → verde (1072 passed, cobertura 98 %, Seguimiento 0 errores /
+  5 avisos ajenos, ATLAS OK con el aviso conocido de archivo.py 437 líneas, nota 4 de B56).
+  Reproducido además con una sonda pytest desechable (fuera del repo) sobre
+  detalle_error_seguro y cadencia_segundos.
+Criterios de la tarjeta:
+  1. falta: el saneado no elimina la query de toda URL (hallazgo 1). Resto cumplido: la vista
+     consume SaludOrigen, seis estados es/en, una abierta no sustituye la completada, «Nunca
+     ejecutado» sin inicio ni resultado, evidencia persistida intacta (probado), enlace al
+     historial real de B24, textos nuevos solo en es.py/en.py, web solo importa catalogo/config.
+  2. cumplido: P17 e2e con reloj controlado y reinicio (app nueva sobre la misma SQLite): fallo
+     HTTP con token, estructural por prefijo, entrada vacía no estructural, retraso, recuperación,
+     pausa; P10 en verde. Sin red ni sleep en el diff.
+  3. cumplido: _DECIMAL=[0-9]+ con fullmatch; «+60», « 60», «6_0», «٦٠» → None en el parametrize
+     (y en otro parametrize propio); «60» → 60. Sonda: «60\n», «1e3», «-1», «0» → None.
+  4. cumplido: PuertoOrigenes.salud() -> list[SaludOrigen]; INTERFACES §INTF-catalogo-origenes
+     la documenta como parte del protocolo; prueba de superficie dir() + isinstance real.
+  5. cumplido: «derivabla» y «test_paused» ya no aparecen (rg en tests/src/atlas).
+Checklist de lineamientos: ✓ 1-8 salvo seguridad (hallazgo 1). Plantilla con autoescape de
+  Starlette (select_autoescape → .html), sin |safe: el detalle no abre XSS.
+Hallazgos:
+  1. (BLOQUEANTE) El saneado deja escapar la query cuando la URL contiene un carácter que
+     _URL_EN_TEXTO usa como fin (' " < >) o un espacio dentro de la query. La comilla simple
+     es legal en una query (sub-delim RFC 3986) y httpx no la codifica, así que el mensaje
+     real de json_api («…para {respuesta.request.url}») puede traerla: p. ej. una API con
+     filtro OData. Reproducido:
+       "https://h.es/a?x='y'&token=secreto"  → "https://h.es/a'y'&token=secreto"
+       "https://h.es/a?q=a b&token=secreto"  → "https://h.es/a b&token=secreto"
+       "https://h.es/a?token=<x>…"           → "https://h.es/a<x>…"
+     Incumple «elimina … query/fragmento de toda URL» (criterio 1). Propuesta: al detectar
+     ? o # en la URL encontrada, descartar hasta el siguiente blanco ASCII sin parar en las
+     comillas (o sea, sanear por la regla «desde ? o # hasta el fin del token»). Añadir esos
+     casos al unitario.
+  2. (menor) El alcance de «toda URL» queda en http(s) con esquema: no se sanean «ftp://u:p@…»,
+     «//h.es/a?token=…», «datos.ejemplo.es/api?token=…» ni un «token=secreto» fuera de URL.
+     Hoy los conectores solo piden http(s) con config.url completa, así que no es explotable
+     con los mensajes actuales; conviene declarar el alcance en el docstring y en
+     INTF-catalogo-origenes, o ampliarlo si se considera barato.
+  3. (menor · decisión del PO / nota para B54) La página de detalle de B24
+     (ejecucion_detalle.html) sigue mostrando detalle_error tal cual: el token que el listado
+     oculta queda a un clic, por el propio enlace al historial. Está documentado como regla de
+     B24 en web.md y la tarjeta solo exige el listado, pero B54 dice enlazar «la evidencia
+     saneada de B57»: decidir si el detalle debe sanearse también (tarjeta propia o B54).
+  4. (menor) Puntuación pegada a una URL con query se pierde: «(https://h.es/a?token=s).» →
+     «(https://h.es/a»; «…?token=s, otra» → «…/a otra». Seguro pero menos legible.
+  5. (menor) URLs límite: IPv6 pierde corchetes («https://[::1]:8080» → «https://::1:8080»);
+     una contraseña con «/» sin codificar (URL ya inválida) deja ver parte de ella
+     («https://user:pa/ss@h.es/a» → «https://user/ss@h.es/a»).
+  6. (menor) app.py listar_origenes: salud_por_origen[origen.id] lanza KeyError (500) si un
+     alta se confirma entre listar() y salud() (dos lecturas separadas). Usar .get y una fila
+     sin salud, o una sola lectura.
+  7. (menor · pruebas) «la ausencia de ejecuciones nunca se muestra como éxito» se comprueba
+     con count("<td>—</td>") >= 2 en todo el HTML, sin atarlo a la fila «Nunca»; y ningún test
+     comprueba que el detalle con «<table>» llegue escapado (&lt;table&gt;) al listado.
+Veredicto: CAMBIOS (por el hallazgo 1; los menores 2, 4-7 se pueden resolver en la misma
+  ronda; el 3 lo decide el PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
