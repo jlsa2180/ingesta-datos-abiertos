@@ -538,6 +538,15 @@ def test_el_limite_por_content_length_y_por_chunks_cubre_robots_y_pagina(respx_m
     with pytest.raises(ErrorTamano, match="declara Content-Length"):
         list(fuente().leer(origen()))
 
+    troceado = ClienteFalso([HTML[i : i + 10] for i in range(0, len(HTML), 10)])
+    with pytest.raises(ErrorTamano, match="sin Content-Length fiable"):
+        list(fuente(tamano_maximo_fuente=50, cliente=troceado).leer(origen()))
+
+    # el límite justo se acepta (cabecera mentirosa pero dentro del límite)
+    robots_ausente(respx_mock)
+    pagina(respx_mock, HTML, **{"content-length": str(LIMITE)})
+    assert list(fuente().leer(origen())) == ESPERADAS
+
 
 # -- política de reintentos integrada (B56, P15) -----------------------------------
 
@@ -628,15 +637,6 @@ def test_un_retry_after_valido_del_429_en_la_pagina_se_respeta(respx_mock):
     assert ruta.call_count == 2
     # la cabecera viajó en el ErrorHttp y la política negoció 3 s (no la base 0,5)
     assert reloj.esperas == [3.0]
-
-    troceado = ClienteFalso([HTML[i : i + 10] for i in range(0, len(HTML), 10)])
-    with pytest.raises(ErrorTamano, match="sin Content-Length fiable"):
-        list(fuente(tamano_maximo_fuente=50, cliente=troceado).leer(origen()))
-
-    # el límite justo se acepta (cabecera mentirosa pero dentro del límite)
-    robots_ausente(respx_mock)
-    pagina(respx_mock, HTML, **{"content-length": str(LIMITE)})
-    assert list(fuente().leer(origen())) == ESPERADAS
 
 
 @pytest.mark.parametrize(

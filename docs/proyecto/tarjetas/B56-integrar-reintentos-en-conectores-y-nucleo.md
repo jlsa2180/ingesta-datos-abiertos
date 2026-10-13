@@ -169,3 +169,12 @@ Veredicto: CAMBIOS (solo por el hallazgo 1; 2 y 3 conviene resolverlos en la mis
   `_pedir` ×4, parámetros `reintentos`), `ruff format`/`ruff check`, `make verificar test`,
   `make lint` y el commit/push (dejo TODO con `git add`). backlog.md se regeneró solo al
   editar la tarjeta (gancho), pero el generado del atlas no puedo regenerarlo aquí.
+- 2026-10-12 · Ronda 2 (GLM 5.3 Flash): solo hallazgos 1, 2, 3 y 6; 4 y 5 quedan como notas.
+  h1: la cola (chunks sin Content-Length fiable y límite justo) vuelve a su prueba original;
+  vs main el fichero queda en solo adiciones. h2: `_esperar_turno` → `_pedir` en fuentes.md
+  §CHANGE-MAP (2 filas) y CONTRATOS.md (2 citas). h3: base y tope validados > 0 y finitos en
+  el constructor (`_segundos_validado`, `ErrorConfiguracion`) + 7 casos unitarios (base
+  0/negativa/inf/nan, tope 0/negativa/inf). h6: `construir_app` arma la política con lo
+  guardado, observado en el conector del alta: `reintentos_default` = 3 en la BD recupera
+  tres 503 en el 4.º intento (el sembrado, 2, quedaría en error). Atlas regenerado aquí;
+  `make verificar test` (990) y `make lint` en verde. Sin tocar §Revisión.

@@ -269,6 +269,37 @@ def test_el_global_heredado_se_valida_al_construir_la_politica():
         )
 
 
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [
+        # con base 0 o negativa el backoff no crece: la serie acotada por el tope
+        # no terminaría de calcularse (0·2 = 0, un negativo se aleja hacia −inf)
+        ("base_segundos", 0),
+        ("base_segundos", -0.5),
+        # no finito: no es un lapso razonable (NFR6)
+        ("base_segundos", float("inf")),
+        ("base_segundos", float("nan")),
+        # sin tope positivo y finito no hay acotación posible
+        ("tope_segundos", 0),
+        ("tope_segundos", -1.0),
+        ("tope_segundos", float("inf")),
+    ],
+)
+def test_base_y_tope_del_backoff_se_validan_al_construir_la_politica(campo, valor):
+    reloj = RelojFalso()
+    cortesia = CortesiaPorDominio(reloj=reloj.ahora, espera=reloj.dormir)
+    valores = {"base_segundos": 0.5, "tope_segundos": 10.0}
+    valores[campo] = valor
+
+    with pytest.raises(ErrorConfiguracion, match=f"reintento_{campo}"):
+        PoliticaReintentos(
+            cortesia=cortesia,
+            presupuesto_segundos=60.0,
+            reintentos_defecto=2,
+            **valores,
+        )
+
+
 def test_un_retry_after_valido_sustituye_al_backoff_sin_superar_el_tope():
     reloj = RelojFalso()
     politica = _politica(reloj, tope_segundos=10.0)

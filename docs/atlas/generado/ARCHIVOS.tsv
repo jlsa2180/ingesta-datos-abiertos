@@ -40,7 +40,7 @@ src/ingesta/fuentes/_config_archivo.py	fuentes	codigo	193	Configuración declara
 src/ingesta/fuentes/_config_ckan.py	fuentes	codigo	194	Configuración declarativa del conector ckan: errores, protocolos y la validación
 src/ingesta/fuentes/_config_tabla_html.py	fuentes	codigo	103	Configuración declarativa del conector tabla_html: errores, protocolos y la
 src/ingesta/fuentes/_cortesia.py	fuentes	codigo	79	Cortesía HTTP por dominio compartida (B50): espacia las peticiones de TODOS los
-src/ingesta/fuentes/_reintentos.py	fuentes	codigo	183	Política común de reintentos acotados (B51): clasifica qué fallos admiten reintento
+src/ingesta/fuentes/_reintentos.py	fuentes	codigo	202	Política común de reintentos acotados (B51): clasifica qué fallos admiten reintento
 src/ingesta/fuentes/_robots.py	fuentes	codigo	104	Robot Exclusion Protocol para el conector tabla_html: el subconjunto mínimo de
 src/ingesta/fuentes/_sobre_ckan.py	fuentes	codigo	170	El sobre de la API CKAN: validación de `success`/`result`, parseo de los datasets
 src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	144	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
@@ -103,7 +103,7 @@ tests/integracion/conftest.py	pruebas	prueba	14	Fixtures de las pruebas de integ
 tests/integracion/test_archivo.py	pruebas	prueba	884	B13 / P11 (parte del conector): el conector archivo contra las fixtures versionadas
 tests/integracion/test_bundle.py	pruebas	prueba	759	Integración del bundle (B15) sobre SQLite real: exportación determinista y selectiva,
 tests/integracion/test_ckan.py	pruebas	prueba	912	B10 / P11 (parte del conector): el conector ckan contra las fixtures versionadas
-tests/integracion/test_composicion.py	pruebas	prueba	277	Composición real (B36, criterios 1-3): `construir_app` ensambla Repositorio,
+tests/integracion/test_composicion.py	pruebas	prueba	348	Composición real (B36, criterios 1-3): `construir_app` ensambla Repositorio,
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	1053	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
@@ -121,7 +121,7 @@ tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto 
 tests/unit/test_catalogo_origenes.py	pruebas	prueba	84	Reglas puras del puerto de orígenes (B23): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
 tests/unit/test_configuracion.py	pruebas	prueba	298	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
-tests/unit/test_cortesia.py	pruebas	prueba	412	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
+tests/unit/test_cortesia.py	pruebas	prueba	443	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza

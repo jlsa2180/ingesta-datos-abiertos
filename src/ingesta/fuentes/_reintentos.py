@@ -12,6 +12,7 @@
 import re
 import time
 from collections.abc import Callable, Mapping
+from math import isfinite
 from typing import TypeVar
 
 from ._config import ErrorConfiguracion, ErrorHttp, ErrorRed
@@ -87,6 +88,22 @@ def reintentos_de(cortesia: Mapping[str, object] | None, defecto: int) -> int:
     return defecto if propio is None else propio
 
 
+def _segundos_validado(clave: str, valor: object) -> float:
+    """Un lapso de configuración: número > 0 y finito; otra cosa es un error con su clave.
+
+    La composición lo lee con los límites de `config`, pero la política es pública en la
+    fachada de `fuentes` y no depende de que quien la construya pase por ahí: con una
+    base ≤ 0 el backoff no crece (0·2 = 0, un negativo se aleja) y la serie acotada por
+    tope no terminaría de calcularse. ``bool`` se rechaza antes que ``int`` porque en
+    Python ``True`` es un entero.
+    """
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        raise ErrorConfiguracion(f"{clave}: debe ser un número de segundos, no {valor!r}")
+    if not isfinite(valor) or valor <= 0:
+        raise ErrorConfiguracion(f"{clave}: debe ser > 0 y finito, no {valor!r}")
+    return float(valor)
+
+
 class PoliticaReintentos:
     """Ejecuta una petición reintentando solo sus fallos transitorios, con esperas acotadas.
 
@@ -114,8 +131,6 @@ class PoliticaReintentos:
         espera: Callable[[float], None] | None = None,
     ) -> None:
         self._cortesia = cortesia
-        self._base = base_segundos
-        self._tope = tope_segundos
         self._presupuesto = presupuesto_segundos
         # el global heredado se valida al construir, como el rate limit en la cortesía:
         # la composición lo leyó de `Configuracion`; aquí no hay valor en duro que lo
@@ -124,6 +139,10 @@ class PoliticaReintentos:
         if defecto is None:
             raise ErrorConfiguracion(f"{_CLAVE_DEFECTO}: falta en Configuracion (NFR6)")
         self._reintentos_defecto = defecto
+        # base y tope positivos y finitos ANTES de la serie: con base ≤ 0 el bucle de
+        # abajo no terminaría y un tope no finito no acota nada (NFR6)
+        self._base = _segundos_validado("reintento_base_segundos", base_segundos)
+        self._tope = _segundos_validado("reintento_tope_segundos", tope_segundos)
         self._espera = espera or time.sleep
         # Backoff por duplicación (criterio 4 de B56): la serie base·2^e crece hasta
         # alcanzar el tope y a partir de ahí toda espera equivale al tope (o a lo que

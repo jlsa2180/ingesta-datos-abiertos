@@ -88,7 +88,7 @@ ErrorRobots	clase	src/ingesta/fuentes/_config_tabla_html.py	26	fuentes
 ErrorSecretos	clase	src/ingesta/config/secretos.py	32	config
 ErrorTamano	clase	src/ingesta/fuentes/_config_archivo.py	30	fuentes
 ErrorTextoNoTraducido	clase	src/ingesta/config/i18n/__init__.py	15	config
-es_transitorio	funcion	src/ingesta/fuentes/_reintentos.py	29	fuentes
+es_transitorio	funcion	src/ingesta/fuentes/_reintentos.py	30	fuentes
 escribir_csv	funcion	src/ingesta/almacenamiento/destino.py	86	almacenamiento
 EscrituraCsv	clase	src/ingesta/almacenamiento/destino_csv.py	13	almacenamiento
 EscrituraDestino	clase	src/ingesta/almacenamiento/destino.py	98	almacenamiento
@@ -139,7 +139,7 @@ pagina_de_error	funcion	src/ingesta/web/ayudas.py	24	web
 Paginacion	clase	src/ingesta/fuentes/_config.py	77	fuentes
 permite	funcion	src/ingesta/fuentes/_robots.py	62	fuentes
 planificar	funcion	src/ingesta/almacenamiento/_bundle_plan.py	63	almacenamiento
-PoliticaReintentos	clase	src/ingesta/fuentes/_reintentos.py	90	fuentes
+PoliticaReintentos	clase	src/ingesta/fuentes/_reintentos.py	107	fuentes
 Programador	clase	src/ingesta/nucleo/programador.py	134	nucleo
 publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamiento
 PuertoBundle	clase	src/ingesta/catalogo/bundle.py	172	catalogo
@@ -156,7 +156,7 @@ registrar_dependencias	funcion	src/ingesta/nucleo/programador.py	61	nucleo
 registrar_rutas_carpetas	funcion	src/ingesta/web/rutas_carpetas.py	19	web
 reglas_de	funcion	src/ingesta/fuentes/_robots.py	31	fuentes
 ReglasRobots	clase	src/ingesta/fuentes/_robots.py	14	fuentes
-reintentos_de	funcion	src/ingesta/fuentes/_reintentos.py	80	fuentes
+reintentos_de	funcion	src/ingesta/fuentes/_reintentos.py	81	fuentes
 Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	26	almacenamiento
 RepositorioBundle	clase	src/ingesta/almacenamiento/puerto_bundle.py	47	almacenamiento
 RepositorioCarpetas	clase	src/ingesta/almacenamiento/puerto_carpetas.py	41	almacenamiento
@@ -168,7 +168,7 @@ ResumenImportacion	clase	src/ingesta/catalogo/bundle.py	161	catalogo
 ResumenIngesta	clase	src/ingesta/nucleo/ejecutor.py	34	nucleo
 ResumenOrigen	clase	src/ingesta/catalogo/origenes.py	73	catalogo
 ResumenSincronizacion	clase	src/ingesta/nucleo/programador.py	120	nucleo
-retry_after_segundos	funcion	src/ingesta/fuentes/_reintentos.py	45	fuentes
+retry_after_segundos	funcion	src/ingesta/fuentes/_reintentos.py	46	fuentes
 ReutilizacionPrevista	clase	src/ingesta/catalogo/bundle.py	130	catalogo
 ruta_bd_por_defecto	funcion	src/ingesta/composicion.py	76	paquete
 seleccion_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	107	fuentes
