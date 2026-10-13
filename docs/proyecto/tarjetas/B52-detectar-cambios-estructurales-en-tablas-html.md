@@ -1,17 +1,17 @@
 # B52 — Detectar cambios estructurales en tablas HTML
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 40
 CUBRE: CE2, R1
 PRUEBAS: P16, P01
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
-INICIO: —
+INICIO: 2026-10-13
 CIERRE: —
-RAMA: —
+RAMA: feat/B52-cambios-estructurales-html
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -62,12 +62,35 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: los cambios de estructura de una tabla HTML —tabla ausente, selector no único,
+  cabeceras necesarias cambiadas, celdas o filas incompatibles, mapeo no resoluble— terminan
+  la ejecución en `error` con la categoría estable `ErrorEstructura` (subtipo de
+  `ErrorRespuesta`, no transitoria: la política de reintentos no la reintenta) y un detalle
+  que identifica origen (URL) y causa sin copiar contenido de celdas.
+- Impacto en comportamiento: las ingestas `tabla_html` con la estructura alterada siguen
+  terminando en `error` como antes, pero el detalle de la ejecución encabeza ahora con
+  `ErrorEstructura:` en vez de `ErrorRespuesta:`, señal que el monitor y las alertas de
+  B53/B54 pueden distinguir. La versión vigente, el mapeo y el estado de filas quedan
+  intactos y, restaurada la estructura, la ingesta recupera (P16); una tabla válida con
+  cambios normales de filas sigue dando `ok_con_cambios`. Los demás conectores no cambian;
+  `nucleo/ejecutor.py` ni se toca: ya guardaba «Tipo: mensaje» y conserva la categoría.
+- Atlas actualizado: generado (`make atlas`) · subsistemas/fuentes.md · CONTRATOS
+  CONTRACT-tabla-html-declarativa · INTERFACES INTF-nucleo-fuente sin cambios · ninguno más
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-10-03 · Puede avanzar en paralelo con B50 antes de B53/B54. Prioridad propuesta, pendiente del PO.
+- 2026-10-13 · Contraste brief (2026-10-03) ↔ código con B50/B51/B56 ya en main: los fallos
+  de estructura ya se elevaban en `_tabla_sencilla.py` ANTES de entregar el mapeo al
+  catálogo y `es_transitorio` (B51) ya los excluía del reintento, así que la categoría
+  estable no exigió tocar `nucleo/ejecutor.py` (guarda `type(error).__name__: mensaje`) ni
+  el esquema. Implementación: `ErrorEstructura` en `_config_tabla_html.py`, elevada por
+  `_tabla_sencilla.py` en todos los fallos de estructura; el HTML no UTF-8 sigue siendo
+  `ErrorRespuesta` (cambió la codificación, no la tabla; prueba de frontera añadida). Para
+  que TODO detalle identifique origen y causa, `cabecera_de`/`celdas_de`/`seleccion_de`
+  reciben ahora la URL del origen (solo las usa `tabla_html.py`). P16 en e2e con fixture
+  alterada (fallo con categoría, versión/mapeo/estado intactos, recuperación y
+  `ok_con_cambios` con cambios normales); P01 en verde. ⚠️ El sandbox impidió `make
+  tablero` y `git commit`: quedan para el Asistente del PO (patrón de B56).

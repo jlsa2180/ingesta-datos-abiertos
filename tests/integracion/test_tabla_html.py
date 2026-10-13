@@ -15,6 +15,7 @@ from ingesta.fuentes import (
     MOTIVACION_AUTOMATICA,
     CortesiaPorDominio,
     ErrorConfiguracion,
+    ErrorEstructura,
     ErrorHttp,
     ErrorRed,
     ErrorRespuesta,
@@ -647,11 +648,11 @@ def test_un_retry_after_valido_del_429_en_la_pagina_se_respeta(respx_mock):
         ("h1", "no una <table>"),
     ],
 )
-def test_un_selector_sin_tabla_unica_da_error_de_respuesta(respx_mock, selector, detalle):
+def test_un_selector_sin_tabla_unica_da_error_de_estructura(respx_mock, selector, detalle):
     robots_ausente(respx_mock)
     pagina(respx_mock)
 
-    with pytest.raises(ErrorRespuesta, match=detalle):
+    with pytest.raises(ErrorEstructura, match=detalle):
         list(
             fuente().leer(
                 origen(configuracion_extraccion={"selector": selector, "mapeo": DECLARADA["mapeo"]})
@@ -675,12 +676,12 @@ def test_un_selector_sin_tabla_unica_da_error_de_respuesta(respx_mock, selector,
         ("<tr><th>A</th></tr><tr><td><table><tr><td>x</td></tr></table></td></tr>", "anidadas"),
     ],
 )
-def test_estructuras_html_fuera_del_alcance_dan_error_de_respuesta(respx_mock, html, detalle):
+def test_estructuras_html_fuera_del_alcance_dan_error_de_estructura(respx_mock, html, detalle):
     contenido = f"<html><body><table id='t'>{html}</table></body></html>".encode()
     robots_ausente(respx_mock)
     pagina(respx_mock, contenido)
 
-    with pytest.raises(ErrorRespuesta, match=detalle):
+    with pytest.raises(ErrorEstructura, match=detalle):
         list(
             fuente().leer(
                 origen(
@@ -701,7 +702,7 @@ def test_una_tabla_invalida_no_toca_el_catalogo(respx_mock):
     )
     catalogo = CatalogoFalso()
 
-    with pytest.raises(ErrorRespuesta, match="1 celdas y la cabecera 2"):
+    with pytest.raises(ErrorEstructura, match="1 celdas y la cabecera 2"):
         list(
             fuente(catalogo=catalogo).leer(
                 origen(configuracion_extraccion={"selector": "#t", "mapeo": {"a": "A", "b": "B"}})
@@ -716,7 +717,7 @@ def test_un_mapeo_hacia_una_cabecera_ausente_no_toca_el_catalogo(respx_mock):
     pagina(respx_mock)
     catalogo = CatalogoFalso()
 
-    with pytest.raises(ErrorRespuesta, match="cabeceras que no están en la tabla"):
+    with pytest.raises(ErrorEstructura, match="cabeceras que no están en la tabla"):
         list(
             fuente(catalogo=catalogo).leer(
                 origen(
@@ -729,6 +730,19 @@ def test_un_mapeo_hacia_una_cabecera_ausente_no_toca_el_catalogo(respx_mock):
         )
 
     assert catalogo.consultas == 0 and not catalogo.altas and not catalogo.cambios
+
+
+def test_un_html_que_ya_no_es_utf8_es_error_de_respuesta_sin_categoria_de_estructura(respx_mock):
+    """Frontera de la categoría estable de B52: cambió la codificación de la
+    respuesta, no la estructura de la tabla; no es transitorio igualmente."""
+    robots_ausente(respx_mock)
+    pagina(respx_mock, b"<html><body><table id='t'>\xff\xfe</table></body></html>")
+
+    declarada = {"selector": "#t", "mapeo": {"a": "A"}}
+    with pytest.raises(ErrorRespuesta, match="no es UTF-8 legible") as info:
+        list(fuente().leer(origen(configuracion_extraccion=declarada)))
+
+    assert not isinstance(info.value, ErrorEstructura)
 
 
 def test_entrega_el_mapeo_al_catalogo_tras_validar_la_tabla(respx_mock):

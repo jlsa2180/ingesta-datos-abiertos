@@ -65,8 +65,10 @@ class FuenteTablaHtml:
       orígenes concurrentes); sin ninguno no hay espera artificial;
     - el HTML se parsea con selectolax y el selector debe resolver exactamente
       una ``<table>`` sencilla: una única fila de cabecera ``<th>`` y filas de
-      datos ``<td>`` sin rowspan/colspan (cabeceras vacías o duplicadas, spans,
-      tablas anidadas o filas con otro número de celdas son ``ErrorRespuesta``);
+      datos ``<td>`` sin rowspan/colspan (tabla ausente, selector no único,
+      cabeceras necesarias cambiadas, spans, tablas anidadas, filas
+      incompatibles o mapeo no resoluble son ``ErrorEstructura``, la categoría
+      estable de B52 que consumen el monitor y las alertas);
     - el mapeo se resuelve contra la cabecera normalizada y se entrega al
       catálogo solo cuando la tabla completa ya está validada (nada a medias),
       con el plan previo de B09; las filas se entregan con el texto de cada
@@ -149,10 +151,10 @@ class FuenteTablaHtml:
             self._respetar_robots(cliente, config, origen.cortesia)
             contenido = self._descargar_pagina(cliente, config, origen.cortesia)
             tabla = tabla_de(contenido, config.selector, config.url)
-            cabecera = cabecera_de(tabla)
-            celdas = celdas_de(tabla, len(cabecera))
+            cabecera = cabecera_de(tabla, config.url)
+            celdas = celdas_de(tabla, len(cabecera), config.url)
             # mapeo resuelto contra la cabecera: la entrega al catálogo no va a medias
-            seleccion = seleccion_de(cabecera, config.mapeo)
+            seleccion = seleccion_de(cabecera, config.mapeo, config.url)
             self._entregar_campos(origen, config, cabecera, seleccion)
             for valores in celdas:
                 yield dict(

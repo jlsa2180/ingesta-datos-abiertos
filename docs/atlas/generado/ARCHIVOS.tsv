@@ -33,21 +33,21 @@ src/ingesta/config/i18n/en.py	config	codigo	136	English catalog of visible texts
 src/ingesta/config/i18n/es.py	config	codigo	136	Catálogo de textos visibles en español (NFR2). Toda clave nueva debe añadirse también
 src/ingesta/config/limites.py	config	codigo	204	Límites y umbrales de producto (NFR6): se leen de la entidad Configuracion, nunca en
 src/ingesta/config/secretos.py	config	codigo	261	Credenciales cifradas en local (NFR5, B25): un servicio pequeño que serializa
-src/ingesta/fuentes/__init__.py	fuentes	codigo	74	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
+src/ingesta/fuentes/__init__.py	fuentes	codigo	76	Conectores que leen cada tipo de origen (json_api, ckan, socrata, archivo, tabla_html).
 src/ingesta/fuentes/_celdas_archivo.py	fuentes	codigo	73	Helpers de celdas, de hoja y del temporal del conector archivo: lo que CSV y
 src/ingesta/fuentes/_config.py	fuentes	codigo	343	Configuración declarativa del conector json_api: errores, protocolos y la validación
 src/ingesta/fuentes/_config_archivo.py	fuentes	codigo	193	Configuración declarativa del conector archivo: errores, protocolos y la validación
 src/ingesta/fuentes/_config_ckan.py	fuentes	codigo	194	Configuración declarativa del conector ckan: errores, protocolos y la validación
-src/ingesta/fuentes/_config_tabla_html.py	fuentes	codigo	103	Configuración declarativa del conector tabla_html: errores, protocolos y la
+src/ingesta/fuentes/_config_tabla_html.py	fuentes	codigo	116	Configuración declarativa del conector tabla_html: errores, protocolos y la
 src/ingesta/fuentes/_cortesia.py	fuentes	codigo	79	Cortesía HTTP por dominio compartida (B50): espacia las peticiones de TODOS los
 src/ingesta/fuentes/_reintentos.py	fuentes	codigo	202	Política común de reintentos acotados (B51): clasifica qué fallos admiten reintento
 src/ingesta/fuentes/_robots.py	fuentes	codigo	104	Robot Exclusion Protocol para el conector tabla_html: el subconjunto mínimo de
 src/ingesta/fuentes/_sobre_ckan.py	fuentes	codigo	170	El sobre de la API CKAN: validación de `success`/`result`, parseo de los datasets
-src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	144	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
+src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	165	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
 src/ingesta/fuentes/archivo.py	fuentes	codigo	437	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
 src/ingesta/fuentes/ckan.py	fuentes	codigo	308	Conector ckan: descubre datasets y recursos de un portal CKAN (`package_search`)
 src/ingesta/fuentes/json_api.py	fuentes	codigo	353	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
-src/ingesta/fuentes/tabla_html.py	fuentes	codigo	387	Conector tabla_html: descarga una página estática (selector CSS de la tabla y
+src/ingesta/fuentes/tabla_html.py	fuentes	codigo	389	Conector tabla_html: descarga una página estática (selector CSS de la tabla y
 src/ingesta/nucleo/__init__.py	nucleo	codigo	42	Ejecución de ingestas, programación por origen y detección de cambios por hash.
 src/ingesta/nucleo/cambios.py	nucleo	codigo	117	Detección de cambios por hash: clave canónica desde Origen.clave, hash determinista de fila
 src/ingesta/nucleo/despachador.py	nucleo	codigo	99	Despacho no bloqueante de una ingesta (B23, criterio 5): la web entrega un origen y
@@ -74,7 +74,7 @@ tests/e2e/test_historial.py	pruebas	prueba	143	P10 (B24): cada ejecución queda 
 tests/e2e/test_ingesta_archivo.py	pruebas	prueba	160	P11 (solo la parte local): ingesta de punta a punta del origen OWID (CSV publicado)
 tests/e2e/test_ingesta_ckan.py	pruebas	prueba	152	B10 / P11 (solo la parte local): ingesta de punta a punta de un portal CKAN (HDX)
 tests/e2e/test_ingesta_json_api.py	pruebas	prueba	185	P11 (solo la parte local): ingesta de punta a punta del origen World Bank con el
-tests/e2e/test_ingesta_tabla_html.py	pruebas	prueba	139	P11 (parte del conector tabla_html): ingesta de punta a punta de la página sintética
+tests/e2e/test_ingesta_tabla_html.py	pruebas	prueba	234	P11 (parte del conector tabla_html): ingesta de punta a punta de la página sintética
 tests/e2e/test_web_origenes.py	pruebas	prueba	90	E2E de B23 (criterios 5 y 7): alta manual real por HTTP con el `Despachador` real de
 tests/fixtures/README.md	pruebas	prueba	21	sin-descripcion
 tests/fixtures/hdx/README.md	pruebas	prueba	28	sin-descripcion
@@ -112,7 +112,7 @@ tests/integracion/test_puerto_carpetas.py	pruebas	prueba	281	Puerto de carpetas 
 tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
 tests/integracion/test_seguridad.py	pruebas	prueba	996	Seguridad local (B25, P08): credenciales cifradas en reposo y ninguna petición
-tests/integracion/test_tabla_html.py	pruebas	prueba	825	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
+tests/integracion/test_tabla_html.py	pruebas	prueba	839	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/integracion/test_web.py	pruebas	prueba	484	Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
 tests/integracion/test_web_carpetas.py	pruebas	prueba	349	Web de carpetas (B16): TestClient sobre `RepositorioCarpetas` y `RepositorioOrigenes`
