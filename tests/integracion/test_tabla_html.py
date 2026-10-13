@@ -652,12 +652,15 @@ def test_un_selector_sin_tabla_unica_da_error_de_estructura(respx_mock, selector
     robots_ausente(respx_mock)
     pagina(respx_mock)
 
-    with pytest.raises(ErrorEstructura, match=detalle):
+    with pytest.raises(ErrorEstructura, match=detalle) as info:
         list(
             fuente().leer(
                 origen(configuracion_extraccion={"selector": selector, "mapeo": DECLARADA["mapeo"]})
             )
         )
+
+    # el detalle identifica origen y causa en TODAS las causas de estructura (B52)
+    assert URL in str(info.value)
 
 
 @pytest.mark.parametrize(
@@ -681,7 +684,7 @@ def test_estructuras_html_fuera_del_alcance_dan_error_de_estructura(respx_mock, 
     robots_ausente(respx_mock)
     pagina(respx_mock, contenido)
 
-    with pytest.raises(ErrorEstructura, match=detalle):
+    with pytest.raises(ErrorEstructura, match=detalle) as info:
         list(
             fuente().leer(
                 origen(
@@ -693,10 +696,13 @@ def test_estructuras_html_fuera_del_alcance_dan_error_de_estructura(respx_mock, 
             )
         )
 
+    # el detalle identifica origen y causa en TODAS las causas de estructura (B52)
+    assert URL in str(info.value)
+
 
 def test_una_tabla_invalida_no_toca_el_catalogo(respx_mock):
     robots_ausente(respx_mock)
-    pagina(
+    ruta = pagina(
         respx_mock,
         b"<html><table id='t'><tr><th>A</th><th>B</th></tr><tr><td>1</td></tr></table></html>",
     )
@@ -710,6 +716,8 @@ def test_una_tabla_invalida_no_toca_el_catalogo(respx_mock):
         )
 
     assert catalogo.consultas == 0 and not catalogo.altas and not catalogo.cambios
+    # la estructura rota NO es transitoria: la página no se vuelve a pedir (B52, ronda 1)
+    assert ruta.call_count == 1
 
 
 def test_un_mapeo_hacia_una_cabecera_ausente_no_toca_el_catalogo(respx_mock):

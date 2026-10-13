@@ -147,3 +147,12 @@ Veredicto: CAMBIOS
   alterada (fallo con categoría, versión/mapeo/estado intactos, recuperación y
   `ok_con_cambios` con cambios normales); P01 en verde. ⚠️ El sandbox impidió `make
   tablero` y `git commit`: quedan para el Asistente del PO (patrón de B56).
+- 2026-10-13 · Ronda 2: corregidos solo los hallazgos 1 y 2 de §Revisión. (1) Las 4
+  causas que no nombraban el origen (`_tabla_sencilla.py`: selector no único, no
+  `<table>`, anidadas y rowspan/colspan — `rechazar_spans` recibe ahora la url) llevan
+  «en/de {url}» como las demás, sin contenido de celdas; fijado con `URL in
+  str(info.value)` en las dos pruebas parametrizadas de estructura. (2) `ErrorEstructura`
+  en la lista de no transitorios de `test_cortesia.py` y `ruta.call_count == 1` en la
+  prueba de tabla inválida. Los hallazgos 3 y 4 quedan como notas para B53/B54.
+  `make verificar test` (993 passed, cobertura 98 %) y `make lint` en verde; `make atlas`
+  regenerado (firma de `rechazar_spans`).

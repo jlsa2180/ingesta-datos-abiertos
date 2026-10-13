@@ -36,25 +36,27 @@ def tabla_de(contenido: bytes, selector: str, url: str) -> Any:
         raise ErrorEstructura(f"el selector {selector!r} no resolvió ninguna <table> en {url}")
     if len(coincidentes) > 1:
         raise ErrorEstructura(
-            f"el selector {selector!r} resolvió {len(coincidentes)} nodos: "
+            f"el selector {selector!r} resolvió {len(coincidentes)} nodos en {url}: "
             "debe resolver exactamente una <table>"
         )
     tabla = coincidentes[0]
     if tabla.tag != "table":
-        raise ErrorEstructura(f"el selector {selector!r} resolvió un <{tabla.tag}>, no una <table>")
+        raise ErrorEstructura(
+            f"el selector {selector!r} resolvió un <{tabla.tag}> en {url}, no una <table>"
+        )
     if contiene_tabla(tabla):
         raise ErrorEstructura(
-            "la tabla seleccionada contiene tablas anidadas: fuera del alcance de tablas sencillas"
+            f"la tabla de {url} contiene tablas anidadas: fuera del alcance de tablas sencillas"
         )
-    rechazar_spans(tabla)
+    rechazar_spans(tabla, url)
     return tabla
 
 
-def rechazar_spans(tabla: Any) -> None:
+def rechazar_spans(tabla: Any, url: str) -> None:
     for celda in tabla.css("th") + tabla.css("td"):
         if "rowspan" in celda.attributes or "colspan" in celda.attributes:
             raise ErrorEstructura(
-                "la tabla usa rowspan/colspan: fuera del alcance de tablas sencillas"
+                f"la tabla de {url} usa rowspan/colspan: fuera del alcance de tablas sencillas"
             )
 
 

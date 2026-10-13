@@ -43,7 +43,7 @@ src/ingesta/fuentes/_cortesia.py	fuentes	codigo	79	Cortesía HTTP por dominio co
 src/ingesta/fuentes/_reintentos.py	fuentes	codigo	202	Política común de reintentos acotados (B51): clasifica qué fallos admiten reintento
 src/ingesta/fuentes/_robots.py	fuentes	codigo	104	Robot Exclusion Protocol para el conector tabla_html: el subconjunto mínimo de
 src/ingesta/fuentes/_sobre_ckan.py	fuentes	codigo	170	El sobre de la API CKAN: validación de `success`/`result`, parseo de los datasets
-src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	165	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
+src/ingesta/fuentes/_tabla_sencilla.py	fuentes	codigo	167	Parseo y validación de la tabla HTML sencilla del conector tabla_html: el selector
 src/ingesta/fuentes/archivo.py	fuentes	codigo	437	Conector archivo: descarga un CSV o XLSX publicado (URL, hoja, fila de cabecera y
 src/ingesta/fuentes/ckan.py	fuentes	codigo	308	Conector ckan: descubre datasets y recursos de un portal CKAN (`package_search`)
 src/ingesta/fuentes/json_api.py	fuentes	codigo	353	Conector json_api: lee una API JSON configurada de forma declarativa (URL, ruta de
@@ -112,7 +112,7 @@ tests/integracion/test_puerto_carpetas.py	pruebas	prueba	281	Puerto de carpetas 
 tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
 tests/integracion/test_seguridad.py	pruebas	prueba	996	Seguridad local (B25, P08): credenciales cifradas en reposo y ninguna petición
-tests/integracion/test_tabla_html.py	pruebas	prueba	839	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
+tests/integracion/test_tabla_html.py	pruebas	prueba	847	B12: el conector tabla_html contra la fixture sintética de wikipedia_tabla servida
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/integracion/test_web.py	pruebas	prueba	484	Web (B23 alta y listado; B24 historial de ejecuciones): TestClient sobre
 tests/integracion/test_web_carpetas.py	pruebas	prueba	349	Web de carpetas (B16): TestClient sobre `RepositorioCarpetas` y `RepositorioOrigenes`
@@ -121,7 +121,7 @@ tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto 
 tests/unit/test_catalogo_origenes.py	pruebas	prueba	84	Reglas puras del puerto de orígenes (B23): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
 tests/unit/test_configuracion.py	pruebas	prueba	298	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
-tests/unit/test_cortesia.py	pruebas	prueba	443	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
+tests/unit/test_cortesia.py	pruebas	prueba	445	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
 tests/unit/test_despachador.py	pruebas	prueba	140	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza

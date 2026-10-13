@@ -1,7 +1,8 @@
 # B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
 # misma URL (mayúsculas, puerto explícito, usuario@) comparten turno. B51: la política
-# común de reintentos acotados (_reintentos) sobre esa cortesía. Sin red ni sueño:
-# solo módulos privados de fuentes con reloj y espera falsos.
+# común de reintentos acotados (_reintentos) sobre esa cortesía. B52: ErrorEstructura
+# queda en la lista de no transitorios: la política no reintenta la categoría estable.
+# Sin red ni sueño: solo módulos privados de fuentes con reloj y espera falsos.
 
 import pytest
 
@@ -12,7 +13,7 @@ from ingesta.fuentes._config import (
     ErrorRespuesta,
 )
 from ingesta.fuentes._config_archivo import ErrorTamano
-from ingesta.fuentes._config_tabla_html import ErrorRobots
+from ingesta.fuentes._config_tabla_html import ErrorEstructura, ErrorRobots
 from ingesta.fuentes._cortesia import CortesiaPorDominio, dominio_de
 from ingesta.fuentes._reintentos import (
     PoliticaReintentos,
@@ -108,6 +109,7 @@ def test_solo_timeout_conexion_y_429_5xx_son_transitorios(error):
         ErrorHttp("prohibido", estado=403),
         ErrorHttp("la API respondió un estado"),  # sin estado no se sabe si pedir calma
         ErrorRespuesta("estructura inválida"),
+        ErrorEstructura("la tabla cambió de estructura"),  # B52: categoría estable, no transitoria
         ErrorConfiguracion("configuración inválida"),
         ErrorTamano("archivo demasiado grande"),
         ErrorRobots("robots.txt no permite la ruta"),
