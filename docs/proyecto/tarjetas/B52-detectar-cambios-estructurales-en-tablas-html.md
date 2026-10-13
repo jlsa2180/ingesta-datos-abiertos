@@ -106,6 +106,24 @@ Hallazgos:
      ErrorEstructura. No es un incumplimiento de B52 (no está en la lista del criterio), pero el
      monitor de B53 debería tratar ambos casos o decidir si la tabla vacía es cambio de estructura.
 Veredicto: CAMBIOS
+
+Ronda 2 · Revisor: Validador · Claude Sonnet 5.5   Modo: ligera   Commit revisado: 68f765e (solo ese commit, contra los hallazgos 1 y 2 de la ronda 1)
+Verificación: make verificar test → verde (993 passed, ATLAS OK, gitleaks sin fugas; avisos ajenos: archivo.py 437 líneas, conocido de B56).
+Hallazgos de la ronda 1:
+  1. RESUELTO. Las 4 causas (selector no único, nodo que no es <table>, tablas anidadas, rowspan/colspan;
+     rechazar_spans recibe ya la url) llevan «en/de {url}» en _tabla_sencilla.py:38-58. Revisadas también
+     las demás causas (cabecera, filas, mapeo): todas nombran la URL, y ninguna copia contenido de celdas
+     (solo selector, etiqueta, recuentos y cabeceras). Las dos pruebas parametrizadas de estructura
+     (3 casos de selector + 11 de estructura HTML) comprueban `URL in str(info.value)`, lo que cubre
+     todas las causas del criterio 1.
+  2. RESUELTO. test_cortesia.py incluye ErrorEstructura entre los no transitorios de es_transitorio, y
+     test_una_tabla_invalida_no_toca_el_catalogo comprueba `ruta.call_count == 1` (la página no se
+     vuelve a pedir).
+  3 y 4. Siguen como notas para B53/B54 por decisión del PO; no bloquean B52.
+Regresión: sin cambios en el comportamiento salvo el texto de 4 mensajes y la firma interna de
+  rechazar_spans (solo la usa _tabla_sencilla); criterios 1-3 intactos; P16 y P01 siguen en verde dentro
+  de las 993 pruebas. Atlas (ARCHIVOS/SIMBOLOS) regenerado y cuadra con la nueva firma.
+Veredicto: VISTO BUENO
 ```
 
 ## Cambios
