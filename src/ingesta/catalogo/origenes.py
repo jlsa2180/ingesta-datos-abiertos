@@ -40,20 +40,27 @@ PREFIJO_ERROR_ESTRUCTURA = "ErrorEstructura:"
 _DECIMAL = re.compile(r"[0-9]+")
 
 # Una URL http(s) dentro del texto. Los mensajes que `fuentes` hace persistir intercalan
-# la URL sin escapar (p. ej. «la API respondió 500 para https://…?token=…»). Sin query ni
-# fragmento, se corta en el primer blanco, ángulo o comilla; con ellos, la URL llega hasta
-# el siguiente blanco ASCII — la comilla simple es legal en una query (RFC 3986) y httpx
-# no la codifica, así que parar en ' " < > dejaría la query a la vista (hallazgo 1 de la
-# ronda 1 de B57).
-_URL_EN_TEXTO = re.compile(
-    r"https?://[^\s<>\"']*[?#]\S*"  # con query/fragmento: desde ? o # hasta el blanco
-    r"|https?://[^\s<>\"']*",  # sin ellos: hasta el blanco, ángulo o comilla
-    re.IGNORECASE,
-)
+# la URL sin escapar (p. ej. «la API respondió 500 para https://…?token=…»), y la ruta o
+# el userinfo pueden traer CUALQUIER carácter no blanco: la clave entre comillas de OData
+# («…/Productos('abc')», que httpx no codifica), comillas dobles o ángulos de una
+# `config.url` cruda, signos en la contraseña. Por eso la regla no recorta carácter a
+# carácter — cada remiende dejó un hueco nuevo: hallazgos 1 y 8 de B57 —: la URL ES todo
+# lo que va del esquema al siguiente blanco, que `\s`/`\S` entienden en Unicode (también
+# cortan en NBSP, salto o tabulación), y el recorte fino (query, fragmento, credenciales,
+# puntuación final de prosa) lo hace `_url_presentable` después, siempre del lado de
+# quitar.
+_URL_EN_TEXTO = re.compile(r"https?://\S+", re.IGNORECASE)
 
 # Una query puede llevar un blanco sin codificar y quedar partida en dos palabras: lo que
-# siga al blanco con forma de parámetro (`=` o `&`, y sin ser otra URL) es query también.
-_CONTINUACION_DE_QUERY = re.compile(r"(?:\s+(?!https?://)\S*[=&]\S*)+")
+# siga al blanco con forma de parámetro (`=` o `&`, y sin ser otra URL, en cualquier caja:
+# HTTPS:// también detiene la continuación) es query también.
+_CONTINUACION_DE_QUERY = re.compile(r"(?:\s+(?!https?://)\S*[=&]\S*)+", re.IGNORECASE)
+
+# Puntuación de prosa que puede quedar pegada al final de una URL sin query, fragmento ni
+# arroba («…/v1: timeout», «(mira https://h.es/a).»): se devuelve al texto para no
+# comérsela. Con `?`, `#` o `@` en la URL no se devuelve: cortar por el final sería
+# adivinar si el signo es prosa o resto del secreto (nota 4 de la ronda 1 de B57).
+_PUNTUACION_FINAL = "'\")]}.,;:!>"
 
 _ESTADOS_POR_RESULTADO = {
     "ok_sin_cambios": "ok",
@@ -248,13 +255,25 @@ def detalle_error_seguro(detalle_error: str | None) -> str | None:
     conectores solo piden http(s) con la URL completa de la configuración, así que los
     mensajes actuales no los traen (hallazgo 2, ronda 1 de B57).
 
-    De cada URL del alcance se conservan esquema, host y ruta, y se eliminan
-    usuario/contraseña y TODO lo que siga del primer ``?`` o ``#``: la query/fragmento
-    se descarta hasta el siguiente blanco ASCII, sin parar en comillas ni signos —
-    «la API respondió 500 para https://u:p@datos.ejemplo.es/a?x='y'&token=s#x» queda en
-    «la API respondió 500 para https://datos.ejemplo.es/a» —, y una query partida por un
-    blanco sin codificar arrastra lo que siga con forma de parámetro. Así la causa del
-    mensaje sigue siendo legible en cualquier idioma.
+    De cada URL del alcance se conservan esquema, host y ruta, y se eliminan las
+    credenciales — el userinfo hasta el ÚLTIMO ``@`` de la autoridad — y TODO lo que
+    siga del primer ``?`` o ``#``. La URL se toma ENTERA, del esquema al siguiente
+    blanco (el corte de `re` es Unicode: espacio, tabulación, salto, NBSP…): ningún
+    carácter de la ruta o de las credenciales — la clave OData entre comillas
+    «…/Productos('abc')», comillas dobles o ángulos de una `config.url` cruda, signos
+    de la contraseña — puede cortarla antes del ``?`` y dejar la query a la vista
+    (hallazgo 8 de la ronda 2). Una URL sin query ni fragmento conserva la puntuación
+    de prosa pegada al final («…/v1: timeout»): sin arroba se recorta del final y se
+    devuelve al texto; con query o fragmento, esa puntuación se pierde (nota 4 de la
+    ronda 1). Una query partida por un blanco sin codificar arrastra lo que siga con
+    forma de parámetro. Así la causa del mensaje sigue siendo legible en cualquier
+    idioma.
+
+    Límite conocido (hallazgo 9 de la ronda 2): un blanco sin codificar DENTRO de la
+    URL — un valor de query cuya segunda parte no lleva ``=`` ni ``&``, p. ej.
+    «…?token=sec reto fin» → «https://h.es/a reto fin» — deja ver lo que sigue al
+    blanco; solo ocurre interpolando `config.url` cruda, porque httpx codifica el
+    blanco antes de pedir.
     """
     if detalle_error is None:
         return None
@@ -276,18 +295,40 @@ def detalle_error_seguro(detalle_error: str | None) -> str | None:
 
 
 def _url_presentable(token: str) -> str:
-    """Esquema, host y puerto de la URL del token; credenciales, query ni fragmento."""
+    """Lo que se presenta en lugar del token: esquema, host, ruta y, a lo sumo, prosa.
+
+    El token llega ENTERO hasta el siguiente blanco (la detección ya no corta en
+    comillas, ángulos ni signos). De él se eliminan TODO lo que siga al primer ``?``
+    o ``#`` y las credenciales — el userinfo hasta el ÚLTIMO ``@`` de la autoridad,
+    como hace ``urlsplit.hostname`` — y solo si no queda ni ``?``, ni ``#``, ni ``@``
+    se devuelven al texto los signos de `_PUNTUACION_FINAL` pegados al final.
+    """
     corte = len(token)
     for separador in ("?", "#"):
         indice = token.find(separador)
         if indice != -1:
             corte = min(corte, indice)
-    partes = urlsplit(token[:corte])
+    limpio = token[:corte]
+    cola = ""
+    if corte == len(token) and "@" not in limpio:
+        cola = limpio[len(limpio.rstrip(_PUNTUACION_FINAL)) :]
+        limpio = limpio[: len(limpio) - len(cola)]
     try:
+        partes = urlsplit(limpio)
         puerto = f":{partes.port}" if partes.port else ""
-    except ValueError:  # puerto mal formado en el texto: se presenta sin él
-        puerto = ""
-    return urlunsplit((partes.scheme, (partes.hostname or "") + puerto, partes.path, "", ""))
+        return (
+            urlunsplit((partes.scheme, (partes.hostname or "") + puerto, partes.path, "", ""))
+            + cola
+        )
+    except ValueError:
+        # netloc irreconocible (p. ej. caracteres Unicode que imitan '/' o '@'): el
+        # recorte manual conserva la garantía — sin query, sin fragmento y sin userinfo
+        # hasta el último '@' de la autoridad — aunque se pierda la normalización.
+        esquema, _, resto = limpio.partition("://")
+        autoridad, _, camino = resto.partition("/")
+        if "@" in autoridad:
+            autoridad = autoridad.rpartition("@")[2]
+        return f"{esquema.lower()}://{autoridad}/{camino}{cola}"
 
 
 def calcular_salud(

@@ -128,9 +128,10 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
   detalle de una ejecución (decisión del PO en la ronda 2: el secreto que el listado
   oculta no queda a un clic por el enlace al historial) — ninguna URL http(s) con
   esquema del mensaje conserva usuario/contraseña ni nada de lo que siga del primer
-  `?` o `#` (query/fragmento descartados hasta el siguiente blanco ASCII, comillas,
-  ángulos y signos incluidos; un token de `json_api` no aparece en el HTML de ningún
-  idioma) — y la evidencia persistida queda intacta; la categoría estructural la trae
+  `?` o `#` (la URL abarca del esquema al siguiente blanco, que es Unicode: comillas,
+  ángulos y signos de la ruta o de las credenciales no la cortan, ronda 3 de B57; un
+  token de `json_api` no aparece en el HTML de ningún idioma) — y la evidencia
+  persistida queda intacta; la categoría estructural la trae
   el DTO solo por el prefijo exacto del CONTRACT-error-estructura. CONFIRMADO POR
   PRUEBA (`test_web.py::test_el_listado_sanea_el_ultimo_error_y_consulta_el_historial_real`,
   `::test_el_error_estructural_se_presenta_por_el_prefijo_exacto`,

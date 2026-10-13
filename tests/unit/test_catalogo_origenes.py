@@ -4,6 +4,8 @@ from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from hypothesis import assume, given
+from hypothesis import strategies as st
 
 from ingesta.catalogo import (
     ESTADOS_SALUD,
@@ -410,13 +412,69 @@ def test_el_saneado_no_explica_la_causa_en_ningun_idioma_solo_quita_lo_sensible(
             "timeout pidiendo https://h.es:8443/a?token=secreto&x=1",
             "timeout pidiendo https://h.es:8443/a",
         ),
+        # ronda 2, hallazgo 8: comillas y ángulos en la RUTA (la clave OData entre
+        # comillas que httpx no codifica, una `config.url` cruda) y una contraseña con
+        # comilla en el userinfo ya no cortan la URL antes del `?`: la URL es todo lo
+        # que va del esquema al siguiente blanco
+        (
+            "500 para https://h.es/odata/Productos('abc')?$filter=x&token=secreto",
+            "500 para https://h.es/odata/Productos('abc')",
+        ),
+        ("https://h.es/a'b?token=secreto", "https://h.es/a'b"),
+        ('https://h.es/a"b?token=secreto', 'https://h.es/a"b'),
+        ("https://h.es/a<b>?token=secreto", "https://h.es/a<b>"),
+        (
+            "con credenciales https://us:pa'ss@h.es/a y sigue",
+            "con credenciales https://h.es/a y sigue",
+        ),
     ],
 )
 def test_la_query_se_descarta_hasta_el_blanco_aun_con_comillas_angulos_o_blancos(detalle, esperado):
-    """Hallazgo 1 (ronda 1 de B57): detectado `?` o `#` en la URL, se descarta TODO
-    hasta el siguiente blanco ASCII — sin parar en comillas, ángulos ni signos —,
+    """Hallazgos 1 y 8 de B57: la URL se toma entera, del esquema al siguiente blanco
+    (Unicode: también NBSP o salto) — ningún carácter de la ruta, la query o las
+    credenciales la corta —, y detectado `?` o `#` se descarta TODO hasta ese blanco,
     también si la query se partió en un blanco sin codificar; ni `token` ni `secreto`
     aparecen en ningún caso."""
     resultado = detalle_error_seguro(detalle)
     assert resultado == esperado
     assert "token" not in resultado and "secreto" not in resultado
+
+
+def test_limite_documentado_query_con_blanco_sin_codificar_sin_forma_de_parametro():
+    """Hallazgo 9 (ronda 2): lo que sigue a un blanco dentro de la URL sin `=` ni `&`
+    queda a la vista — la primera parte del valor sí se elimina —; solo ocurre
+    interpolando `config.url` cruda, porque httpx codifica el blanco antes de pedir."""
+    assert detalle_error_seguro("fallo pidiendo https://h.es/a?token=sec reto fin") == (
+        "fallo pidiendo https://h.es/a reto fin"
+    )
+
+
+# Cualquier carácter imprimible no blanco (los mismos que admite `\S` en la detección):
+# comillas, ángulos, llaves, `%`, impostores Unicode de '/' o '@'… en la ruta o el
+# userinfo.
+_CARACTER_NO_BLANCO = st.characters(exclude_categories=("Cc", "Cs", "Zs", "Zl", "Zp"))
+
+
+@given(
+    prefijo=st.text(min_size=1, max_size=30),
+    userinfo=st.one_of(st.none(), st.text(_CARACTER_NO_BLANCO, min_size=1, max_size=15)),
+    ruta=st.text(_CARACTER_NO_BLANCO, max_size=20),
+    secreto=st.text(_CARACTER_NO_BLANCO, min_size=4, max_size=16),
+    ancla=st.one_of(st.none(), st.text(_CARACTER_NO_BLANCO, min_size=1, max_size=8)),
+    sufijo=st.text(min_size=1, max_size=30),
+)
+def test_ninguna_ruta_ni_credencial_arbitrarias_dejan_ver_el_secreto_de_la_query(
+    prefijo, userinfo, ruta, secreto, ancla, sufijo
+):
+    """Hallazgo 8 (ronda 3 de B57), por propiedades: la URL es todo lo que va del
+    esquema al siguiente blanco, caiga lo que caiga en la ruta o el userinfo, así que
+    el secreto de la query NUNCA sobrevive al saneado y el texto que rodea a la URL
+    sigue encabezando el mensaje. Si esto falla, se corrige la regla, no la propiedad."""
+    assume("://" not in prefijo and "://" not in sufijo)  # sin otras URLs que sanear
+    assume(all(secreto not in trozo for trozo in (prefijo, userinfo, ruta, sufijo) if trozo))
+    credenciales = f"{userinfo}@" if userinfo else ""
+    fragmento = f"#{ancla}" if ancla else ""
+    detalle = f"{prefijo} https://{credenciales}h.es{ruta}?token={secreto}{fragmento} {sufijo}"
+    presentado = detalle_error_seguro(detalle)
+    assert secreto not in presentado
+    assert presentado.startswith(prefijo)

@@ -24,7 +24,7 @@ src/ingesta/catalogo/_bundle_tipos.py	catalogo	codigo	66	Validadores escalares d
 src/ingesta/catalogo/bundle.py	catalogo	codigo	267	Modelo del bundle de exportación/importación de configuración (B15): tipos inmutables,
 src/ingesta/catalogo/carpetas.py	catalogo	codigo	216	Puerto de organización de orígenes en carpetas (B16, INTF-catalogo-carpetas): DTOs
 src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del historial de ejecuciones (B24, INTF-catalogo-ejecuciones): DTOs
-src/ingesta/catalogo/origenes.py	catalogo	codigo	348	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
+src/ingesta/catalogo/origenes.py	catalogo	codigo	389	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
 src/ingesta/composicion.py	paquete	codigo	276	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
 src/ingesta/config/__init__.py	config	codigo	100	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
@@ -118,7 +118,7 @@ tests/integracion/test_web.py	pruebas	prueba	874	Web (B23 alta y listado; B24 hi
 tests/integracion/test_web_carpetas.py	pruebas	prueba	351	Web de carpetas (B16): TestClient sobre `RepositorioCarpetas` y `RepositorioOrigenes`
 tests/unit/test_catalogo_bundle.py	pruebas	prueba	444	Reglas puras del bundle (B15): validación completa del esquema 1 y serialización
 tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto de carpetas (B16): nombres y colisiones canónicas, detección de
-tests/unit/test_catalogo_origenes.py	pruebas	prueba	422	Reglas puras del puerto de orígenes (B23; salud de B53): sin SQL ni HTTP, deterministas.
+tests/unit/test_catalogo_origenes.py	pruebas	prueba	480	Reglas puras del puerto de orígenes (B23; salud de B53): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
 tests/unit/test_configuracion.py	pruebas	prueba	332	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
 tests/unit/test_cortesia.py	pruebas	prueba	445	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la

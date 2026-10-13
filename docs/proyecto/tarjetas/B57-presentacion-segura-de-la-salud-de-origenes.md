@@ -274,3 +274,27 @@ Veredicto: CAMBIOS (por el hallazgo 8; 9 y 10 pueden ir en la misma ronda)
   Fricción: el sandbox volvió a bloquear `ruff format` directo y `make format` (el
   formato se aplicó a mano según lo que pedía el formateador) y `git log`; si también
   me impide commitear, lo deja hecho el Asistente del PO.
+- 2026-10-13 · Ronda 3 (CAMBIOS de la ronda 2): corregidos SOLO los hallazgos 8, 9 y
+  10; el 4 y el 5 de la ronda 1 siguen como notas del PO. (8) La detección deja de
+  remendarse carácter a carácter: `_URL_EN_TEXTO` es `https?://\S+` (esquema sin
+  distinguir mayúsculas), o sea, la URL ES todo lo que va del esquema al siguiente
+  blanco (Unicode: también NBSP, salto o tabulación) y ningún carácter de la ruta o
+  del userinfo puede cortarla antes del `?`. El recorte fino lo hace
+  `_url_presentable`: descarta todo lo que siga al primer `?`/`#`, quita el userinfo
+  hasta el ÚLTIMO `@` de la autoridad (como `urlsplit.hostname`) y solo sin `?`, `#`
+  ni `@` recorta del final la puntuación de prosa (`' " ) ] } . , ; : ! >`) y la
+  devuelve al texto — evita además que un `:` de prosa rompa el puerto
+  (`https://h.es:8443/a: timeout` sigue igual) —; con `@`, esa puntuación viaja en el
+  path y el texto presentado también la conserva. Fallback manual si `urlsplit` no
+  puede parsear la autoridad (impostores Unicode de `/` o `@`): el recorte seguro no
+  depende de poder parsear. La continuación de query pasa a IGNORECASE (una
+  `HTTPS://…` tras la query ya no se la come). Los cinco casos reproducidos están en
+  el parametrize y una propiedad con hypothesis (ruta y userinfo con cualquier carácter
+  imprimible no blanco — comillas, ángulos, llaves, `%`, impostores —, query con
+  secreto, fragmento opcional y prosa antes y después: el secreto NUNCA sobrevive y
+  el prefijo queda intacto) cierra la clase entera de huecos en vez del remiendo.
+  (9) El límite del blanco sin `=` ni `&` queda documentado en el docstring y fijado
+  con su prueba de caracterización. (10) «blanco ASCII» corregido a Unicode en
+  comentarios, docstrings, INTERFACES §INTF-catalogo-origenes y web.md. `make atlas`
+  regenerado (SIMBOLOS/ARCHIVOS). `make verificar test` en verde (1088 pruebas,
+  cobertura 98 %) y `make lint` limpio.
