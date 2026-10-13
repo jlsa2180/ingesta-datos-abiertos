@@ -55,6 +55,70 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Opus 5.5   Modo: completa   Commit/rama revisada: ac339d5 (feat/B53-nucleo-salud, diff main...HEAD)
+Verificación: make verificar test → verde (1046 passed, cobertura 98 %, ATLAS OK; solo avisos
+  ajenos: diarios sin fin-dia, ramas integradas, archivo.py 437 líneas = nota 4 de B56)
+Criterios de la tarjeta: cumplidos (1, 2 y 3)
+  1. SaludOrigen frozen; calcular_salud pura distingue los 6 estados; sin completada todo es
+     None y el estado es nunca_ejecutado (o retrasado), nunca ok; una evidencia sin resultado
+     se descarta entera (iniciada/terminada/detalle) y salud() usa ultima_ejecucion_completada
+     (resultado IS NOT NULL), así que una abierta no sustituye ni completa la última.
+  2. Reloj inyectado (repo.ahora / ahora=), base = iniciada de la última completada o
+     creado_en, cadencia de origen.frecuencia, clave propia umbral_retraso_segundos (≠
+     misfire_gracia_segundos, probado). Sin migración ni estado en memoria; la prueba de
+     reapertura reproduce el mismo DTO.
+  3. es_error_estructural = startswith(PREFIJO_ERROR_ESTRUCTURA); pruebas de subcadena
+     interior, prefijo pegado, minúsculas, entrada vacía y None. CONTRACT-error-estructura
+     añadido con rutas/líneas correctas (origenes.py:32/157/211, ejecutor.py:116,
+     _config_tabla_html.py:31).
+  No-objetivos respetados: sin cambios en web/, i18n, nucleo/ (programador intacto),
+  catalogo/ejecuciones.py ni migraciones; sin columna de categoría; detalle histórico intacto.
+Checklist de lineamientos: ✓ 1-8 (catálogo sin SQL ni HTTP, solo stdlib; SQL solo en
+  almacenamiento; NFR6: leer_umbral_retraso con entero_positivo, sin valor por defecto, siembra
+  en _CONFIGURACION_INICIAL como B51/B56 y error que nombra la clave; pruebas sin red ni sleep,
+  con reloj falso; atlas, INTERFACES y glosario coherentes)
+Valoración del umbral sembrado (3600 s): razonable como valor inicial —absorbe un misfire, un
+  reinicio corto o una ejecución larga sin falsos positivos— y está en Configuracion, no en
+  código. Es absoluto: con la frecuencia mínima (60 s) tolera 60 cadencias; con la máxima
+  (86400 s), un 4 %. Si el PO quiere un umbral proporcional, es otra tarjeta.
+Decisiones del Desarrollador que debe ratificar el PO (las doy por técnicamente correctas y
+  probadas): (a) retrasado precede al resultado obsoleto y conserva resultado/detalle íntegros
+  en el DTO; (b) límite estricto: retraso > cadencia + umbral (igualar no es retraso; probado
+  en el borde); (c) pausado gana y no deriva retraso (retraso_segundos=None); (d) frecuencia no
+  derivable = sin cadencia, sin excepción (ver hallazgo 2); (e) calcular_estado_origen intacto
+  para B23.
+Hallazgos:
+  1. (menor · decisión del PO / nota para B54) Falso «retrasado» tras reactivar o reprogramar.
+     programar()/reactivar() sustituyen el trabajo y recalculan la próxima ejecución desde
+     ahora (programador.py:200), pero calcular_salud sigue midiendo desde la iniciada de la
+     última completada. Un origen pausado más de cadencia+umbral que se reactiva aparece
+     retrasado nada más reactivarse y sigue así hasta su primera ejecución, que puede tardar
+     una cadencia entera (hasta 86400 s). Lo mismo ocurre con un origen creado en pausa y
+     activado después, porque la base es creado_en. Cumple D1 y el criterio 2 tal como están
+     escritos, así que no bloquea B53, pero B54 abriría un aviso falso. Opciones para el PO:
+     aceptarlo y documentarlo, o pedir en B54 (o en una tarjeta propia) una base que no sea
+     anterior al último cambio de programación (job_programado/próxima ejecución), sin migrar
+     si basta la evidencia existente.
+  2. (menor) cadencia_segundos usa int() a pelo, que acepta «+60», « 60», «6_0» y dígitos
+     Unicode («٦٠»). El programador los rechaza con entero_positivo/_DECIMAL y los descarta en
+     la reconciliación, así que la salud derivaría una cadencia de un origen que no se
+     programa, en contra del docstring («no canónica → None») y de la decisión (d). Solo se
+     llega ahí escribiendo la BD a mano, porque programar() canoniza. Arreglo: aplicar la
+     misma regla canónica (p. ej. _DECIMAL.fullmatch, o capturar ErrorConfiguracion de
+     entero_positivo) y añadir esos casos al parametrize. Comprobado leyendo
+     limites.py:34-50: el sandbox no me dejó ejecutar `uv run python`.
+  3. (menor · nota para B57) salud() existe en RepositorioOrigenes pero no en el Protocol
+     PuertoOrigenes (origenes.py:111-113; INTF-catalogo-origenes solo lista listar y
+     dar_de_alta). La web solo habla con catalogo, así que B57 tendrá que añadir
+     `salud() -> list[SaludOrigen]` al Protocol e INTERFACES; también puede hacerse aquí.
+  4. (menor, cosmético) Nombres de prueba: «derivabla» por «derivable»
+     (test_sin_cadencia_derivabla_…) y «test_paused_gana_…» mezcla inglés en el vocabulario
+     del glosario.
+Veredicto: VISTO BUENO   (los hallazgos 1-4 son menores; el 1 es decisión del PO, 2-4 se
+  pueden corregir aquí o en B57/B54. El Validador nunca escribe APROBADO: eso es del PO)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
