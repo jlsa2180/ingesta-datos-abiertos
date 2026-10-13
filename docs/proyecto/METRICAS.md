@@ -1,4 +1,4 @@
-# Indicadores del proyecto (GENERADO 2026-10-11 — no editar)
+# Indicadores del proyecto (GENERADO 2026-10-12 — no editar)
 
 > `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
 
@@ -6,13 +6,13 @@
 
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
-| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-11 | +18 d | ⚪ |
-| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-11 | +8 d | ⚪ |
-| F02 Robustez y salud | en curso | 0/8 | 0 % | 20 % | 0.00 | 2026-11-13 | 2026-10-18 | -26 d | 🔴 |
-| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-14 | — | ⚪ sin datos |
-| F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-20 | — | ⚪ sin datos |
+| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-12 | +19 d | ⚪ |
+| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-12 | +9 d | ⚪ |
+| F02 Robustez y salud | en curso | 4/9 | 44 % | 22 % | 2.02 | 2026-11-13 | 2026-10-16 | -28 d | 🟢 |
+| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-15 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-21 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
-| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-11 | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-12 | — | ⚪ sin datos |
 
 ## Flujo
 
@@ -21,14 +21,14 @@
 | Lead time (creada → cierre) | 3 d | 10 d |
 | Cycle time (inicio → cierre) | 0 d | 1 d |
 
-WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 31
+WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 35
 
 | Semana (lunes) | Cerradas |
 |---|---|
-| 2026-09-07 |  0 |
 | 2026-09-14 | ███████ 7 |
 | 2026-09-21 | ██████████████ 14 |
 | 2026-09-28 | ██████████ 10 |
+| 2026-10-05 | █ 1 |
 
 ## Bloqueos
 
@@ -38,22 +38,24 @@ WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 31
 
 ## Plan diario
 
-Cumplimiento (últimos 10 diarios): 3/5 = 60 % · Días registrados: 9
+Cumplimiento (últimos 10 diarios): 3/7 = 43 % · Días registrados: 10
 
 ## Calidad
 
 | Indicador | Valor |
 |---|---|
-| Retrabajo (tarjetas con >1 ronda de revisión) | 39 % |
+| Retrabajo (tarjetas con >1 ronda de revisión) | 43 % |
 | Rondas de revisión por tarjeta (media) | 1.5 |
 | Defectos abiertos / cerrados | 1 / 2 |
-| Casos de prueba por estado | pasa: 9, pasa con observaciones: 1, pendiente: 9 |
+| Casos de prueba por estado | pasa: 10, pasa con observaciones: 1, pendiente: 8 |
 
 ## Por implementador (persona / modelo de IA)
 
 | MODELO | Tarjetas | Rondas medias | Retrabajo | Cycle p50 |
 |---|---|---|---|---|
-| GLM 5.3 Flash | 24 | 1.7 | 50 % | 0 d |
+| GLM 5.3 | 1 | 2 | 100 % | 0 d |
+| GLM 5.3 Flash | 26 | 1.7 | 50 % | 0 d |
+| GLM 5.3 Flash (IA, agente Desarrollador) | 1 | 2 | 100 % | 8 d |
 | no registrado (migrado del portafolio v1.0) | 7 | 1 | 0 % | 0 d |
 
 ## Riesgos
