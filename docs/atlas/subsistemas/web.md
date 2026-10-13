@@ -45,8 +45,9 @@ FastAPI + Jinja2, sin JavaScript ni build de frontend (D4). Expone exactamente c
   opcional (`filtro=ok|ok_sin_cambios|ok_con_cambios|error|en_curso`); un filtro
   desconocido es un 400 legible y un origen inexistente un 404, sin revelar datos ajenos.
 - `GET /origenes/{origen_id}/ejecuciones/{ejecucion_id}` (B24): el detalle de una ejecución
-  del origen de la URL (inicio, fin, duración, tipo, resultado, conteos y `detalle_error`,
-  tal como los escribió B20); ejecución inexistente o de otro origen, mismo 404 legible.
+  del origen de la URL (inicio, fin, duración, tipo, resultado y conteos tal como los
+  escribió B20, y el `detalle_error` saneado con `catalogo.detalle_error_seguro`, B57);
+  ejecución inexistente o de otro origen, mismo 404 legible.
 
 **No hace:** SQL ni HTTP saliente (eso es `almacenamiento`/`fuentes`, inalcanzables desde
 aquí: `atlas.config.json` §dependencias_prohibidas lo vigila); elegir qué conector real usa
@@ -122,15 +123,25 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
   que leen el catálogo persistido; dos instancias del puerto
   sobre el mismo fichero ven lo mismo. CONFIRMADO POR PRUEBA
   (`test_web.py::test_el_listado_lee_siempre_el_catalogo_persistido_no_un_estado_en_memoria`).
-- **El último error solo se presenta saneado (B57):** el `detalle_error` de la salud
-  pasa por `catalogo.detalle_error_seguro` antes de renderizar — ninguna URL del
-  mensaje conserva usuario/contraseña, query ni fragmento (un token de `json_api` no
-  aparece en el HTML de ningún idioma) — y la evidencia persistida queda intacta; la
-  categoría estructural la trae el DTO solo por el prefijo exacto del
-  CONTRACT-error-estructura. CONFIRMADO POR PRUEBA
-  (`test_web.py::test_el_listado_sanea_el_ultimo_error_y_consulta_el_historial_real`,
+- **El último error solo se presenta saneado (B57):** el `detalle_error` pasa por
+  `catalogo.detalle_error_seguro` antes de renderizar, en el listado Y en la página de
+  detalle de una ejecución (decisión del PO en la ronda 2: el secreto que el listado
+  oculta no queda a un clic por el enlace al historial) — ninguna URL http(s) con
+  esquema del mensaje conserva usuario/contraseña ni nada de lo que siga del primer
+  `?` o `#` (query/fragmento descartados hasta el siguiente blanco ASCII, comillas,
+  ángulos y signos incluidos; un token de `json_api` no aparece en el HTML de ningún
+  idioma) — y la evidencia persistida queda intacta; la categoría estructural la trae
+  el DTO solo por el prefijo exacto del CONTRACT-error-estructura. CONFIRMADO POR
+  PRUEBA (`test_web.py::test_el_listado_sanea_el_ultimo_error_y_consulta_el_historial_real`,
   `::test_el_error_estructural_se_presenta_por_el_prefijo_exacto`,
+  `::test_el_detalle_de_ejecucion_tambien_presenta_el_error_saneado`,
+  `::test_el_detalle_error_con_html_llega_escapado_al_listado`,
   `tests/e2e/test_historial.py` P17).
+- **Un origen sin fila de salud no tumba el listado (B57, ronda 2):** si un alta se
+  confirma entre `listar()` y `salud()` (dos lecturas del catálogo), esa fila sale con
+  el estado del `ResumenOrigen` y sin evidencia (`—`), nunca un 500 ni un éxito
+  inventado. CONFIRMADO POR PRUEBA
+  (`test_web.py::test_un_origen_sin_fila_de_salud_se_presenta_sin_evidencia_y_sin_500`).
 - **El historial solo consulta por el puerto (B24):** las rutas de ejecuciones no tocan
   `almacenamiento` ni SQL; consumen `PuertoEjecuciones` (INYECTADO en `crear_app`), cuyos
   DTO congelados traen exactamente lo que B20 escribió. El filtro se valida contra el
@@ -147,11 +158,13 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
   (`test_web.py::test_ejecucion_inexistente_y_de_otro_origen_responden_404_sin_revelar_datos`,
   `tests/e2e/test_historial.py`).
 - **El detalle no maquilla lo persistido (B24):** una ejecución en curso muestra «no
-  aplica» en fin, duración, conteos y error (nada inventado); una en `error` muestra su
-  `detalle_error` tal cual y sus conteos vacíos; el resultado se etiqueta con el literal
+  aplica» en fin, duración, conteos y error (nada inventado); una en `error` muestra
+  sus conteos vacíos y su `detalle_error` saneado al presentar (B57, ronda 2 — única
+  excepción, que no altera lo guardado); el resultado se etiqueta con el literal
   persistido (`ok_sin_cambios` nunca se presenta como `ok`). CONFIRMADO POR PRUEBA
   (`test_web.py::test_el_detalle_de_una_ejecucion_en_curso_no_inventa_fin_ni_conteos`,
-  `::test_el_detalle_muestra_los_conteos_persistidos_y_el_error_en_el_idioma`).
+  `::test_el_detalle_muestra_los_conteos_persistidos_y_el_error_en_el_idioma`,
+  `::test_el_detalle_de_ejecucion_tambien_presenta_el_error_saneado`).
 - **Las carpetas solo se tocan por el puerto (B16):** las rutas de carpetas consumen
   `PuertoCarpetas` inyectado; el árbol, el camino y los afectados directos salen de sus
   DTO congelados (`arbol`, `camino_hasta`, `buscar_nodo`, `contenido`). Cada operación

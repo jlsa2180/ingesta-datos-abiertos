@@ -20,7 +20,7 @@
   <dt>{{ t("ejecucion_filas_eliminadas") }}</dt>
   <dd>{% if ejecucion.filas_eliminadas is not none %}{{ ejecucion.filas_eliminadas }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
   <dt>{{ t("ejecucion_detalle_error") }}</dt>
-  <dd>{% if ejecucion.detalle_error %}{{ ejecucion.detalle_error }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
+  <dd>{% if detalle_error %}{{ detalle_error }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</dd>
 </dl>
 <p><a href="/origenes/{{ origen_id }}/ejecuciones?idioma={{ idioma }}">{{ t("ejecucion_volver_historial") }}</a></p>
 {% endblock %}

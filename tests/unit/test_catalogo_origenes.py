@@ -377,3 +377,46 @@ def test_el_saneado_no_explica_la_causa_en_ningun_idioma_solo_quita_lo_sensible(
     assert detalle_error_seguro(detalle) == (
         "timeout pidiendo https://datos.ejemplo.es/x: se agotó la espera"
     )
+
+
+@pytest.mark.parametrize(
+    ("detalle", "esperado"),
+    [
+        # los tres casos reproducidos en la ronda 1 (hallazgo 1): comilla simple legal
+        # en la query, query partida por un blanco sin codificar y ángulos en la query
+        (
+            "la API respondió 500 para https://h.es/a?x='y'&token=secreto",
+            "la API respondió 500 para https://h.es/a",
+        ),
+        (
+            "la API respondió 500 para https://h.es/a?q=a b&token=secreto",
+            "la API respondió 500 para https://h.es/a",
+        ),
+        (
+            "la API respondió 500 para https://h.es/a?token=<x>…",
+            "la API respondió 500 para https://h.es/a",
+        ),
+        # variantes: varias URLs en el mensaje, esquema en mayúsculas y con puerto
+        (
+            "reenvío de https://usuario:secreta@h.es/a?token=secreto hacia "
+            "https://otro.ejemplo.es/b?x=secreto#fallo",
+            "reenvío de https://h.es/a hacia https://otro.ejemplo.es/b",
+        ),
+        (
+            "la API respondió 500 para HTTPS://USUARIO:SECRETO@H.ES/A?TOKEN=SECRETO",
+            "la API respondió 500 para https://h.es/A",
+        ),
+        (
+            "timeout pidiendo https://h.es:8443/a?token=secreto&x=1",
+            "timeout pidiendo https://h.es:8443/a",
+        ),
+    ],
+)
+def test_la_query_se_descarta_hasta_el_blanco_aun_con_comillas_angulos_o_blancos(detalle, esperado):
+    """Hallazgo 1 (ronda 1 de B57): detectado `?` o `#` en la URL, se descarta TODO
+    hasta el siguiente blanco ASCII — sin parar en comillas, ángulos ni signos —,
+    también si la query se partió en un blanco sin codificar; ni `token` ni `secreto`
+    aparecen en ningún caso."""
+    resultado = detalle_error_seguro(detalle)
+    assert resultado == esperado
+    assert "token" not in resultado and "secreto" not in resultado

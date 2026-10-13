@@ -83,8 +83,26 @@ class _VistaOrigen:
     cadencia_segundos: int | None
 
 
-def _vista_de_origen(origen: ResumenOrigen, salud: SaludOrigen) -> _VistaOrigen:
-    """La fila del origen: identidad del `ResumenOrigen` y salud de B53 ya saneada."""
+def _vista_de_origen(origen: ResumenOrigen, salud: SaludOrigen | None) -> _VistaOrigen:
+    """La fila del origen: identidad del `ResumenOrigen` y salud de B53 ya saneada.
+
+    ``salud`` puede faltar si un alta se confirma entre `listar()` y `salud()` (dos
+    lecturas del catálogo persistido): la fila sale con el estado del resumen y sin
+    evidencia, no un 500 (hallazgo 6, ronda 1 de B57).
+    """
+    if salud is None:
+        return _VistaOrigen(
+            id=origen.id,
+            nombre=origen.nombre,
+            tipo=origen.tipo,
+            destino_tipo=origen.destino_tipo,
+            estado=origen.estado,
+            iniciada=None,
+            resultado=None,
+            detalle_error=None,
+            frecuencia=None,
+            cadencia_segundos=None,
+        )
     return _VistaOrigen(
         id=origen.id,
         nombre=origen.nombre,
@@ -154,7 +172,9 @@ def crear_app(
             id_carpeta_actual=id_carpeta,
             subcarpetas=nodo_actual.subcarpetas if nodo_actual else arbol,
             origenes=[
-                _vista_de_origen(origen, salud_por_origen[origen.id])
+                # .get y no [id]: un alta confirmada entre las dos lecturas deja al
+                # origen sin fila de salud y la vista la presenta sin evidencia
+                _vista_de_origen(origen, salud_por_origen.get(origen.id))
                 for origen in origenes.listar()
                 if origen.carpeta_id == id_carpeta
             ],
@@ -253,7 +273,9 @@ def crear_app(
         request: Request, origen_id: str, ejecucion_id: str, idioma: str | None = None
     ) -> HTMLResponse:
         """El detalle de una ejecución del origen de la URL (B24 criterio 3): inicio, fin,
-        duración, tipo, resultado, conteos y error, tal como los escribió la ejecución."""
+        duración, tipo, resultado y conteos tal como los escribió la ejecución; el error
+        por el mismo saneador del listado (decisión del PO en B57, hallazgo 3 de la
+        ronda 1): el `detalle_error` persistido queda intacto."""
         contexto = contexto_base(request, idioma)
         try:
             nombre = _nombre_de_origen(origenes, origen_id)
@@ -262,7 +284,12 @@ def crear_app(
             # origen inexistente, ejecución inexistente o de otro origen: el mismo 404
             # legible, sin revelar datos de ningún otro origen
             return error_404(plantillas, request, contexto, contexto["idioma"])
-        contexto.update(origen_id=origen_id, origen_nombre=nombre, ejecucion=ejecucion)
+        contexto.update(
+            origen_id=origen_id,
+            origen_nombre=nombre,
+            ejecucion=ejecucion,
+            detalle_error=detalle_error_seguro(ejecucion.detalle_error),
+        )
         return plantillas.TemplateResponse(request, "ejecucion_detalle.html", contexto)
 
     return app

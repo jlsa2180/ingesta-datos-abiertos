@@ -39,10 +39,21 @@ PREFIJO_ERROR_ESTRUCTURA = "ErrorEstructura:"
 # ni nada fuera de la stdlib (criterio 3 de B57).
 _DECIMAL = re.compile(r"[0-9]+")
 
-# Una URL http(s) dentro del texto: desde el esquema hasta el primer espacio, ángulo o
-# comilla. Los mensajes que `fuentes` hace persistir intercalan la URL sin escapar
-# (p. ej. «la API respondió 500 para https://…?token=…»).
-_URL_EN_TEXTO = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+# Una URL http(s) dentro del texto. Los mensajes que `fuentes` hace persistir intercalan
+# la URL sin escapar (p. ej. «la API respondió 500 para https://…?token=…»). Sin query ni
+# fragmento, se corta en el primer blanco, ángulo o comilla; con ellos, la URL llega hasta
+# el siguiente blanco ASCII — la comilla simple es legal en una query (RFC 3986) y httpx
+# no la codifica, así que parar en ' " < > dejaría la query a la vista (hallazgo 1 de la
+# ronda 1 de B57).
+_URL_EN_TEXTO = re.compile(
+    r"https?://[^\s<>\"']*[?#]\S*"  # con query/fragmento: desde ? o # hasta el blanco
+    r"|https?://[^\s<>\"']*",  # sin ellos: hasta el blanco, ángulo o comilla
+    re.IGNORECASE,
+)
+
+# Una query puede llevar un blanco sin codificar y quedar partida en dos palabras: lo que
+# siga al blanco con forma de parámetro (`=` o `&`, y sin ser otra URL) es query también.
+_CONTINUACION_DE_QUERY = re.compile(r"(?:\s+(?!https?://)\S*[=&]\S*)+")
 
 _ESTADOS_POR_RESULTADO = {
     "ok_sin_cambios": "ok",
@@ -229,24 +240,54 @@ def detalle_error_seguro(detalle_error: str | None) -> str | None:
 
     La evidencia persistida no se toca (el detalle histórico de B24 y el contrato
     CONTRACT-error-estructura quedan intactos): este saneado es solo de presentación y
-    vive en `catalogo` para que ni `web` ni nadie cuelgue un secreto por descuido. De
-    cada URL, incrustada o no en el mensaje, se conservan esquema, host y ruta y se
-    eliminan usuario/contraseña, query y fragmento —
-    ``https://u:p@datos.ejemplo.es/a?token=s#x`` queda en ``https://datos.ejemplo.es/a``
-    — con lo que la causa del mensaje sigue siendo legible en cualquier idioma.
+    vive en `catalogo` para que ni `web` ni nadie cuelgue un secreto por descuido.
+
+    Alcance: toda URL http(s) CON ESQUEMA incrustada en el mensaje. Quedan fuera, sin
+    sanear, las URLs sin esquema o de otro esquema (``ftp://…``, ``//h.es/a``,
+    ``datos.ejemplo.es/api?token=…``) y un parámetro suelto fuera de una URL; los
+    conectores solo piden http(s) con la URL completa de la configuración, así que los
+    mensajes actuales no los traen (hallazgo 2, ronda 1 de B57).
+
+    De cada URL del alcance se conservan esquema, host y ruta, y se eliminan
+    usuario/contraseña y TODO lo que siga del primer ``?`` o ``#``: la query/fragmento
+    se descarta hasta el siguiente blanco ASCII, sin parar en comillas ni signos —
+    «la API respondió 500 para https://u:p@datos.ejemplo.es/a?x='y'&token=s#x» queda en
+    «la API respondió 500 para https://datos.ejemplo.es/a» —, y una query partida por un
+    blanco sin codificar arrastra lo que siga con forma de parámetro. Así la causa del
+    mensaje sigue siendo legible en cualquier idioma.
     """
     if detalle_error is None:
         return None
 
-    def _saneada(coincidencia: re.Match[str]) -> str:
-        partes = urlsplit(coincidencia.group(0))
-        try:
-            puerto = f":{partes.port}" if partes.port else ""
-        except ValueError:  # puerto mal formado en el texto: se presenta sin él
-            puerto = ""
-        return urlunsplit((partes.scheme, (partes.hostname or "") + puerto, partes.path, "", ""))
+    partes: list[str] = []
+    leido = 0
+    for coincidencia in _URL_EN_TEXTO.finditer(detalle_error):
+        partes.append(detalle_error[leido : coincidencia.start()])
+        token = coincidencia.group(0)
+        fin = coincidencia.end()
+        if "?" in token or "#" in token:
+            continuacion = _CONTINUACION_DE_QUERY.match(detalle_error, fin)
+            if continuacion is not None:
+                fin = continuacion.end()
+        partes.append(_url_presentable(token))
+        leido = fin
+    partes.append(detalle_error[leido:])
+    return "".join(partes)
 
-    return _URL_EN_TEXTO.sub(_saneada, detalle_error)
+
+def _url_presentable(token: str) -> str:
+    """Esquema, host y puerto de la URL del token; credenciales, query ni fragmento."""
+    corte = len(token)
+    for separador in ("?", "#"):
+        indice = token.find(separador)
+        if indice != -1:
+            corte = min(corte, indice)
+    partes = urlsplit(token[:corte])
+    try:
+        puerto = f":{partes.port}" if partes.port else ""
+    except ValueError:  # puerto mal formado en el texto: se presenta sin él
+        puerto = ""
+    return urlunsplit((partes.scheme, (partes.hostname or "") + puerto, partes.path, "", ""))
 
 
 def calcular_salud(

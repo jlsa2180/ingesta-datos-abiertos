@@ -537,6 +537,13 @@ def _id_de(ruta_bd, reloj, nombre):
     return resumen.id
 
 
+def _fila_del_listado(html, nombre):
+    """La fila del listado del origen llamado `nombre`, para aserciones acotadas a ella
+    (hallazgo 7, ronda 1 de B57: lo que vale para un origen no se deduce de todo el HTML)."""
+    (fila,) = [trozo for trozo in html.split("<tr>") if f"<td>{nombre}</td>" in trozo]
+    return fila.split("</tr>")[0]
+
+
 def test_salud_de_un_origen_recien_alta_es_nunca_ejecutado_con_la_evidencia_del_alta(
     ruta_salud, reloj
 ):
@@ -701,8 +708,17 @@ def test_el_listado_presenta_la_salud_con_sus_seis_estados(cliente_salud, ruta_s
     assert "Overdue" in r_en.text
     assert "Paused" in r_en.text
     assert "OK (no changes)" in r_en.text
-    # en ningún idioma la ausencia de ejecuciones se presenta como éxito
-    assert r_es.text.count("<td>—</td>") >= 2  # Nunca: sin inicio ni resultado
+    # en ningún idioma la ausencia de ejecuciones se presenta como éxito: la FILA de
+    # «Nunca» no muestra inicio, resultado, error, frecuencia ni cadencia, ni éxito
+    # alguno (hallazgo 7, ronda 1 de B57: atado a su fila y no a todo el HTML)
+    fila_nunca_es = _fila_del_listado(r_es.text, "Nunca")
+    assert "Nunca ejecutado" in fila_nunca_es
+    assert fila_nunca_es.count("<td>—</td>") == 5
+    assert "OK" not in fila_nunca_es
+    fila_nunca_en = _fila_del_listado(r_en.text, "Nunca")
+    assert "Never run" in fila_nunca_en
+    assert fila_nunca_en.count("<td>—</td>") == 5
+    assert "OK" not in fila_nunca_en
     assert "Never" not in r_es.text and "Overdue" not in r_es.text
 
 
@@ -765,3 +781,94 @@ def test_el_error_estructural_se_presenta_por_el_prefijo_exacto(cliente_salud, r
     estados = {s.origen_id: s for s in origenes.salud()}
     assert estados[estructural.id].error_estructural is True
     assert estados[vacia.id].error_estructural is False
+
+
+def test_el_detalle_error_con_html_llega_escapado_al_listado(cliente_salud, ruta_salud, reloj):
+    """Hallazgo 7 (ronda 1 de B57): un `detalle_error` con `<table>` se presenta
+    escapado (`&lt;table&gt;`): el mensaje persistido no abre ningún elemento HTML."""
+    client, _ = cliente_salud
+    origen = _alta_salud(ruta_salud, reloj, "ConTabla")
+    _sembrar_ejecucion(
+        ruta_salud,
+        reloj,
+        origen.id,
+        resultado="error",
+        detalle_error="ErrorEstructura: el selector no resolvió ninguna <table>",
+    )
+
+    r = client.get("/origenes")
+    assert r.status_code == 200
+    assert "ninguna &lt;table&gt;" in r.text
+    assert "ninguna <table>" not in r.text
+
+
+def test_un_origen_sin_fila_de_salud_se_presenta_sin_evidencia_y_sin_500(
+    ruta_salud, reloj, despachador
+):
+    """Hallazgo 6 (ronda 1 de B57): un alta confirmada entre `listar()` y `salud()`
+    deja al origen sin fila de salud; el listado responde 200 presentándolo con el
+    estado del resumen y sin evidencia, en vez de lanzar `KeyError`."""
+
+    class SaludTardia:
+        """El puerto que ve la web: `salud()` aún no trae al recién dado de alta."""
+
+        def __init__(self, puerto, id_ausente):
+            self._puerto = puerto
+            self._id_ausente = id_ausente
+
+        def listar(self):
+            return self._puerto.listar()
+
+        def dar_de_alta(self, solicitud):
+            return self._puerto.dar_de_alta(solicitud)
+
+        def salud(self):
+            return [s for s in self._puerto.salud() if s.origen_id != self._id_ausente]
+
+    origen = _alta_salud(ruta_salud, reloj, "Tardio")
+    app = crear_app(
+        origenes=SaludTardia(_puerto_salud(ruta_salud, reloj), origen.id),
+        ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
+        carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
+        despachador=despachador,
+    )
+    with TestClient(app) as client:
+        r = client.get("/origenes")
+
+    assert r.status_code == 200
+    fila = _fila_del_listado(r.text, "Tardio")
+    assert "Nunca ejecutado" in fila  # el estado del resumen: sin evidencia inventada
+    assert fila.count("<td>—</td>") == 5  # inicio, resultado, error, frecuencia y cadencia
+    assert "OK" not in fila  # y la ausencia de evidencia nunca se presenta como éxito
+
+
+def test_el_detalle_de_ejecucion_tambien_presenta_el_error_saneado(
+    cliente_salud, ruta_salud, reloj
+):
+    """Hallazgo 3 (ronda 1 de B57, decisión del PO): la página de detalle de B24 pasa
+    el `detalle_error` por el MISMO saneador del catálogo que el listado: ni `token`
+    ni `secreto` aparecen en el HTML, la causa sigue legible y la evidencia persistida
+    queda intacta (a un clic ya no está el secreto que la vista oculta)."""
+    client, origenes = cliente_salud
+    ejecuciones = RepositorioEjecuciones(lambda: Repositorio(ruta_salud, reloj=reloj.ahora))
+    origen = _alta_salud(ruta_salud, reloj, "ConTokenEnDetalle")
+    detalle = (
+        "ErrorHttp: la API respondió 500 para "
+        "https://uscriptor:palabra_secreta@datos.ejemplo.es/api/indicadores"
+        "?token=secreto&pagina=2"
+    )
+    ejecucion = _sembrar_ejecucion(
+        ruta_salud, reloj, origen.id, resultado="error", detalle_error=detalle
+    )
+
+    r = client.get(f"/origenes/{origen.id}/ejecuciones/{ejecucion.id}")
+    assert r.status_code == 200
+    assert "token" not in r.text  # ni el nombre del parámetro
+    assert "secreto" not in r.text  # ni su valor
+    assert "uscriptor" not in r.text and "palabra_secreta" not in r.text  # sin credenciales
+    assert "https://datos.ejemplo.es/api/indicadores" in r.text  # la causa sigue legible
+    assert "la API respondió 500" in r.text
+    # el saneado es solo de presentación: lo persistido no se toca
+    assert ejecuciones.detalle(origen.id, ejecucion.id).detalle_error == detalle
+    (salud,) = [s for s in origenes.salud() if s.origen_id == origen.id]
+    assert salud.detalle_error == detalle

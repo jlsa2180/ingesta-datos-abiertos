@@ -130,12 +130,18 @@ Veredicto: CAMBIOS (por el hallazgo 1; los menores 2, 4-7 se pueden resolver en 
   de ejecuciones nunca se muestra como éxito —, último error, frecuencia configurada,
   cadencia esperada y el enlace al historial real de B24; columnas y `estado_retrasado`
   en los catálogos i18n es/en (`Overdue` en inglés), sin texto en duro (NFR2).
-- Añadido: `catalogo.detalle_error_seguro` (criterio 1): saneado de presentación que
-  elimina usuario/contraseña y query/fragmento de toda URL incrustada en
-  `detalle_error` (p. ej. un error realista de `json_api` con `?token=secreto`) sin
-  modificar la evidencia persistida; la prueba demuestra que ni `token` ni `secreto`
-  aparecen en el HTML de ningún idioma, la causa sigue legible y el enlace al historial
-  permanece.
+- Añadido: `catalogo.detalle_error_seguro` (criterio 1): saneado de presentación de
+  toda URL http(s) con esquema incrustada en `detalle_error` (p. ej. un error realista
+  de `json_api` con `?token=secreto`) sin modificar la evidencia persistida; elimina
+  usuario/contraseña y descarta query/fragmento desde el primer `?` o `#` hasta el
+  siguiente blanco ASCII — comillas, ángulos y signos incluidos, y una query partida
+  por un blanco sin codificar se arrastra (ronda 2) —; la prueba demuestra que ni
+  `token` ni `secreto` aparecen en el HTML de ningún idioma, la causa sigue legible y
+  el enlace al historial permanece.
+- Cambiado: la página de detalle de una ejecución (B24) presenta el `detalle_error`
+  por el mismo saneador del catálogo que el listado (decisión del PO, ronda 2 de B57):
+  el secreto que la vista oculta ya no queda a un clic por el enlace al historial; lo
+  persistido sigue intacto.
 - Corregido: `cadencia_segundos` acepta solo la forma decimal canónica del programador
   (`entero_positivo`/`_DECIMAL`): `+60`, `" 60"`, `6_0` y dígitos Unicode (`٦٠`)
   devuelven `None` (añadidos al `parametrize`) y `60` sigue derivando 60 segundos
@@ -153,7 +159,8 @@ Veredicto: CAMBIOS (por el hallazgo 1; los menores 2, 4-7 se pueden resolver en 
   fallo HTTP, fallo estructural solo por el prefijo exacto, entrada vacía no
   estructural, retraso/misfire, recuperación, pausa y reinicio; P10 sigue en verde.
 - Atlas actualizado: generado · subsistemas/catalogo.md, subsistemas/web.md ·
-  INTERFACES INTF-catalogo-origenes y API-web-rutas-origenes · CONTRATOS ninguno
+  INTERFACES INTF-catalogo-origenes, API-web-rutas-origenes y API-web-rutas-ejecuciones
+  · CONTRATOS ninguno
 
 ## Notas
 
@@ -177,3 +184,21 @@ Veredicto: CAMBIOS (por el hallazgo 1; los menores 2, 4-7 se pueden resolver en 
   «Overdue» (el glosario no fijaba una en inglés). Fricción: el sandbox bloqueó
   `make tablero` y `ruff format` directos; el formato se aplicó a mano según lo que
   pide el formateador y el tablero queda para el Asistente del PO.
+- 2026-10-13 · Ronda 2 (CAMBIOS de la ronda 1): corregidos los hallazgos 1, 2, 3, 6 y
+  7; el 4 y el 5 quedan como notas, sin tocar. (1) El saneado descarta query/fragmento
+  desde el primer `?` o `#` hasta el siguiente blanco ASCII — sin parar en comillas,
+  ángulos ni signos — y arrastra una query partida por un blanco sin codificar; los
+  tres casos reproducidos y sus variantes (varias URLs, esquema en mayúsculas, puerto)
+  están en el parametrize del unitario y en ninguno sobreviven `token` ni `secreto`.
+  (2) Alcance declarado («toda URL http(s) con esquema») en el docstring y en
+  INTF-catalogo-origenes. (3) La página de detalle de B24 usa el MISMO saneador vía
+  catálogo, con prueba de integración (evidencia persistida intacta) y las reglas
+  actualizadas en web.md e INTERFACES. (6) `listar_origenes` usa `.get`: un origen sin
+  fila de salud sale con el estado del resumen y sin evidencia, no un 500 (prueba con
+  un puerto cuyo `salud()` omite al recién dado de alta). (7) La ausencia de
+  ejecuciones se comprueba en la FILA de «Nunca» (es/en: cinco `—`, sin éxito) y hay
+  prueba del detalle con `<table>` escapado al listado. `make verificar test` en verde
+  (1081 pruebas, cobertura 98 %) y `make lint` limpio; `make atlas` regenerado.
+  Fricción: el sandbox volvió a bloquear `ruff format` directo y `make format` (el
+  formato se aplicó a mano según lo que pedía el formateador) y `git log`; si también
+  me impide commitear, lo deja hecho el Asistente del PO.
