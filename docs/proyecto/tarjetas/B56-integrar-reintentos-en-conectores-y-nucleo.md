@@ -1,6 +1,6 @@
 # B56 — Integrar reintentos en conectores y núcleo
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 45
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3
 CREADA: 2026-10-12
 INICIO: 2026-10-12
-CIERRE: —
+CIERRE: 2026-10-12
 RAMA: feat/B56-integrar-reintentos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-12
 VERSION: —
 
 <!--
