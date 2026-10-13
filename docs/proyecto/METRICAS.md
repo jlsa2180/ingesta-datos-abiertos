@@ -1,4 +1,4 @@
-# Indicadores del proyecto (GENERADO 2026-10-12 — no editar)
+# Indicadores del proyecto (GENERADO 2026-10-13 — no editar)
 
 > `make metricas` lo regenera. Definiciones: `docs/proceso/indicadores.md`.
 
@@ -6,13 +6,13 @@
 
 | Fase | Estado | Tarjetas | Trabajo | Tiempo | SPI | Fin previsto | Previsión | Desvío | Semáforo |
 |---|---|---|---|---|---|---|---|---|---|
-| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-12 | +19 d | ⚪ |
-| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-12 | +9 d | ⚪ |
-| F02 Robustez y salud | en curso | 4/9 | 44 % | 22 % | 2.02 | 2026-11-13 | 2026-10-16 | -28 d | 🟢 |
-| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-15 | — | ⚪ sin datos |
-| F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-21 | — | ⚪ sin datos |
+| F00 Definición y decisiones | cerrada | 8/8 | 100 % | 100 % | 1.00 | 2026-09-23 | 2026-10-13 | +20 d | ⚪ |
+| F01 MVP núcleo de ingesta | cerrada | 23/23 | 100 % | 100 % | 1.00 | 2026-10-03 | 2026-10-13 | +10 d | ⚪ |
+| F02 Robustez y salud | en curso | 4/9 | 44 % | 24 % | 1.82 | 2026-11-13 | 2026-10-17 | -27 d | 🟢 |
+| F03 Escala y base de conocimiento | pendiente | 0/4 | 0 % | — | — | — | 2026-10-16 | — | ⚪ sin datos |
+| F04 Interfaz para no técnicos | pendiente | 0/11 | 0 % | — | — | — | 2026-10-22 | — | ⚪ sin datos |
 | F05 Agente interno | pendiente | 0/0 | — | — | — | — | — | — | ⚪ sin datos |
-| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-12 | — | ⚪ sin datos |
+| F06 Edición empresarial y comercialización (opcional) | pendiente | 0/1 | 0 % | — | — | — | 2026-10-13 | — | ⚪ sin datos |
 
 ## Flujo
 
@@ -38,7 +38,7 @@ WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 35
 
 ## Plan diario
 
-Cumplimiento (últimos 10 diarios): 3/7 = 43 % · Días registrados: 10
+Cumplimiento (últimos 10 diarios): 2/4 = 50 % · Días registrados: 11
 
 ## Calidad
 
