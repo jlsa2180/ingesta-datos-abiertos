@@ -1,6 +1,6 @@
 # B52 — Detectar cambios estructurales en tablas HTML
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 40
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-10-03
 INICIO: 2026-10-13
-CIERRE: —
+CIERRE: 2026-10-13
 RAMA: feat/B52-cambios-estructurales-html
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-13
 VERSION: —
 
 <!--
