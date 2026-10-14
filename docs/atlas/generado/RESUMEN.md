@@ -28,5 +28,6 @@ Símbolos públicos: 216 · Dependencias internas: 2 · Relaciones prueba→cód
 
 - Ficheros sin subsistema asignado: 0
 - Ficheros de código sin comentario de responsabilidad en la 1.ª línea: 0
-- Ficheros de más de 400 líneas (partir: cuestan más a personas e IAs): 1
+- Ficheros de más de 400 líneas (partir: cuestan más a personas e IAs): 2
+  - `src/ingesta/catalogo/origenes.py` (404)
   - `src/ingesta/fuentes/archivo.py` (437)

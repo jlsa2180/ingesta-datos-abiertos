@@ -427,6 +427,14 @@ def test_el_saneado_no_explica_la_causa_en_ningun_idioma_solo_quita_lo_sensible(
             "con credenciales https://us:pa'ss@h.es/a y sigue",
             "con credenciales https://h.es/a y sigue",
         ),
+        # ronda 4, hallazgo 11: la contraseña donde iría el puerto hace saltar el
+        # ValueError de urlsplit y el fallback ya no devuelve la autoridad cruda —
+        # ni con '/', '?' o '#' dentro del userinfo, ni con un «＠» (U+FF20) que
+        # NFKC normaliza a '@': lo que no se puede validar se oculta
+        ("https://usuario:secreto/1@h.es/a", "https://usuario/1@h.es/a"),
+        ("https://usuario:secreto#1@h.es/a", "https://usuario/"),
+        ("https://usuario:secreto?1@h.es/a", "https://usuario/"),
+        ("https://u:secreto＠h.es/a", "https://h.es/a"),
     ],
 )
 def test_la_query_se_descarta_hasta_el_blanco_aun_con_comillas_angulos_o_blancos(detalle, esperado):
@@ -454,27 +462,48 @@ def test_limite_documentado_query_con_blanco_sin_codificar_sin_forma_de_parametr
 # userinfo.
 _CARACTER_NO_BLANCO = st.characters(exclude_categories=("Cc", "Cs", "Zs", "Zl", "Zp"))
 
+# La contraseña además con '/', '?', '#' y '＠' forzados (hallazgo 11, ronda 3): son los
+# que rompen el parseo de la autoridad o la parten. El '/' sin codificar queda fuera de
+# la parte aleatoria: es exactamente la nota 5 / 11(b) que el PO pospuso (lo que va tras
+# ese '/' se trata como camino); el caso forzado «secreto/1» sí se comprueba entero.
+_CARACTER_SIN_BARRA = st.characters(
+    exclude_categories=("Cc", "Cs", "Zs", "Zl", "Zp"), exclude_characters="/"
+)
+_CONTRASENA_FORZADA = ("secreto/1", "secreto?1", "secreto#1", "secreto＠1")
+
 
 @given(
     prefijo=st.text(min_size=1, max_size=30),
-    userinfo=st.one_of(st.none(), st.text(_CARACTER_NO_BLANCO, min_size=1, max_size=15)),
+    usuario=st.sampled_from(("u", "us", "usuario")),
+    contrasena=st.one_of(
+        st.text(_CARACTER_SIN_BARRA, min_size=4, max_size=16),
+        st.sampled_from(_CONTRASENA_FORZADA),
+    ),
     ruta=st.text(_CARACTER_NO_BLANCO, max_size=20),
     secreto=st.text(_CARACTER_NO_BLANCO, min_size=4, max_size=16),
     ancla=st.one_of(st.none(), st.text(_CARACTER_NO_BLANCO, min_size=1, max_size=8)),
     sufijo=st.text(min_size=1, max_size=30),
+    sin_credenciales=st.booleans(),
 )
-def test_ninguna_ruta_ni_credencial_arbitrarias_dejan_ver_el_secreto_de_la_query(
-    prefijo, userinfo, ruta, secreto, ancla, sufijo
+def test_ninguna_ruta_ni_credencial_arbitrarias_dejan_ver_ninguno_de_los_secretos(
+    prefijo, usuario, contrasena, ruta, secreto, ancla, sufijo, sin_credenciales
 ):
-    """Hallazgo 8 (ronda 3 de B57), por propiedades: la URL es todo lo que va del
-    esquema al siguiente blanco, caiga lo que caiga en la ruta o el userinfo, así que
-    el secreto de la query NUNCA sobrevive al saneado y el texto que rodea a la URL
-    sigue encabezando el mensaje. Si esto falla, se corrige la regla, no la propiedad."""
+    """Hallazgos 8 (ronda 3) y 11 (ronda 4) de B57, por propiedades: la URL es todo lo
+    que va del esquema al siguiente blanco, caiga lo que caiga en la ruta o en el
+    userinfo, así que ni el secreto de la query NI LA CONTRASEÑA sobreviven al saneado
+    — también cuando la contraseña rompe el parseo con '?', '#' o '＠' — y el texto que
+    rodea a la URL sigue encabezando el mensaje. La contraseña con «/» sin codificar es
+    la excepción que el PO pospuso (nota 5 / 11(b)): la parte aleatoria no la genera y
+    el caso forzado «secreto/1» sí se comprueba entero. Si esto falla, se corrige la
+    regla, no la propiedad."""
     assume("://" not in prefijo and "://" not in sufijo)  # sin otras URLs que sanear
-    assume(all(secreto not in trozo for trozo in (prefijo, userinfo, ruta, sufijo) if trozo))
-    credenciales = f"{userinfo}@" if userinfo else ""
+    rodean = (prefijo, usuario, ruta, sufijo) + ((ancla,) if ancla else ())
+    assume(all(contrasena not in trozo and secreto not in trozo for trozo in rodean if trozo))
+    assume(contrasena != "h.es" and secreto != "h.es" and contrasena not in secreto)
+    credenciales = "" if sin_credenciales else f"{usuario}:{contrasena}@"
     fragmento = f"#{ancla}" if ancla else ""
     detalle = f"{prefijo} https://{credenciales}h.es{ruta}?token={secreto}{fragmento} {sufijo}"
     presentado = detalle_error_seguro(detalle)
     assert secreto not in presentado
+    assert contrasena not in presentado
     assert presentado.startswith(prefijo)

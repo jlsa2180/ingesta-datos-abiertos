@@ -282,12 +282,14 @@ Veredicto: CAMBIOS (por el hallazgo 11; 12 y 13 pueden ir en la misma ronda; 11(
   en los catálogos i18n es/en (`Overdue` en inglés), sin texto en duro (NFR2).
 - Añadido: `catalogo.detalle_error_seguro` (criterio 1): saneado de presentación de
   toda URL http(s) con esquema incrustada en `detalle_error` (p. ej. un error realista
-  de `json_api` con `?token=secreto`) sin modificar la evidencia persistida; elimina
-  usuario/contraseña y descarta query/fragmento desde el primer `?` o `#` hasta el
-  siguiente blanco ASCII — comillas, ángulos y signos incluidos, y una query partida
-  por un blanco sin codificar se arrastra (ronda 2) —; la prueba demuestra que ni
-  `token` ni `secreto` aparecen en el HTML de ningún idioma, la causa sigue legible y
-  el enlace al historial permanece.
+  de `json_api` con `?token=secreto`) sin modificar la evidencia persistida; la URL
+  abarca del esquema al siguiente blanco Unicode — comillas, ángulos y signos
+  incluidos, y una query partida por un blanco sin codificar se arrastra (ronda 2) —,
+  elimina usuario/contraseña — el userinfo hasta el último `@` de la autoridad y, si
+  la autoridad no se puede parsear, nunca la cruda: se oculta el puerto y lo que no
+  se valide (ronda 4) — y descarta query/fragmento desde el primer `?` o `#`; la
+  prueba demuestra que ni `token` ni `secreto` aparecen en el HTML de ningún idioma,
+  la causa sigue legible y el enlace al historial permanece.
 - Cambiado: la página de detalle de una ejecución (B24) presenta el `detalle_error`
   por el mismo saneador del catálogo que el listado (decisión del PO, ronda 2 de B57):
   el secreto que la vista oculta ya no queda a un clic por el enlace al historial; lo
@@ -376,3 +378,25 @@ Veredicto: CAMBIOS (por el hallazgo 11; 12 y 13 pueden ir en la misma ronda; 11(
   comentarios, docstrings, INTERFACES §INTF-catalogo-origenes y web.md. `make atlas`
   regenerado (SIMBOLOS/ARCHIVOS). `make verificar test` en verde (1088 pruebas,
   cobertura 98 %) y `make lint` limpio.
+- 2026-10-13 · Ronda 4 (CAMBIOS de la ronda 3), alcance acotado por el PO: corregidos
+  SOLO los hallazgos 11(a y c), 12 y 13; el 11(b) y las notas 4 y 5 siguen como notas
+  del PO. (11a) El fallback de `_url_presentable` ya no emite NUNCA la autoridad
+  cruda: cuando `urlsplit` no puede parsear (contraseña donde iría el puerto,
+  impostores Unicode que NFKC convierte en `/`, `?`, `:` o `@`), descarta el userinfo
+  hasta el ÚLTIMO `@` buscado sobre `unicodedata.normalize("NFKC", …)` de la
+  autoridad y se queda solo con lo anterior al primer `:` — el puerto no se muestra
+  en el fallback: lo que no se puede validar se oculta —. Los cuatro casos
+  reproducidos salen limpios y sin excepción («…:secreto/1@h.es/a» → «…usuario/1@h.es/a»;
+  «#1@h.es» y «?1@h.es» → «https://usuario/»; «＠» de ancho completo → «https://h.es/a»).
+  (11c) La propiedad de hypothesis afirma ahora que tampoco sobrevive el secreto del
+  USERINFO: la contraseña se genera aleatoria (sin `/`, que es exactamente la clase
+  nota 5 / 11(b) que el PO pospuso: lo que va tras un `/` sin codificar se trata como
+  camino) y además forzada con `/`, `?`, `#` y `＠` vía `st.sampled_from`
+  («secreto/1» entero sí se comprueba); sonda desechable confirma que la clase
+  pospuesta se comporta como en la ronda 3 (p. ej. «u:80/ss@h.es» visible como
+  puerto+camino). (12) §Cambios alineado con la regla vigente: URL hasta el siguiente
+  blanco Unicode, userinfo hasta el último `@`, fallback sin autoridad cruda. (13)
+  RUTA de INTF-catalogo-origenes corregida a `origenes.py:162` (única ruta del atlas
+  que apuntaba al fichero) y FIRMA del saneado ampliada con el fallback; `make atlas`
+  regenerado. `make verificar test` en verde (1092 pruebas, cobertura 98 %) y
+  `make lint` limpio.

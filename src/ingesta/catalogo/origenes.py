@@ -4,6 +4,7 @@
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol, runtime_checkable
@@ -257,7 +258,11 @@ def detalle_error_seguro(detalle_error: str | None) -> str | None:
 
     De cada URL del alcance se conservan esquema, host y ruta, y se eliminan las
     credenciales — el userinfo hasta el ÚLTIMO ``@`` de la autoridad — y TODO lo que
-    siga del primer ``?`` o ``#``. La URL se toma ENTERA, del esquema al siguiente
+    siga del primer ``?`` o ``#``. Si la autoridad no se puede parsear (una contraseña
+    donde iría el puerto, impostores Unicode de ``/``, ``?``, ``:`` o ``@``), no se
+    emite nunca la autoridad cruda: se presenta a lo sumo el host según esa misma regla
+    — sin puerto — y lo que no se pueda validar se oculta (hallazgo 11, ronda 3). La
+    URL se toma ENTERA, del esquema al siguiente
     blanco (el corte de `re` es Unicode: espacio, tabulación, salto, NBSP…): ningún
     carácter de la ruta o de las credenciales — la clave OData entre comillas
     «…/Productos('abc')», comillas dobles o ángulos de una `config.url` cruda, signos
@@ -302,6 +307,12 @@ def _url_presentable(token: str) -> str:
     o ``#`` y las credenciales — el userinfo hasta el ÚLTIMO ``@`` de la autoridad,
     como hace ``urlsplit.hostname`` — y solo si no queda ni ``?``, ni ``#``, ni ``@``
     se devuelven al texto los signos de `_PUNTUACION_FINAL` pegados al final.
+
+    Si ``urlsplit`` no puede parsear la autoridad (una contraseña donde iría el
+    puerto, o impostores Unicode que NFKC convierte en ``/``, ``?``, ``:`` o ``@``),
+    el fallback JAMÁS emite la autoridad cruda: sobre su forma NFKC descarta hasta el
+    último ``@`` y el puerto tras el primer ``:`` — lo que no se puede validar se
+    oculta (hallazgo 11 de la ronda 3 de B57).
     """
     corte = len(token)
     for separador in ("?", "#"):
@@ -321,14 +332,18 @@ def _url_presentable(token: str) -> str:
             + cola
         )
     except ValueError:
-        # netloc irreconocible (p. ej. caracteres Unicode que imitan '/' o '@'): el
-        # recorte manual conserva la garantía — sin query, sin fragmento y sin userinfo
-        # hasta el último '@' de la autoridad — aunque se pierda la normalización.
+        # netloc irreconocible (p. ej. la contraseña ocupando el lugar del puerto, o
+        # caracteres Unicode que NFKC convierte en '/', '?', ':' o '@'): la garantía no
+        # puede depender de poder parsear, así que aquí JAMÁS se emite la autoridad
+        # cruda (hallazgo 11 de la ronda 3 de B57). Sobre la forma NFKC de la autoridad
+        # se descarta el userinfo hasta el ÚLTIMO '@' y el puerto tras el primer ':';
+        # lo que no se puede validar se oculta, aunque se pierdan puerto y normalización.
         esquema, _, resto = limpio.partition("://")
         autoridad, _, camino = resto.partition("/")
+        autoridad = unicodedata.normalize("NFKC", autoridad)
         if "@" in autoridad:
             autoridad = autoridad.rpartition("@")[2]
-        return f"{esquema.lower()}://{autoridad}/{camino}{cola}"
+        return f"{esquema.lower()}://{autoridad.partition(':')[0]}/{camino}{cola}"
 
 
 def calcular_salud(
