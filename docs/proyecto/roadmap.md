@@ -53,10 +53,12 @@ de F01; sus siguientes versiones se decidirán al planificar cada fase, sin reut
 | 6 | B53 | Núcleo de salud persistente y cadencia omitida; depende de B14, B52 y B56. |
 | 7 | B57 | Presentación segura de la salud; depende de B53. |
 | 8 | B54 | Núcleo persistente de avisos, deduplicación, recuperación y entrega reintentable; depende de B14, B53 y B57. |
-| 9 | B58 | Disparo y presentación local de avisos, corrección de la base de retraso y P18; depende de B54. |
-| 10 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54, B56, B57 y B58. |
+| 9 | B58 | Disparo robusto de avisos tras ingestas manuales y programadas; depende de B54. |
+| 10 | B60 | Base temporal correcta y transiciones de aviso por retraso; depende de B54 y es independiente de B58. |
+| 11 | B61 | Sección web segura de avisos y P18 completo; depende de B58 y B60. |
+| 12 | B55 | Aceptación de P19: diez orígenes reales, dos semanas y un cambio posterior real; depende de B50–B54, B56–B58, B60 y B61. |
 
-B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. Por decisión del PO del 2026-10-14, B54 conserva el núcleo de avisos y pasa a Listo; B58 queda en Backlog hasta que B54 esté Hecha y después precede a B55. B59 es deuda técnica de F03, fuera de esta cadena y no bloquea B55 ni el cierre de F02. El canal de F02 queda fijado como entidad persistida más web local, sin red ni dependencias nuevas. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
+B48 es un defecto del **kit**, reasignado a F02 pero sin autorización de implementación. Sigue en Backlog, fuera de la cadena de producto: debe resolverse en el origen del kit y llegar por `make actualizar-kit`; la mitigación documentada permanece mientras tanto. Por decisión del PO del 2026-10-14, B54 conserva el núcleo de avisos y está Hecha; B58 queda en Listo con el disparo robusto, B60 asume la base temporal y el aviso de retraso, y B61 la web segura y P18 completo, antes de B55. B59 es deuda técnica de F03, fuera de esta cadena y no bloquea B55 ni el cierre de F02. El canal de F02 queda fijado como entidad persistida más web local, sin red ni dependencias nuevas. P11 conserva su veredicto abreviado de F01: P19 crea evidencia nueva para el cambio real pendiente.
 
 ## F03 — Escala y base de conocimiento (~2–4 semanas)
 
