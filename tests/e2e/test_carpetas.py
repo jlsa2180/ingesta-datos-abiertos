@@ -13,6 +13,7 @@ from ingesta.almacenamiento import (
     RepositorioEjecuciones,
     RepositorioOrigenes,
 )
+from ingesta.config import CLAVE_UMBRAL_RETRASO
 from ingesta.web import crear_app
 
 
@@ -31,6 +32,8 @@ def cliente(tmp_path, reloj):
     ruta_bd = tmp_path / "control.sqlite"
     with Repositorio(ruta_bd, reloj=reloj.ahora) as arranque:
         arranque.poner_configuracion("versiones_max", "5")
+        # la vista de orígenes lee la salud (B57): siembra la clave como hace la composición
+        arranque.poner_configuracion(CLAVE_UMBRAL_RETRASO, "300")
     fabrica = lambda: Repositorio(ruta_bd, reloj=reloj.ahora)  # noqa: E731
     app = crear_app(
         origenes=RepositorioOrigenes(fabrica),

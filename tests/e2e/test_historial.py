@@ -15,6 +15,7 @@ from ingesta.almacenamiento import (
     RepositorioEjecuciones,
     RepositorioOrigenes,
 )
+from ingesta.config import CLAVE_UMBRAL_RETRASO
 from ingesta.nucleo import ejecutar_ingesta
 from ingesta.web import crear_app
 
@@ -50,6 +51,7 @@ def test_el_historial_consulta_las_ejecuciones_que_el_ejecutor_persistio(tmp_pat
     ruta_bd = tmp_path / "control.sqlite"
     with Repositorio(ruta_bd) as arranque:
         arranque.poner_configuracion("versiones_max", "5")  # retención para publicar (NFR6)
+        arranque.poner_configuracion(CLAVE_UMBRAL_RETRASO, "300")  # salud del listado (B57)
 
     with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
         origen_a = repo.crear_origen(
@@ -141,3 +143,144 @@ def test_el_historial_consulta_las_ejecuciones_que_el_ejecutor_persistio(tmp_pat
         # ejecución inexistente del origen real: 404 legible, sin datos de ninguna otra
         r_inexistente = client.get(f"/origenes/{origen_a.id}/ejecuciones/no-existe")
         assert r_inexistente.status_code == 404
+
+
+# ---------------------------------------------- salud de orígenes (B57, criterio 2: P17)
+
+
+class ErrorHttp(Exception):
+    """La forma del fallo HTTP de `json_api` (B50): el ejecutor persiste su nombre."""
+
+
+class ErrorEstructura(Exception):
+    """La rotura estructural de B52: el contrato la reconoce por su nombre al inicio."""
+
+
+class FuenteConError:
+    """Fuente falsa que lanza el error dado: el ejecutor lo persiste «Tipo: mensaje»."""
+
+    def __init__(self, error: Exception) -> None:
+        self._error = error
+
+    def leer(self, origen):
+        raise self._error
+
+
+def test_la_salud_p17_cubre_fallo_estructural_retraso_recuperacion_pausa_y_reinicio(
+    tmp_path, reloj
+):
+    """P17 (criterio 2 de B57): fallo HTTP con URL real, fallo estructural reconocido
+    solo por `detalle_error.startswith("ErrorEstructura:")`, entrada vacía no
+    estructural, retraso/misfire, recuperación, pausa y reinicio — con reloj controlado,
+    sin red ni sleep, y toda la salud derivada solo de evidencia persistida."""
+    ruta_bd = tmp_path / "salud-p17.sqlite"
+    with Repositorio(ruta_bd) as arranque:
+        arranque.poner_configuracion("versiones_max", "5")
+        arranque.poner_configuracion(CLAVE_UMBRAL_RETRASO, "300")
+
+    def montar() -> TestClient:
+        """Una app nueva sobre el mismo fichero: cerrar y reabrir la aplicación."""
+        return TestClient(
+            crear_app(
+                origenes=RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+                ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+                carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+                despachador=DespachadorFalso(),
+            )
+        )
+
+    def puerto() -> RepositorioOrigenes:
+        return RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
+
+    def salud_del_origen():
+        (salud,) = [s for s in puerto().salud() if s.origen_id == origen.id]
+        return salud
+
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        origen = repo.crear_origen("Indicadores", "json_api", url="https://datos.ejemplo.es/api")
+        repo.cambiar_programacion(origen.id, programacion_activa=True, frecuencia="600")
+
+    # sin ejecuciones: nunca_ejecutado — la ausencia de ejecuciones jamás se ve como éxito
+    with montar() as client:
+        assert "Nunca ejecutado" in client.get("/origenes").text
+
+    # fallo HTTP: el mensaje real de json_api lleva la URL con sus parámetros; el HTML
+    # la presenta saneada (ni «token» ni «secreto») y la evidencia queda intacta
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        ejecutar_ingesta(
+            repo,
+            origen,
+            FuenteConError(
+                ErrorHttp(
+                    "la API respondió 500 para "
+                    "https://uscriptor:palabra_secreta@datos.ejemplo.es/api?token=secreto"
+                )
+            ),
+        )
+    (salud,) = [s for s in puerto().salud() if s.origen_id == origen.id]
+    assert salud.estado == "error"
+    assert "token=secreto" in salud.detalle_error  # lo persistido no se toca
+    with montar() as client:
+        r = client.get("/origenes")
+        assert ">Error<" in r.text
+        assert "token" not in r.text and "secreto" not in r.text
+        assert "palabra_secreta" not in r.text
+        assert "https://datos.ejemplo.es/api" in r.text  # la causa sigue legible
+
+    # entrada vacía: error genérico del ejecutor, SIN la categoría estructural
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        ejecutar_ingesta(repo, origen, FuenteFalsa([]))
+    (salud,) = [s for s in puerto().salud() if s.origen_id == origen.id]
+    assert salud.estado == "error"
+    assert salud.detalle_error.startswith("entrada vacía")
+    assert salud.error_estructural is False
+
+    # fallo estructural: SOLO el prefijo exacto al inicio recibe la categoría
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        ejecutar_ingesta(
+            repo,
+            origen,
+            FuenteConError(ErrorEstructura("el selector no resolvió ninguna <table>")),
+        )
+    (salud,) = [s for s in puerto().salud() if s.origen_id == origen.id]
+    assert salud.estado == "error"
+    assert salud.detalle_error.startswith("ErrorEstructura:")
+    assert salud.error_estructural is True
+
+    # retraso/misfire: la cadencia (600) más el umbral (300) vencen sin nueva ejecución
+    reloj.avanzar(timedelta(seconds=901))
+    assert salud_del_origen().estado == "retrasado"
+    with montar() as client:
+        r = client.get("/origenes")
+        assert "Retrasado" in r.text
+        assert "Overdue" in client.get("/origenes?idioma=en").text
+        assert "el selector no resolvió ninguna" in r.text
+
+    # reinicio con el reloj ya vencido: la misma salud se reproduce desde lo persistido
+    with montar() as client:
+        assert "Retrasado" in client.get("/origenes").text
+    assert salud_del_origen().estado == "retrasado"
+
+    # recuperación: una extracción con cambios renueva la evidencia y despeja el retraso
+    filas = [{"pais": "es", "pob": 48}]
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        ejecutar_ingesta(repo, origen, FuenteFalsa(filas))
+    assert salud_del_origen().estado == "ok_con_cambios"
+    with montar() as client:
+        assert "OK (con cambios)" in client.get("/origenes").text
+
+    # pausa: gana a cualquier retraso y no deriva retraso, aunque pase un mes
+    with Repositorio(ruta_bd, reloj=reloj.ahora) as repo:
+        repo.cambiar_programacion(origen.id, programacion_activa=False, frecuencia="600")
+    reloj.avanzar(timedelta(days=30))
+    salud = salud_del_origen()
+    assert salud.estado == "pausado"
+    assert salud.retraso_segundos is None
+
+    # reinicio final: la pausa y la última evidencia siguen ahí, solo desde la SQLite
+    with montar() as client:
+        r = client.get("/origenes")
+        assert r.status_code == 200
+        assert "Pausado" in r.text
+        assert "OK (con cambios)" in r.text
+    assert salud_del_origen().estado == "pausado"

@@ -4,6 +4,8 @@ from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from hypothesis import assume, given
+from hypothesis import strategies as st
 
 from ingesta.catalogo import (
     ESTADOS_SALUD,
@@ -13,6 +15,7 @@ from ingesta.catalogo import (
     cadencia_segundos,
     calcular_estado_origen,
     calcular_salud,
+    detalle_error_seguro,
     es_error_estructural,
     validar_configuracion_extraccion,
 )
@@ -220,7 +223,7 @@ def test_salud_retrasada_gana_al_resultado_obsoleto_y_lo_conserva():
     assert salud.error_estructural is True
 
 
-def test_paused_gana_al_retraso_y_no_deriva_retraso():
+def test_pausado_gana_al_retraso_y_no_deriva_retraso():
     """Un origen con frecuencia e inactivo se ve pausado pase lo que pase (criterio 1 de B23)."""
     salud = _salud(
         programacion_activa=False,
@@ -247,8 +250,12 @@ def test_una_evidencia_sin_resultado_no_cuenta_como_completada():
     assert salud.referencia == T0  # sin completada, la base vuelve al alta
 
 
-@pytest.mark.parametrize("frecuencia", [None, "abc", "0", "-60", "600.5"])
-def test_sin_cadencia_derivabla_no_hay_retraso_ni_estado_retrasado(frecuencia):
+@pytest.mark.parametrize(
+    "frecuencia", [None, "abc", "0", "-60", "600.5", "+60", " 60", "6_0", "٦٠"]
+)
+def test_sin_cadencia_no_derivable_no_hay_retraso_ni_estado_retrasado(frecuencia):
+    """Solo la forma canónica del programador deriva cadencia (criterio 3 de B57); lo
+    que el programador no programaría tampoco se considera vencido aquí."""
     salud = _salud(
         programacion_activa=True,
         frecuencia=frecuencia,
@@ -263,10 +270,19 @@ def test_sin_cadencia_derivabla_no_hay_retraso_ni_estado_retrasado(frecuencia):
 
 
 def test_cadencia_segundos_traduce_la_forma_canonica():
+    assert cadencia_segundos("60") == 60
     assert cadencia_segundos("600") == 600
     assert cadencia_segundos("3600") == 3600
     assert cadencia_segundos(None) is None
     assert cadencia_segundos("1h") is None
+
+
+@pytest.mark.parametrize("frecuencia", ["+60", " 60", "6_0", "٦٠"], ids=str)
+def test_cadencia_segundos_rechaza_lo_no_canonico_igual_que_el_programador(frecuencia):
+    """Criterio 3 de B57: `int()` a pelo aceptaba estos casos que el programador
+    (entero_positivo/_DECIMAL) rechaza; la salud no deriva una cadencia que nadie
+    programaría (hallazgo 2 de la revisión de B53)."""
+    assert cadencia_segundos(frecuencia) is None
 
 
 def test_un_reloj_atrasado_no_da_retraso_negativo():
@@ -311,3 +327,183 @@ def test_la_salud_marca_lo_estructural_desde_el_detalle_persistido():
     assert salud.error_estructural is False
     salud = _salud(resultado="ok_con_cambios")
     assert salud.error_estructural is False
+
+
+# -- saneado de presentación del último error (B57, criterio 1) ---------------------------
+
+
+def test_el_detalle_sin_urls_se_presenta_tal_cual():
+    """Sin URL no hay nada que sane: la causa queda íntegra, también la estructural."""
+    detalle = "ErrorEstructura: el selector no resolvió ninguna <table>"
+    assert detalle_error_seguro(detalle) == detalle
+    assert detalle_error_seguro(None) is None
+
+
+def test_el_saneado_quita_credenciales_query_y_fragmento_de_la_url_incrustada():
+    """Criterio 1 de B57: toda URL del mensaje —incrustada o no— pierde
+    usuario/contraseña, query y fragmento, y el resto del mensaje queda legible."""
+    detalle = (
+        "ErrorHttp: la API respondió 500 para "
+        "https://usuario:secreta@datos.ejemplo.es/api/indicadores?token=secreto&pagina=2#fallo"
+    )
+    assert detalle_error_seguro(detalle) == (
+        "ErrorHttp: la API respondió 500 para https://datos.ejemplo.es/api/indicadores"
+    )
+
+
+def test_el_saneado_conserva_la_url_ya_segura_y_el_puerto_de_la_autoridad():
+    """Una URL sin credenciales, query ni fragmento se presenta idéntica; con puerto,
+    se conserva junto al host."""
+    assert detalle_error_seguro("fallo pidiendo https://datos.ejemplo.es/api") == (
+        "fallo pidiendo https://datos.ejemplo.es/api"
+    )
+    assert detalle_error_seguro("timeout pidiendo https://datos.ejemplo.es:8443/v1: timeout") == (
+        "timeout pidiendo https://datos.ejemplo.es:8443/v1: timeout"
+    )
+
+
+def test_el_saneado_trata_todas_las_urls_del_mensaje():
+    detalle = (
+        "reenvío de https://usuario:secreta@datos.ejemplo.es/a?token=secreto hacia "
+        "https://otro.ejemplo.es/b#ancla"
+    )
+    assert detalle_error_seguro(detalle) == (
+        "reenvío de https://datos.ejemplo.es/a hacia https://otro.ejemplo.es/b"
+    )
+
+
+def test_el_saneado_no_explica_la_causa_en_ningun_idioma_solo_quita_lo_sensible():
+    """La causa legible se conserva tal cual se persistió (los mensajes de `fuentes` son
+    técnicos): el idioma lo pone el catálogo i18n alrededor, no el saneado."""
+    detalle = "timeout pidiendo https://usuario:secreta@datos.ejemplo.es/x: se agotó la espera"
+    assert detalle_error_seguro(detalle) == (
+        "timeout pidiendo https://datos.ejemplo.es/x: se agotó la espera"
+    )
+
+
+@pytest.mark.parametrize(
+    ("detalle", "esperado"),
+    [
+        # los tres casos reproducidos en la ronda 1 (hallazgo 1): comilla simple legal
+        # en la query, query partida por un blanco sin codificar y ángulos en la query
+        (
+            "la API respondió 500 para https://h.es/a?x='y'&token=secreto",
+            "la API respondió 500 para https://h.es/a",
+        ),
+        (
+            "la API respondió 500 para https://h.es/a?q=a b&token=secreto",
+            "la API respondió 500 para https://h.es/a",
+        ),
+        (
+            "la API respondió 500 para https://h.es/a?token=<x>…",
+            "la API respondió 500 para https://h.es/a",
+        ),
+        # variantes: varias URLs en el mensaje, esquema en mayúsculas y con puerto
+        (
+            "reenvío de https://usuario:secreta@h.es/a?token=secreto hacia "
+            "https://otro.ejemplo.es/b?x=secreto#fallo",
+            "reenvío de https://h.es/a hacia https://otro.ejemplo.es/b",
+        ),
+        (
+            "la API respondió 500 para HTTPS://USUARIO:SECRETO@H.ES/A?TOKEN=SECRETO",
+            "la API respondió 500 para https://h.es/A",
+        ),
+        (
+            "timeout pidiendo https://h.es:8443/a?token=secreto&x=1",
+            "timeout pidiendo https://h.es:8443/a",
+        ),
+        # ronda 2, hallazgo 8: comillas y ángulos en la RUTA (la clave OData entre
+        # comillas que httpx no codifica, una `config.url` cruda) y una contraseña con
+        # comilla en el userinfo ya no cortan la URL antes del `?`: la URL es todo lo
+        # que va del esquema al siguiente blanco
+        (
+            "500 para https://h.es/odata/Productos('abc')?$filter=x&token=secreto",
+            "500 para https://h.es/odata/Productos('abc')",
+        ),
+        ("https://h.es/a'b?token=secreto", "https://h.es/a'b"),
+        ('https://h.es/a"b?token=secreto', 'https://h.es/a"b'),
+        ("https://h.es/a<b>?token=secreto", "https://h.es/a<b>"),
+        (
+            "con credenciales https://us:pa'ss@h.es/a y sigue",
+            "con credenciales https://h.es/a y sigue",
+        ),
+        # ronda 4, hallazgo 11: la contraseña donde iría el puerto hace saltar el
+        # ValueError de urlsplit y el fallback ya no devuelve la autoridad cruda —
+        # ni con '/', '?' o '#' dentro del userinfo, ni con un «＠» (U+FF20) que
+        # NFKC normaliza a '@': lo que no se puede validar se oculta
+        ("https://usuario:secreto/1@h.es/a", "https://usuario/1@h.es/a"),
+        ("https://usuario:secreto#1@h.es/a", "https://usuario/"),
+        ("https://usuario:secreto?1@h.es/a", "https://usuario/"),
+        ("https://u:secreto＠h.es/a", "https://h.es/a"),
+    ],
+)
+def test_la_query_se_descarta_hasta_el_blanco_aun_con_comillas_angulos_o_blancos(detalle, esperado):
+    """Hallazgos 1 y 8 de B57: la URL se toma entera, del esquema al siguiente blanco
+    (Unicode: también NBSP o salto) — ningún carácter de la ruta, la query o las
+    credenciales la corta —, y detectado `?` o `#` se descarta TODO hasta ese blanco,
+    también si la query se partió en un blanco sin codificar; ni `token` ni `secreto`
+    aparecen en ningún caso."""
+    resultado = detalle_error_seguro(detalle)
+    assert resultado == esperado
+    assert "token" not in resultado and "secreto" not in resultado
+
+
+def test_limite_documentado_query_con_blanco_sin_codificar_sin_forma_de_parametro():
+    """Hallazgo 9 (ronda 2): lo que sigue a un blanco dentro de la URL sin `=` ni `&`
+    queda a la vista — la primera parte del valor sí se elimina —; solo ocurre
+    interpolando `config.url` cruda, porque httpx codifica el blanco antes de pedir."""
+    assert detalle_error_seguro("fallo pidiendo https://h.es/a?token=sec reto fin") == (
+        "fallo pidiendo https://h.es/a reto fin"
+    )
+
+
+# Cualquier carácter imprimible no blanco (los mismos que admite `\S` en la detección):
+# comillas, ángulos, llaves, `%`, impostores Unicode de '/' o '@'… en la ruta o el
+# userinfo.
+_CARACTER_NO_BLANCO = st.characters(exclude_categories=("Cc", "Cs", "Zs", "Zl", "Zp"))
+
+# La contraseña además con '/', '?', '#' y '＠' forzados (hallazgo 11, ronda 3): son los
+# que rompen el parseo de la autoridad o la parten. El '/' sin codificar queda fuera de
+# la parte aleatoria: es exactamente la nota 5 / 11(b) que el PO pospuso (lo que va tras
+# ese '/' se trata como camino); el caso forzado «secreto/1» sí se comprueba entero.
+_CARACTER_SIN_BARRA = st.characters(
+    exclude_categories=("Cc", "Cs", "Zs", "Zl", "Zp"), exclude_characters="/"
+)
+_CONTRASENA_FORZADA = ("secreto/1", "secreto?1", "secreto#1", "secreto＠1")
+
+
+@given(
+    prefijo=st.text(min_size=1, max_size=30),
+    usuario=st.sampled_from(("u", "us", "usuario")),
+    contrasena=st.one_of(
+        st.text(_CARACTER_SIN_BARRA, min_size=4, max_size=16),
+        st.sampled_from(_CONTRASENA_FORZADA),
+    ),
+    ruta=st.text(_CARACTER_NO_BLANCO, max_size=20),
+    secreto=st.text(_CARACTER_NO_BLANCO, min_size=4, max_size=16),
+    ancla=st.one_of(st.none(), st.text(_CARACTER_NO_BLANCO, min_size=1, max_size=8)),
+    sufijo=st.text(min_size=1, max_size=30),
+    sin_credenciales=st.booleans(),
+)
+def test_ninguna_ruta_ni_credencial_arbitrarias_dejan_ver_ninguno_de_los_secretos(
+    prefijo, usuario, contrasena, ruta, secreto, ancla, sufijo, sin_credenciales
+):
+    """Hallazgos 8 (ronda 3) y 11 (ronda 4) de B57, por propiedades: la URL es todo lo
+    que va del esquema al siguiente blanco, caiga lo que caiga en la ruta o en el
+    userinfo, así que ni el secreto de la query NI LA CONTRASEÑA sobreviven al saneado
+    — también cuando la contraseña rompe el parseo con '?', '#' o '＠' — y el texto que
+    rodea a la URL sigue encabezando el mensaje. La contraseña con «/» sin codificar es
+    la excepción que el PO pospuso (nota 5 / 11(b)): la parte aleatoria no la genera y
+    el caso forzado «secreto/1» sí se comprueba entero. Si esto falla, se corrige la
+    regla, no la propiedad."""
+    assume("://" not in prefijo and "://" not in sufijo)  # sin otras URLs que sanear
+    rodean = (prefijo, usuario, ruta, sufijo) + ((ancla,) if ancla else ())
+    assume(all(contrasena not in trozo and secreto not in trozo for trozo in rodean if trozo))
+    assume(contrasena != "h.es" and secreto != "h.es" and contrasena not in secreto)
+    credenciales = "" if sin_credenciales else f"{usuario}:{contrasena}@"
+    fragmento = f"#{ancla}" if ancla else ""
+    detalle = f"{prefijo} https://{credenciales}h.es{ruta}?token={secreto}{fragmento} {sufijo}"
+    presentado = detalle_error_seguro(detalle)
+    assert secreto not in presentado
+    assert contrasena not in presentado
+    assert presentado.startswith(prefijo)

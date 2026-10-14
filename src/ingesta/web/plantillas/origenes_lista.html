@@ -85,6 +85,11 @@
       <th>{{ t("origenes_columna_tipo") }}</th>
       <th>{{ t("origenes_columna_destino") }}</th>
       <th>{{ t("origenes_columna_estado") }}</th>
+      <th>{{ t("origenes_columna_ultima_ejecucion") }}</th>
+      <th>{{ t("origenes_columna_resultado") }}</th>
+      <th>{{ t("origenes_columna_ultimo_error") }}</th>
+      <th>{{ t("origenes_columna_frecuencia") }}</th>
+      <th>{{ t("origenes_columna_cadencia") }}</th>
       <th>{{ t("origenes_columna_historial") }}</th>
       <th>{{ t("carpetas_accion_mover") }}</th>
     </tr>
@@ -96,6 +101,11 @@
       <td>{{ t("tipo_" + origen.tipo) }}</td>
       <td>{{ t("destino_" + origen.destino_tipo) }}</td>
       <td>{{ t("estado_" + origen.estado) }}</td>
+      <td>{% if origen.iniciada %}{{ origen.iniciada }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{% if origen.resultado %}{{ t("estado_" + origen.resultado) }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{% if origen.detalle_error %}{{ origen.detalle_error }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{% if origen.frecuencia %}{{ origen.frecuencia }} {{ t("unidad_segundos") }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{% if origen.cadencia_segundos is not none %}{{ origen.cadencia_segundos }} {{ t("unidad_segundos") }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
       <td><a href="/origenes/{{ origen.id }}/ejecuciones?idioma={{ idioma }}">{{ t("origenes_enlace_historial") }}</a></td>
       <td>
         <form method="post" action="/origenes/{{ origen.id }}/mover">

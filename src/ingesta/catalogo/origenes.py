@@ -3,9 +3,12 @@
 # implementa sobre `Repositorio`; `web` solo conoce este módulo.
 
 import json
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol, runtime_checkable
+from urllib.parse import urlsplit, urlunsplit
 
 # Conectores realmente disponibles para el alta manual (subconjunto de
 # almacenamiento.modelos.TIPOS_FUENTE): "socrata" aún no tiene conector (queda para su
@@ -30,6 +33,35 @@ ESTADOS_SALUD = (*ESTADOS_ORIGEN, "retrasado")
 # tabla que conserva la cabecera y pierde las filas cierra en «entrada vacía: ...»
 # (error genérico) y NO recibe esta categoría.
 PREFIJO_ERROR_ESTRUCTURA = "ErrorEstructura:"
+
+# La misma forma decimal canónica que el programador (`entero_positivo`/`_DECIMAL` de
+# `config.limites`): texto ASCII de dígitos, sin signo, espacios, separadores ni
+# dígitos de otra escritura. Se replica aquí a propósito: `catalogo` no importa `config`
+# ni nada fuera de la stdlib (criterio 3 de B57).
+_DECIMAL = re.compile(r"[0-9]+")
+
+# Una URL http(s) dentro del texto. Los mensajes que `fuentes` hace persistir intercalan
+# la URL sin escapar (p. ej. «la API respondió 500 para https://…?token=…»), y la ruta o
+# el userinfo pueden traer CUALQUIER carácter no blanco: la clave entre comillas de OData
+# («…/Productos('abc')», que httpx no codifica), comillas dobles o ángulos de una
+# `config.url` cruda, signos en la contraseña. Por eso la regla no recorta carácter a
+# carácter — cada remiende dejó un hueco nuevo: hallazgos 1 y 8 de B57 —: la URL ES todo
+# lo que va del esquema al siguiente blanco, que `\s`/`\S` entienden en Unicode (también
+# cortan en NBSP, salto o tabulación), y el recorte fino (query, fragmento, credenciales,
+# puntuación final de prosa) lo hace `_url_presentable` después, siempre del lado de
+# quitar.
+_URL_EN_TEXTO = re.compile(r"https?://\S+", re.IGNORECASE)
+
+# Una query puede llevar un blanco sin codificar y quedar partida en dos palabras: lo que
+# siga al blanco con forma de parámetro (`=` o `&`, y sin ser otra URL, en cualquier caja:
+# HTTPS:// también detiene la continuación) es query también.
+_CONTINUACION_DE_QUERY = re.compile(r"(?:\s+(?!https?://)\S*[=&]\S*)+", re.IGNORECASE)
+
+# Puntuación de prosa que puede quedar pegada al final de una URL sin query, fragmento ni
+# arroba («…/v1: timeout», «(mira https://h.es/a).»): se devuelve al texto para no
+# comérsela. Con `?`, `#` o `@` en la URL no se devuelve: cortar por el final sería
+# adivinar si el signo es prosa o resto del secreto (nota 4 de la ronda 1 de B57).
+_PUNTUACION_FINAL = "'\")]}.,;:!>"
 
 _ESTADOS_POR_RESULTADO = {
     "ok_sin_cambios": "ok",
@@ -98,19 +130,50 @@ class ResumenOrigen:
     carpeta_id: str | None = None
 
 
+@dataclass(frozen=True)
+class SaludOrigen:
+    """La salud persistida de un origen, lista para presentar (B53); nada de filas SQL.
+
+    ``iniciada``/``terminada``/``resultado``/``detalle_error`` son exactamente la última
+    ejecución COMPLETADA (una abierta no sustituye ni completa la evidencia); sin
+    completadas, todo ello es ``None`` y la ausencia de ejecuciones nunca equivale a
+    éxito. ``referencia`` es la base del retraso (el inicio de esa ejecución, o
+    ``creado_en`` si nunca se ejecutó); ``retraso_segundos``, los segundos que la
+    evidencia lleva sin renovarse al reloj de la consulta (solo con programación activa
+    y cadencia derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural``
+    sale del prefijo exacto del contrato de F02; al presentar, ``detalle_error`` se pasa
+    por `detalle_error_seguro` (B57) y la evidencia queda intacta.
+    """
+
+    origen_id: str
+    estado: str
+    frecuencia: str | None
+    cadencia_segundos: int | None
+    referencia: datetime | None
+    iniciada: datetime | None
+    terminada: datetime | None
+    resultado: str | None
+    detalle_error: str | None
+    error_estructural: bool
+    retraso_segundos: int | None
+
+
 @runtime_checkable
 class PuertoOrigenes(Protocol):
-    """Lo que `web` consume para listar y dar de alta orígenes (INTF-catalogo-origenes).
+    """Lo que `web` consume para listar, dar de alta y medir la salud de orígenes
+    (INTF-catalogo-origenes).
 
     `almacenamiento` lo implementa sobre `Repositorio`: cada alta válida confirma el
     origen (y, si hace falta, un destino csv nuevo o reutilizado) en una operación del
-    catálogo; el listado vuelve a leerlo siempre del catálogo persistido, nunca de un
-    estado en memoria de la sesión (criterio 7 de B23).
+    catálogo; el listado y la salud vuelven a leerlo siempre del catálogo persistido,
+    nunca de un estado en memoria de la sesión (criterio 7 de B23).
     """
 
     def listar(self) -> list[ResumenOrigen]: ...
 
     def dar_de_alta(self, solicitud: SolicitudAltaOrigen) -> ResumenOrigen: ...
+
+    def salud(self) -> list[SaludOrigen]: ...
 
 
 def validar_configuracion_extraccion(texto: str) -> dict:
@@ -168,44 +231,119 @@ def es_error_estructural(detalle_error: str | None) -> bool:
 def cadencia_segundos(frecuencia: str | None) -> int | None:
     """La frecuencia configurada como segundos, o ``None`` si no hay cadencia derivable.
 
-    La forma persistida es la canónica (`frecuencia_canonica`: texto decimal de segundos
-    enteros); una frecuencia ausente, no positiva o no canónica no permite esperar nada
-    de un origen y aquí no explota: la reconciliación del programador ya la descarta.
+    La forma persistida es la canónica (`frecuencia_canonica`: texto decimal ASCII de
+    segundos enteros, la misma de `entero_positivo`/`_DECIMAL` que valida el
+    programador); una frecuencia ausente, no positiva o no canónica — ``+60``, `` 60``,
+    ``6_0``, ``٦٠`` — no permite esperar nada de un origen y aquí no explota: la
+    reconciliación del programador ya la descarta (criterio 3 de B57).
     """
-    if frecuencia is None:
+    if frecuencia is None or not _DECIMAL.fullmatch(frecuencia):
         return None
-    try:
-        intervalo = int(frecuencia)
-    except ValueError:
-        return None
+    intervalo = int(frecuencia)
     return intervalo if intervalo > 0 else None
 
 
-@dataclass(frozen=True)
-class SaludOrigen:
-    """La salud persistida de un origen, lista para presentar (B53); nada de filas SQL.
+def detalle_error_seguro(detalle_error: str | None) -> str | None:
+    """El detalle listo para PRESENTAR (B57): URLs sin credenciales, query ni fragmento.
 
-    ``iniciada``/``terminada``/``resultado``/``detalle_error`` son exactamente la última
-    ejecución COMPLETADA (una abierta no sustituye ni completa la evidencia); sin
-    completadas, todo ello es ``None`` y la ausencia de ejecuciones nunca equivale a
-    éxito. ``referencia`` es la base del retraso (el inicio de esa ejecución, o
-    ``creado_en`` si nunca se ejecutó); ``retraso_segundos``, los segundos que la
-    evidencia lleva sin renovarse al reloj de la consulta (solo con programación activa
-    y cadencia derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural``
-    sale del prefijo exacto del contrato de F02; saneado y presentación quedan en B57.
+    La evidencia persistida no se toca (el detalle histórico de B24 y el contrato
+    CONTRACT-error-estructura quedan intactos): este saneado es solo de presentación y
+    vive en `catalogo` para que ni `web` ni nadie cuelgue un secreto por descuido.
+
+    Alcance: toda URL http(s) CON ESQUEMA incrustada en el mensaje. Quedan fuera, sin
+    sanear, las URLs sin esquema o de otro esquema (``ftp://…``, ``//h.es/a``,
+    ``datos.ejemplo.es/api?token=…``) y un parámetro suelto fuera de una URL; los
+    conectores solo piden http(s) con la URL completa de la configuración, así que los
+    mensajes actuales no los traen (hallazgo 2, ronda 1 de B57).
+
+    De cada URL del alcance se conservan esquema, host y ruta, y se eliminan las
+    credenciales — el userinfo hasta el ÚLTIMO ``@`` de la autoridad — y TODO lo que
+    siga del primer ``?`` o ``#``. Si la autoridad no se puede parsear (una contraseña
+    donde iría el puerto, impostores Unicode de ``/``, ``?``, ``:`` o ``@``), no se
+    emite nunca la autoridad cruda: se presenta a lo sumo el host según esa misma regla
+    — sin puerto — y lo que no se pueda validar se oculta (hallazgo 11, ronda 3). La
+    URL se toma ENTERA, del esquema al siguiente
+    blanco (el corte de `re` es Unicode: espacio, tabulación, salto, NBSP…): ningún
+    carácter de la ruta o de las credenciales — la clave OData entre comillas
+    «…/Productos('abc')», comillas dobles o ángulos de una `config.url` cruda, signos
+    de la contraseña — puede cortarla antes del ``?`` y dejar la query a la vista
+    (hallazgo 8 de la ronda 2). Una URL sin query ni fragmento conserva la puntuación
+    de prosa pegada al final («…/v1: timeout»): sin arroba se recorta del final y se
+    devuelve al texto; con query o fragmento, esa puntuación se pierde (nota 4 de la
+    ronda 1). Una query partida por un blanco sin codificar arrastra lo que siga con
+    forma de parámetro. Así la causa del mensaje sigue siendo legible en cualquier
+    idioma.
+
+    Límite conocido (hallazgo 9 de la ronda 2): un blanco sin codificar DENTRO de la
+    URL — un valor de query cuya segunda parte no lleva ``=`` ni ``&``, p. ej.
+    «…?token=sec reto fin» → «https://h.es/a reto fin» — deja ver lo que sigue al
+    blanco; solo ocurre interpolando `config.url` cruda, porque httpx codifica el
+    blanco antes de pedir.
     """
+    if detalle_error is None:
+        return None
 
-    origen_id: str
-    estado: str
-    frecuencia: str | None
-    cadencia_segundos: int | None
-    referencia: datetime | None
-    iniciada: datetime | None
-    terminada: datetime | None
-    resultado: str | None
-    detalle_error: str | None
-    error_estructural: bool
-    retraso_segundos: int | None
+    partes: list[str] = []
+    leido = 0
+    for coincidencia in _URL_EN_TEXTO.finditer(detalle_error):
+        partes.append(detalle_error[leido : coincidencia.start()])
+        token = coincidencia.group(0)
+        fin = coincidencia.end()
+        if "?" in token or "#" in token:
+            continuacion = _CONTINUACION_DE_QUERY.match(detalle_error, fin)
+            if continuacion is not None:
+                fin = continuacion.end()
+        partes.append(_url_presentable(token))
+        leido = fin
+    partes.append(detalle_error[leido:])
+    return "".join(partes)
+
+
+def _url_presentable(token: str) -> str:
+    """Lo que se presenta en lugar del token: esquema, host, ruta y, a lo sumo, prosa.
+
+    El token llega ENTERO hasta el siguiente blanco (la detección ya no corta en
+    comillas, ángulos ni signos). De él se eliminan TODO lo que siga al primer ``?``
+    o ``#`` y las credenciales — el userinfo hasta el ÚLTIMO ``@`` de la autoridad,
+    como hace ``urlsplit.hostname`` — y solo si no queda ni ``?``, ni ``#``, ni ``@``
+    se devuelven al texto los signos de `_PUNTUACION_FINAL` pegados al final.
+
+    Si ``urlsplit`` no puede parsear la autoridad (una contraseña donde iría el
+    puerto, o impostores Unicode que NFKC convierte en ``/``, ``?``, ``:`` o ``@``),
+    el fallback JAMÁS emite la autoridad cruda: sobre su forma NFKC descarta hasta el
+    último ``@`` y el puerto tras el primer ``:`` — lo que no se puede validar se
+    oculta (hallazgo 11 de la ronda 3 de B57).
+    """
+    corte = len(token)
+    for separador in ("?", "#"):
+        indice = token.find(separador)
+        if indice != -1:
+            corte = min(corte, indice)
+    limpio = token[:corte]
+    cola = ""
+    if corte == len(token) and "@" not in limpio:
+        cola = limpio[len(limpio.rstrip(_PUNTUACION_FINAL)) :]
+        limpio = limpio[: len(limpio) - len(cola)]
+    try:
+        partes = urlsplit(limpio)
+        puerto = f":{partes.port}" if partes.port else ""
+        return (
+            urlunsplit((partes.scheme, (partes.hostname or "") + puerto, partes.path, "", ""))
+            + cola
+        )
+    except ValueError:
+        # netloc irreconocible (p. ej. la contraseña ocupando el lugar del puerto, o
+        # caracteres Unicode que NFKC convierte en '/', '?', ':' o '@'): la garantía no
+        # puede depender de poder parsear, así que aquí JAMÁS se emite la autoridad
+        # cruda (hallazgo 11 de la ronda 3 de B57). Sobre la forma NFKC de la autoridad
+        # se descarta el userinfo hasta el ÚLTIMO '@' y el puerto tras el primer ':';
+        # lo que no se puede validar se oculta, aunque se pierdan puerto y normalización.
+        esquema, _, resto = limpio.partition("://")
+        autoridad, _, camino = resto.partition("/")
+        autoridad = unicodedata.normalize("NFKC", autoridad)
+        if "@" in autoridad:
+            autoridad = autoridad.rpartition("@")[2]
+        return f"{esquema.lower()}://{autoridad.partition(':')[0]}/{camino}{cola}"
 
 
 def calcular_salud(

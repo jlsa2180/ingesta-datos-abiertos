@@ -33,8 +33,8 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | Papel | Ficheros |
 |---|---|
 | Puerto y tipos del historial de rutas | `rutas.py` (`PuertoRutasExtraccion`, `EventoRutaExtraccion`, `validar_contexto_cambio`, `ORIGENES_CAMBIO`) |
-| Puerto y tipos de alta/listado de orígenes (B23) | `origenes.py` (`PuertoOrigenes`, `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`, `ErrorAltaOrigen`, `calcular_estado_origen`, `validar_configuracion_extraccion`, `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`) |
-| Salud persistente de orígenes (B53) | `origenes.py` (`SaludOrigen`, `calcular_salud`, `cadencia_segundos`, `es_error_estructural`, `PREFIJO_ERROR_ESTRUCTURA`, `ESTADOS_SALUD`) |
+| Puerto y tipos de alta/listado de orígenes (B23; `salud()` desde B57) | `origenes.py` (`PuertoOrigenes`, `SolicitudAltaOrigen`, `SolicitudDestino`, `ResumenOrigen`, `ErrorAltaOrigen`, `calcular_estado_origen`, `validar_configuracion_extraccion`, `TIPOS_ORIGEN_DISPONIBLES`, `TIPOS_DESTINO_DISPONIBLES`, `ESTADOS_ORIGEN`) |
+| Salud persistente de orígenes (B53) y su saneado de presentación (B57) | `origenes.py` (`SaludOrigen`, `calcular_salud`, `cadencia_segundos`, `detalle_error_seguro`, `es_error_estructural`, `PREFIJO_ERROR_ESTRUCTURA`, `ESTADOS_SALUD`) |
 | Puerto y tipos de consulta de ejecuciones (B24) | `ejecuciones.py` (`PuertoEjecuciones`, `EjecucionConsulta`, `ErrorFiltroEjecucion`, `validar_filtro_ejecucion`, `FILTROS_EJECUCION`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`) |
 | Puerto y tipos de carpetas (B16) | `carpetas.py` (`PuertoCarpetas`, `CarpetaConsulta`, `NodoCarpeta`, `ContenidoCarpeta`, `ResumenEliminacion`, `ErrorCarpeta`, `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`) |
 | Modelo, puerto y serialización del bundle (B15) | `bundle.py` (`PuertoBundle`, `BundleDatos`/`BundleDestino`/`BundleCarpeta`/`BundleOrigen`/`BundleCampo`, `VistaPreviaBundle` con `AltaPrevista`/`ReutilizacionPrevista`/`ConflictoBundle`, `ResumenImportacion`, `ErrorBundle`, `bundle_a_dict`, `serializar_bundle`, `cortesia_exportable`, `exigir_url_sin_credenciales`, constantes `SCHEMA_VERSION`, `TIPOS_*_BUNDLE`, `DECISION_SIN_CONFLICTOS`); `_bundle_esquema.py` (validación completa: `bundle_de_texto`, `bundle_de_dict`) y `_bundle_tipos.py` (validadores escalares), privados |
@@ -111,11 +111,22 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   completada, o `creado_en` si nunca se ejecutó — → resultado de la última completada
   → `nunca_ejecutado`: la ausencia de ejecuciones nunca equivale a éxito y una
   evidencia sin `resultado` (una ejecución abierta) no completa ni sustituye a la
-  anterior. El listado de B23 sigue usando `calcular_estado_origen` (cinco estados): la
-  web no cambia hasta B57. `SaludOrigen.error_estructural` sale solo del prefijo
+  anterior. Desde B57 el listado web presenta `SaludOrigen.estado` (los seis estados)
+  y `calcular_estado_origen` sigue disponible con sus cinco. `SaludOrigen.error_estructural` sale solo del prefijo
   exacto `ErrorEstructura:` (CONTRACT-error-estructura); la entrada vacía no lo es.
   CONFIRMADO EN CÓDIGO (`origenes.py` `calcular_salud`), CONFIRMADO POR PRUEBA
   (test_catalogo_origenes.py; integración en test_web.py con SQLite real).
+
+- `detalle_error_seguro` (B57) es el saneado de PRESENTACIÓN del último error y vive
+  aquí para que ningún consumidor cuelgue un secreto: de toda URL http(s) incrustada
+  en el mensaje quita usuario/contraseña y query/fragmento
+  (`https://u:p@host/a?token=s#x` → `https://host/a`) y conserva el resto del mensaje
+  legible; la evidencia persistida no se toca (el detalle histórico de B24 queda tal
+  cual lo escribió el ejecutor). Y `cadencia_segundos` acepta solo la misma forma
+  decimal canónica que el programador (`entero_positivo`/`_DECIMAL`): `+60`, `" 60"`,
+  `6_0` y dígitos no ASCII no derivan cadencia (criterio 3 de B57). CONFIRMADO EN
+  CÓDIGO (`origenes.py`), CONFIRMADO POR PRUEBA (test_catalogo_origenes.py; el token
+  de `json_api` no aparece en el HTML de test_web.py).
 
 - `PuertoEjecuciones` (B24) entrega `EjecucionConsulta` congelados con **exactamente** lo
   que el ejecutor (B20) escribió en `Ejecucion`: ni recalcula conteos ni resultados, ni

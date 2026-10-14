@@ -71,6 +71,7 @@ from .origenes import (
     cadencia_segundos,
     calcular_estado_origen,
     calcular_salud,
+    detalle_error_seguro,
     es_error_estructural,
     validar_configuracion_extraccion,
 )
@@ -137,6 +138,7 @@ __all__ = [
     "camino_hasta",
     "cortesia_exportable",
     "construir_arbol",
+    "detalle_error_seguro",
     "es_error_estructural",
     "exigir_url_sin_credenciales",
     "forma_canonica_carpeta",
