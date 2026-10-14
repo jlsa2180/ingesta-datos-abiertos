@@ -267,6 +267,101 @@ Veredicto: CAMBIOS (por el hallazgo 11; 12 y 13 pueden ir en la misma ronda; 11(
   decide el PO)
 ```
 
+```text
+Ronda 4 · Revisor: Validador · Claude Opus 5.5   Modo: completa (seguridad), acotada por el PO
+Commit/rama revisada: ce7974a sobre 3bf2a4b · feat/B57-presentacion-salud (git show ce7974a),
+  contra los hallazgos 11 (a y c), 12 y 13 de la ronda 3. 11(b) no se exige: queda como nota
+  del PO junto a las notas 4 y 5 de la ronda 1.
+Verificación: make verificar test → verde (1092 passed, cobertura 98 %, origenes.py 100 %,
+  Seguimiento 0 errores / 5 avisos ajenos, gitleaks sin fugas, ATLAS OK con dos avisos de
+  tamaño: archivo.py 437 y, nuevo, origenes.py 404). Sonda desechable fuera del repo (53
+  mensajes, 8 de rendimiento y una propiedad propia de 20 000 ejemplos, ver 11c).
+Criterios de la tarjeta:
+  1. cumplido: ninguna URL del alcance deja ver la contraseña por la rama del fallback ni
+     lanza excepción (11a); query/fragmento siguen sin sobrevivir. El resto, sin regresión:
+     el commit solo toca origenes.py (import y rama except de _url_presentable), el
+     unitario, INTERFACES, la tarjeta y el atlas generado; app.py, plantillas, i18n y las
+     pruebas de integración/e2e no cambian, y el listado y la página de detalle de B24
+     siguen pasando por catalogo.detalle_error_seguro (sus pruebas de saneado en verde).
+  2-5. cumplidos, sin regresión (P17 y P10 en verde dentro de las 1092).
+Comprobación de los hallazgos de la ronda 3:
+  11(a). resuelto. Los cuatro casos, sin secreto y sin excepción:
+       «https://usuario:secreto/1@h.es/a» → «https://usuario/1@h.es/a» (el «/1» visible es
+         la clase 11(b) pospuesta: el camino según el RFC)
+       «https://usuario:secreto#1@h.es/a» y «…secreto?1@h.es/a» → «https://usuario/»
+       «https://u:secreto＠h.es/a» (U+FF20) → «https://h.es/a»
+     Ataque al fallback, todos sin «secreto» y sin excepción: varios @ y ＠ mezclados
+     («u:se＠cr@eto＠h.es», «a@b:secreto＠c＠h.es», «u:secreto@x＠h.es»); userinfo con «:» y
+     «/» («u:se:creto/x@h.es» → «https://u/x@h.es/a»); ancho completo de ? # : / en el
+     userinfo (？ ＃ ： ／, con y sin @ ASCII; «u：secreto/x» → «https://u/x»); mayúsculas
+     («HTTPS://USUARIO:SECRETO#1@H.ES/a» → «https://USUARIO/», «ＳＥＣＲＥＴＯ» de ancho
+     completo); corchetes sueltos («se[creto», «se]creto» → host); IPv6 («[::1]:secreto/x@h.es»
+     → «https://[/x@h.es», feo pero seguro; con puerto real sigue perdiendo corchetes,
+     nota 5); autoridad vacía («https://», «https://@», «https://:secreto@»,
+     «https://usuario:secreto@/a», «https://:secreto», «https://#secreto», «https://?secreto»)
+     → nunca muestra el secreto; prosa alrededor («pidiendo https://usuario:secreto#x@h.es/a:
+     ConnectError» → «…https://usuario/ ConnectError»; «(https://u:secreto＠h.es/a).» conserva
+     «).»). La autoridad cruda ya no se emite en ningún caso: la rama except solo devuelve
+     lo que queda tras el último @ de la forma NFKC y antes del primer «:». Rendimiento
+     lineal: 1 MB de «＠», de «:» o de «u:s» repetidos ≤ 0,02 s.
+     Puerto numérico real frente a contraseña numérica: «h.es:8443/a?token=x» conserva el
+     puerto (bien); «usuario:1234#x@h.es» y «usuario:1234?x@h.es» → «https://usuario:1234»,
+     como en la ronda 3. No es el fallback (urlsplit sí parsea: host «usuario», puerto
+     1234) y no se distingue de un puerto real sin la heurística de 11(b): httpx conecta a
+     usuario:1234. Queda en la clase pospuesta (nota 15).
+  11(c). resuelto, con una limitación menor (hallazgo 16). La propiedad es correcta y no
+     tautológica: con credenciales (mitad de los casos) la contraseña está en el mensaje y
+     se afirma que no sale, junto con el secreto de la query y el prefijo; los cuatro
+     forzados (/ ? # ＠) entran por st.sampled_from. Excluir «/» de la parte aleatoria es
+     ACEPTABLE: es exactamente 11(b), lo que sigue a un «/» sin codificar es camino según el
+     RFC, y el caso forzado «secreto/1» sí se comprueba entero.
+  12. resuelto: §Cambios dice «del esquema al siguiente blanco Unicode», «userinfo hasta el
+     último @» y «nunca la cruda» (ronda 4); ya no queda «blanco ASCII» fuera de la nota
+     histórica de la ronda 2.
+  13. resuelto para INTERFACES: RUTA origenes.py:162 = `class PuertoOrigenes` (verificado);
+     FIRMA ampliada con el fallback; generado regenerado y ATLAS OK. Pero la nota de la
+     tarjeta afirma que era «la única ruta del atlas que apuntaba al fichero», y no lo es
+     (hallazgo 14).
+Checklist de lineamientos: ✓ 1-8 salvo atlas (hallazgo 14, menor). Sin dependencias nuevas
+  (unicodedata es de la biblioteca estándar); sin red, sin sleep; reglas de arquitectura
+  intactas (el cambio vive en catalogo).
+Hallazgos:
+  14. (menor · atlas) CONTRATOS.md §CONTRACT-error-estructura conserva las líneas de main:
+     RUTA «origenes.py:32» y en SE-HACE-CUMPLIR-EN «origenes.py:157/:32» y «:211»; en la
+     rama están en 35 (PREFIJO_ERROR_ESTRUCTURA), 220 (es_error_estructural) y 349
+     (calcular_salud). Viene de la ronda 1 (se me pasó en las tres anteriores) y atlas
+     --check no lo detecta, pero desmiente la afirmación de la nota de la ronda 4 («única
+     ruta del atlas que apuntaba al fichero»). No lo trato como BLOQUEANTE porque no es
+     una afirmación de prueba ni de seguridad, sino de documentación; conviene corregir
+     esas tres cifras antes de fusionar (decisión del PO si en esta rama o en la siguiente).
+  15. (nota del PO · amplía 11(b) y la nota 5) Fuera del fallback queda una fuga PARCIAL de
+     la misma familia «delimitador sin codificar dentro del userinfo»: si la contraseña lleva
+     un «@» sin codificar seguido de «?», «#» o «/», urlsplit toma por host lo que va entre
+     ese @ y el delimitador. Reproducido: «https://u:se@ZQX?1@h.es/a» → «https://zqx»;
+     «…se@ZQX/1@h.es/a» → «https://zqx/1@h.es/a»; «…se＠ZQX?1@h.es/a» → «https://ZQX/». Con
+     contraseña numérica y «#»/«?», el puerto (arriba). No es regresión (la rama try no
+     cambia desde la ronda 3) y la URL es inválida (RFC 3986 exige codificar @ / ? # en el
+     userinfo); según el RFC eso ES el host al que httpx conectaría. Cerrar la familia
+     exige la heurística de 11(b), ampliada a «último @ del token aunque haya ? # / antes»,
+     con su coste (una query o ruta con «@» perdería el host, del lado seguro). La sonda
+     sin @ en el userinfo (20 000 ejemplos: marcador ANTES de ? # : ＠ ？ ＃ ： ／ ⁄ [ ] %
+     ' " < >, mayúsculas, con y sin query) no encuentra ninguna otra fuga.
+  16. (menor · pruebas) La propiedad afirma `contrasena not in presentado` sobre la
+     contraseña ENTERA, así que no ve fugas parciales: la clase de la nota 15 la genera
+     (la parte aleatoria admite «@», «?» y «#») y pasa en verde. Si el PO cierra 11(b),
+     usar un marcador fijo dentro de la contraseña (p. ej. «MARCA» antes del delimitador)
+     y afirmar que el marcador no sale.
+  Tamaño: origenes.py llega a 404 líneas (> 400). No bloquea; recomiendo una tarjeta
+  técnica pequeña que saque el saneado (detalle_error_seguro, _url_presentable,
+  _URL_EN_TEXTO, _CONTINUACION_DE_QUERY, _PUNTUACION_FINAL, ~110 líneas) a un módulo
+  contiguo de catalogo (p. ej. catalogo/_saneado.py, reexportado igual) y que, si el PO
+  decide cerrar 11(b)/15, lo haga allí con la propiedad del hallazgo 16. Notas 4 y 5 de la
+  ronda 1 y 11(b): siguen como notas del PO.
+Veredicto: VISTO BUENO (11a, 11c, 12 y 13 resueltos y reproducidos; 14 y 16 menores; 15 es
+  nota para la decisión del PO sobre 11(b). Sin regresión en los criterios 1-5 ni en el
+  saneado de la página de detalle. El Validador no aprueba: la decisión es del PO.)
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
