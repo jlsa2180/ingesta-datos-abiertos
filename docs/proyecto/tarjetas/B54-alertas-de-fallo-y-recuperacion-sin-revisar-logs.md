@@ -1,6 +1,6 @@
 # B54 — Núcleo persistente de avisos de fallo y recuperación
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 60
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3
 CREADA: 2026-10-03
 INICIO: 2026-10-14
-CIERRE: —
+CIERRE: 2026-10-14
 RAMA: feat/B54-nucleo-avisos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-14
 VERSION: —
 
 <!--
