@@ -11,17 +11,20 @@
 
 —
 
-## Listo (0/5)
+## Listo (1/5)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B54](tarjetas/B54-alertas-de-fallo-y-recuperacion-sin-revisar-logs.md) | Núcleo persistente de avisos de fallo y recuperación | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P08 | — | 2026-10-03 | — | — |  |
 
-## Backlog (19)
+## Backlog (20)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
 | [B48](tarjetas/B48-bug-el-kit-falla-en-worktrees-de-git-porque-asume-.md) | bug: el kit falla en worktrees de git porque asume .git como directorio | defecto | F02 | — | — | — | 2026-10-01 | — | — |  |
 | [B38](tarjetas/B38-sistema-visual-base-sin-build-tokens-css-y-estruct.md) | Sistema visual base sin build: tokens CSS y estructura de pagina | funcionalidad | F04 | NFR2 | P05 | — | 2026-09-29 | — | — |  |
 | [B39](tarjetas/B39-componentes-de-interfaz-reutilizables-en-las-panta.md) | Componentes de interfaz reutilizables en las pantallas existentes | funcionalidad | F04 | O2, NFR2 | P05 | — | 2026-09-29 | — | — |  |
+| [B59](tarjetas/B59-reducir-y-reforzar-el-saneado-compartido.md) | Reducir y reforzar el saneado compartido | tecnica | F03 | NFR5 | P08 | — | 2026-10-14 | — | — |  |
 | [B27](tarjetas/B27-destino-base-de-datos-externa-por-origen.md) | Destino base de datos externa por origen | funcionalidad | F03 | O1 | P06 | — | 2026-09-22 | — | — |  |
 | [B33](tarjetas/B33-prueba-de-carga-y-rendimiento-de-ingesta-y-web.md) | Prueba de carga y rendimiento de ingesta y web | tecnica | F03 | NFR3 | P06 | — | 2026-09-27 | — | — |  |
 | [B32](tarjetas/B32-validar-ce1-con-diez-fuentes-reales-durante-cuatro.md) | Validar CE1 con diez fuentes reales durante cuatro semanas | funcionalidad | F03 | CE1, O1 | P02 | — | 2026-09-27 | — | — |  |
@@ -35,7 +38,7 @@
 | [B44](tarjetas/B44-detalle-de-origen-ficha-campos-mapeados-y-acciones.md) | Detalle de origen: ficha, campos mapeados y acciones | funcionalidad | F04 | O2, NFR7, NFR2 | P05, P10 | — | 2026-09-29 | — | — |  |
 | [B45](tarjetas/B45-pantalla-de-configuracion-limites-idioma-y-traslad.md) | Pantalla de configuracion: limites, idioma y traslado de origenes | funcionalidad | F04 | NFR6, NFR2, O2 | P09, P05 | — | 2026-09-29 | — | — |  |
 | [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
-| [B54](tarjetas/B54-alertas-de-fallo-y-recuperacion-sin-revisar-logs.md) | Alertas de fallo y recuperación sin revisar logs | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P18, P08, P10 | — | 2026-10-03 | — | — |  |
+| [B58](tarjetas/B58-disparo-y-presentacion-de-avisos.md) | Disparo y presentación de avisos | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P18, P08, P10 | — | 2026-10-14 | — | — |  |
 | [B55](tarjetas/B55-aceptar-f02-con-diez-fuentes-y-un-cambio-posterior.md) | Aceptar F02 con diez fuentes y un cambio posterior real | funcionalidad | F02 | CE2, R1, R2, R8 | P19, P11, P18 | — | 2026-10-03 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
