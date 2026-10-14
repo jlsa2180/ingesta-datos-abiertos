@@ -157,17 +157,3 @@ Veredicto: VISTO BUENO   (los menores 1-2 pueden resolverse antes de cerrar si e
   historial si las ejecuciones se depuran en fases futuras. Fricción del sandbox: `make tablero`
   y `git commit` denegados — el tablero se regeneró vía `make atlas` y queda TODO en el índice
   sin commit: lo cierra el Asistente del PO.
-- 2026-10-13 · El corte de salud añade B57 como dependencia para reutilizar la presentación saneada antes de construir los avisos.
-- 2026-10-13 · DoR revisada contra B53 fusionada. Incorporados el hallazgo 1 de su revisión y D2/D3 más las preguntas 1–3, 5 y 6 de B14. Sigue en Backlog hasta que B57 esté Hecha; la corrección de reactivación debe reutilizar `job_programado.proxima_ejecucion` sin migración adicional o detenerse y consultar al PO.
-- 2026-10-14 · Dependencias satisfechas (B14, B53 y B57 están Hechas) y brief contrastado
-  con `main`. Ya existen `SaludOrigen`, `calcular_salud`, `es_error_estructural` por
-  `startswith(PREFIJO_ERROR_ESTRUCTURA)`, `detalle_error_seguro`, la migración versionada,
-  `job_programado.proxima_ejecucion`, `PuertoTrabajos`, los disparos de
-  `ejecutar_ingesta`/`ejecutar_ingesta_programada` y la composición web. No existen aún la
-  entidad/DTO/puerto de avisos, su migración y repositorio, la consulta de próxima ejecución
-  por el puerto, la deduplicación/cierre, el estado de entrega, los disparos de avisos, las
-  rutas/plantillas/i18n ni P18. El alcance cruza tres flujos y no cabe con margen en una
-  sesión de Desarrollador GLM 5.3 Flash —ni razonablemente en GLM 5.3 grande— de 45 min;
-  permanece en Backlog hasta que el PO decida el corte propuesto en el relevo.
-- 2026-10-14 · El PO acepta el corte: B54 conserva el núcleo persistente y reintentable de
-  avisos; B58 asume disparo, corrección temporal, web y P18. DoR completa; pasa a Listo.
