@@ -32,7 +32,7 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Acreditar el criterio de salida de F02 con diez orígenes reales estables durante catorce días y un cambio posterior real detectado en un ciclo programado.
-- **Contexto:** depende de B50–B54, B56, B57 y B58, y conserva P11/B37 como evidencia abreviada de F01, sin modificar su veredicto. `roadmap.md` §F02, `plan-pruebas.md` §5–6, `aceptacion/P11.md` §§8–12, SUB-nucleo §programación, SUB-fuentes §conectores y CONTRACT-programacion-persistente. R8 obliga a un anfitrión siempre activo: P11 perdió 51 de 72 intervalos horarios por origen en un portátil dormido.
+- **Contexto:** depende de B50–B54, B56–B58, B60 y B61, y conserva P11/B37 como evidencia abreviada de F01, sin modificar su veredicto. `roadmap.md` §F02, `plan-pruebas.md` §5–6, `aceptacion/P11.md` §§8–12, SUB-nucleo §programación, SUB-fuentes §conectores y CONTRACT-programacion-persistente. R8 obliga a un anfitrión siempre activo: P11 perdió 51 de 72 intervalos horarios por origen en un portátil dormido.
 - **Ficheros:** `docs/proyecto/aceptacion/P19.md` (nuevo guion y evidencia), `docs/proyecto/plan-pruebas.md` (resultado P19 cuando exista), esta tarjeta; configuraciones y datos de la observación fuera del repositorio, sin secretos ni filas de fuentes publicados aquí.
 - **Criterios de aceptación:**
   1. Antes de empezar, el PO valida la selección de al menos diez orígenes públicos de varios tipos (API, fichero, tabla HTML), frecuencias respetuosas, permisos/robots, anfitrión siempre activo, código y configuración exactos. P19 registra inicio y fin UTC de catorce días completos por origen.
@@ -76,3 +76,5 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-10-13 · El corte de B53 añade B57 a las dependencias que deben completarse antes de iniciar la aceptación.
 - 2026-10-14 · El corte aceptado de B54 añade B58 a las dependencias: P19 no empieza hasta
   disponer del disparo, la presentación y P18 completos.
+- 2026-10-14 · El corte aceptado de B58 reparte el disparo en B58, la base temporal en B60 y
+  la web/P18 en B61. P19 depende de B50–B54, B56–B58, B60 y B61.
