@@ -1,0 +1,145 @@
+# Núcleo persistente de avisos de fallo y recuperación (B54, INTF-catalogo-avisos): DTOs
+# inmutables, categorías cerradas, deduplicación por transición y entrega reintentable,
+# sin SQL ni HTTP. `almacenamiento` lo implementa sobre el plano de control; el disparo
+# desde el ejecutor/programador y la presentación web son B58.
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Protocol, runtime_checkable
+
+from .origenes import es_error_estructural
+
+# Categorías cerradas de aviso (criterio 1 de B54): la recuperación NO es una cuarta
+# categoría — cierra el aviso abierto y queda registrada en él.
+CATEGORIAS_AVISO = ("fallo", "rotura_estructural", "retraso")
+
+# Estado de entrega del aviso (criterios 2-3 de B54): "fallida" es el pendiente de
+# reintento (hay intentos sin éxito); vive en la misma persistencia del aviso, sin cola
+# ni migración separadas.
+ESTADOS_ENTREGA = ("pendiente", "entregado", "fallida")
+
+
+class ErrorAviso(ValueError):
+    """Un aviso no admite el valor recibido; ``codigo`` explica cuál fue el motivo.
+
+    No transporta texto de usuario: ``codigo`` es una clave estable de los catálogos i18n
+    (como `ErrorAltaOrigen`), así ni `catalogo` ni `almacenamiento` conocen idioma alguno.
+    Se lanza siempre antes de escribir nada.
+    """
+
+    def __init__(self, codigo: str, /, **parametros: str) -> None:
+        super().__init__(codigo)
+        self.codigo = codigo
+        self.parametros: dict[str, str] = {clave: str(valor) for clave, valor in parametros.items()}
+
+
+@dataclass(frozen=True)
+class AvisoConsulta:
+    """Un aviso persistido, listo para consultar: nada de filas SQL ni tipos de `almacenamiento`.
+
+    ``ocurrencias`` cuenta las repeticiones absorbidas por el aviso abierto (deduplicación
+    por transición: una por episodio de (origen, categoría), no una por fallo);
+    ``primera_ocurrencia``/``ultima_ocurrencia`` delimitan el episodio. ``cerrado_en`` es
+    el registro de la recuperación (``None`` mientras el aviso sigue abierto): la
+    recuperación cierra una sola vez, no es una categoría aparte. ``ejecucion_id`` enlaza
+    la evidencia de la OCURRENCIA más reciente (la ejecución que falló o detectó el
+    retraso) y ``detalle`` es su evidencia mínima YA saneada por `detalle_error_seguro`
+    al persistir (sin credenciales, URLs con secretos ni filas de datos). La entrega es
+    reintentable: ``estado_entrega`` es uno de `ESTADOS_ENTREGA` — "fallida" significa
+    pendiente de reintento — con su contador de intentos y su último instante.
+    """
+
+    id: str
+    origen_id: str
+    categoria: str
+    detalle: str | None
+    ejecucion_id: str | None
+    primera_ocurrencia: datetime
+    ultima_ocurrencia: datetime
+    ocurrencias: int
+    cerrado_en: datetime | None
+    estado_entrega: str
+    intentos_entrega: int
+    ultimo_intento_entrega: datetime | None
+
+
+@runtime_checkable
+class PuertoAvisos(Protocol):
+    """El núcleo persistente de avisos (INTF-catalogo-avisos) que B58 disparará y presentará.
+
+    `almacenamiento` lo implementa sobre el plano de control con su migración propia:
+    ``registrar_fallo`` abre un aviso por (origen, categoría) o absorbe la repetición en
+    el abierto (actualiza última ocurrencia y contador; sin reaviso mientras continúe
+    abierto); ``registrar_recuperacion`` cierra UNA vez el aviso abierto —sin aviso
+    abierto no hay recuperación que registrar— y el cierre queda registrado. La evidencia
+    que entra por ``detalle`` se sanea con `detalle_error_seguro` ANTES de persistirla.
+    """
+
+    def registrar_fallo(
+        self,
+        origen_id: str,
+        categoria: str,
+        *,
+        detalle: str | None = None,
+        ejecucion_id: str | None = None,
+    ) -> AvisoConsulta: ...
+
+    def registrar_recuperacion(self, origen_id: str, categoria: str) -> AvisoConsulta | None: ...
+
+    def avisos(self, origen_id: str | None = None) -> list[AvisoConsulta]: ...
+
+    def pendientes_de_entrega(self) -> list[AvisoConsulta]: ...
+
+    def registrar_intento_entrega(self, aviso_id: str, *, entregado: bool) -> AvisoConsulta: ...
+
+
+@runtime_checkable
+class Notificador(Protocol):
+    """El canal que recibe un aviso al entregarse; B58 compone el real (la web local).
+
+    Solo modela la entrega para que su fallo se pueda registrar y reintentar (criterio 2
+    de B54): esta tarjeta no añade proceso, red ni salida externa alguna.
+    """
+
+    def entregar(self, aviso: AvisoConsulta) -> None: ...
+
+
+def validar_categoria(categoria: str) -> str:
+    """Rechaza cualquier categoría fuera del conjunto cerrado (código i18n estable)."""
+    if categoria not in CATEGORIAS_AVISO:
+        raise ErrorAviso("avisos_error_categoria", categoria=str(categoria))
+    return categoria
+
+
+def categoria_de_fallo(detalle_error: str | None) -> str:
+    """La categoría cerrada de un fallo de ejecución según su detalle (criterio 1 de B54).
+
+    `rotura_estructural` SOLO con el prefijo exacto ``ErrorEstructura:`` al inicio
+    (CONTRACT-error-estructura, vía `es_error_estructural`); la entrada vacía y cualquier
+    otro error son `fallo` genérico. `retraso` no sale de aquí: lo dispara la vigilancia
+    de cadencia (B58) con su categoría explícita.
+    """
+    return "rotura_estructural" if es_error_estructural(detalle_error) else "fallo"
+
+
+def entregar_pendientes(
+    puerto: PuertoAvisos, notificador: Notificador
+) -> tuple[AvisoConsulta, ...]:
+    """Entrega los avisos pendientes, incluidos los ``fallida`` (reintento), y los registra.
+
+    Un fallo del notificador NO se propaga: el intento queda registrado en la misma
+    persistencia del aviso y este pasa a ``fallida`` (pendiente de reintento), de modo que
+    fallar la entrega nunca convierte una ejecución correcta en ``error`` ni pierde el
+    aviso (criterio 3 de B54). Devuelve los avisos tras su último intento, en el orden en
+    que se intentaron. B58 decide cuándo llamarla; aquí solo se modela.
+    """
+    actualizados: list[AvisoConsulta] = []
+    for aviso in puerto.pendientes_de_entrega():
+        try:
+            notificador.entregar(aviso)
+        except Exception:
+            entregado = False
+        else:
+            entregado = True
+        actualizados.append(puerto.registrar_intento_entrega(aviso.id, entregado=entregado))
+    return tuple(actualizados)

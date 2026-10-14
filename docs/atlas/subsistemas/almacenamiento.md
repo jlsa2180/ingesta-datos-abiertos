@@ -3,13 +3,13 @@
 ID: SUB-almacenamiento
 RUTA: src/ingesta/almacenamiento/
 ESTADO: produccion
-RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, job store persistente del scheduler (B22), traslado de configuración entre instalaciones (B15: exportar, previsualizar e importar el bundle por `RepositorioBundle`) y, desde B25, la persistencia de credenciales de un origen como valor opaco en `origen.credenciales_ref` (cifra antes de escribir vía `config.secretos`)
+RESPONSABILIDAD: plano de control SQLite (WAL) con migraciones versionadas, escritura atómica de datos por origen en destinos `sqlite_interna` y `csv`, job store persistente del scheduler (B22), traslado de configuración entre instalaciones (B15: exportar, previsualizar e importar el bundle por `RepositorioBundle`), desde B25 la persistencia de credenciales de un origen como valor opaco en `origen.credenciales_ref` (cifra antes de escribir vía `config.secretos`) y, desde B54, la persistencia del núcleo de avisos (`RepositorioAvisos`, migración 4: entidad con deduplicación por transición y entrega reintentable)
 DEPENDE-DE: DEP-sqlite (stdlib `sqlite3`), stdlib `csv`/`json`, DEP-apscheduler (job store), catalogo (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y `PuertoBundle` sobre el plano de control)
 USADO-POR: nucleo (su ejecutor ejecuta ingestas vía `publicar_version`/`Repositorio`; el programador B22 consulta el catálogo y su composición monta el job store), `ingesta.composicion` (raíz de composición de B23: monta `RepositorioOrigenes`, `RepositorioEjecuciones` y `RepositorioCarpetas` y los inyecta en `web` a través de los puertos; `web` en sí nunca importa este subsistema)
-PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/integracion/test_seguridad.py (credenciales y P08, B25), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/integracion/test_bundle.py (B15, `RepositorioBundle`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
-DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D7, D11, NFR4, NFR6
+PROBADO-POR: tests/integracion/test_repositorio.py, tests/integracion/test_transaccion.py (P07), tests/integracion/test_destinos.py (P13 atómica), tests/integracion/test_historial_rutas.py (B30), tests/integracion/test_puerto_ejecuciones.py (B24), tests/integracion/test_puerto_carpetas.py (B16), tests/integracion/test_programador_persistente.py (job store, B22; sonda de cierre, B36), tests/integracion/test_composicion.py (B36), tests/integracion/test_seguridad.py (credenciales y P08, B25), tests/unit/test_fachada_repositorio.py (API de la fachada), tests/integracion/test_web.py (B23, `RepositorioOrigenes`), tests/integracion/test_web_carpetas.py (B16, `RepositorioCarpetas`), tests/integracion/test_bundle.py (B15, `RepositorioBundle`), tests/integracion/test_puerto_avisos.py (B54, `RepositorioAvisos`), tests/e2e/test_historial.py (B24, P10), tests/e2e/test_carpetas.py (B16)
+DOCS: definicion-tecnica.md §Modelo de datos, ADR-0003, ADR-0005, D3, D4, D7, D11, NFR4, NFR6, estudio-changedetection.md §5-6 (D2)
 RIESGO: alto
-VERIFICADO: 2026-10-13
+VERIFICADO: 2026-10-14
 
 ## Objetivo y límites
 
@@ -42,6 +42,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Puerto de consulta de ejecuciones (B24) | `puerto_ejecuciones.py` (`RepositorioEjecuciones`: implementa `catalogo.PuertoEjecuciones` sobre `Repositorio`) |
 | Puerto de carpetas (B16) | `puerto_carpetas.py` (`RepositorioCarpetas`: implementa `catalogo.PuertoCarpetas` sobre `Repositorio`) |
 | Puerto del bundle (B15) | `puerto_bundle.py` (`RepositorioBundle`: implementa `catalogo.PuertoBundle`) + `_bundle_plan.py` (privado: el plan de importación que comparten la vista previa y la importación) |
+| Puerto del núcleo de avisos (B54) | `puerto_avisos.py` (`RepositorioAvisos`: implementa `catalogo.PuertoAvisos` sobre la migración 4) |
 | Publicación y destinos | `publicar.py` (publicación atómica + retención), `destino_sqlite.py`, `destino_csv.py` |
 | Interfaces | `destino.py` (`Destino`, `EscrituraDestino`, `VersionAEscribir`) |
 | Tipos / modelos | `modelos.py` (registros de entidades y `FilaDatos`) |
@@ -75,6 +76,7 @@ importan fuera del subsistema.
 | Organización en carpetas (B16) | `puerto_carpetas.py` + `_carpetas.py` (`carpetas`, `crear_carpeta`) + puerto en `catalogo/carpetas.py` | test_puerto_carpetas + test_web_carpetas + test_carpetas (e2e) | CONTRACT-carpetas-eliminacion-conserva | eliminar orígenes al borrar una carpeta, colisión o ciclo que deje cambios parciales, orden de árbol no determinista |
 | Exportación/importación del bundle (B15) | `puerto_bundle.py` + `_bundle_plan.py` + puerto en `catalogo/bundle.py` | test_bundle + test_catalogo_bundle + test_fachada_repositorio | CONTRACT-bundle-traslado-configuracion, CONTRACT-historial-rutas-atomico | credenciales o datos operativos en el bundle, importación parcial ante fallo, evento de ruta sin contexto de importación, remapeo que pierda el árbol o el destino |
 | Gestión de credenciales de un origen (B25) | `repositorio.py` (`guardar_credenciales`, `leer_credenciales`) + `config/secretos.py` (cifrado) + `composicion.py` (`clave_cifrados`) | test_seguridad (P08) + test_bundle (regresión con credenciales) + test_fachada_repositorio | CONTRACT-credenciales-locales, CONTRACT-sin-texto-claro-ni-telemetria, CONTRACT-bundle-traslado-configuracion | texto claro o clave en la base, en un mensaje, en un log o en el bundle; escribir sin cifrar; origen inexistente con error revelador; clave por defecto |
+| Núcleo persistente de avisos (B54) | `puerto_avisos.py` + `migraciones.py` (migración 4: tabla `aviso`) + puerto en `catalogo/avisos.py` | test_puerto_avisos + test_catalogo_avisos | CONTRACT-esquema-versionado, CONTRACT-error-estructura | dos abiertos de la misma pareja, detalle sin sanear persistido, cierre reescrito o entrega perdida |
 
 ## Reglas locales
 
@@ -234,6 +236,21 @@ importan fuera del subsistema.
   inválidas sin tocar la instalación, colisiones y decisión explícita, remapeo y
   reutilización, rollback con fallo inyectado, auditoría de rutas, round-trip entre
   dos SQLite temporales sin red).
+
+- `RepositorioAvisos` (B54) persiste el aviso en la migración 4 con conexión nueva por
+  llamada (como los puertos de B23/B24/B16). La deduplicación por transición es
+  estructural: el índice único parcial `(origen_id, categoria) WHERE cerrado_en IS NULL`
+  impide dos abiertos de la misma pareja, y `registrar_fallo` busca el abierto DENTRO
+  del `BEGIN IMMEDIATE` antes de insertar/absorber (la absorción actualiza última
+  ocurrencia, contador y evidencia reciente; SIN reaviso, no toca el estado de entrega).
+  `registrar_recuperacion` cierra una sola vez (`cerrado_en`) y sin aviso abierto
+  devuelve `None` (sin recuperaciones fantasma). El detalle se sanea con
+  `catalogo.detalle_error_seguro` ANTES de escribir y la entrega (`pendiente` /
+  `entregado` / `fallida`, con intentos y último intento) vive en la MISMA fila y
+  transacción: sin cola ni migración separadas. CONFIRMADO EN CÓDIGO
+  (`puerto_avisos.py`, `migraciones.py`), CONFIRMADO POR PRUEBA (test_puerto_avisos.py:
+  absorción, cierre único, historial, saneado en la fila cruda, reintento, índice del
+  esquema, migración sobre BD existente y persistencia tras reabrir).
 
 ## Limitaciones conocidas
 

@@ -3,11 +3,23 @@
 Publica el puerto del historial de rutas de extracción (INTF-catalogo-rutas-extraccion)
 que consume B09, el puerto de alta/listado de orígenes (INTF-catalogo-origenes) que
 consume B23, el puerto de consulta del historial de ejecuciones (INTF-catalogo-ejecuciones)
-que consume B24, el puerto de carpetas (INTF-catalogo-carpetas) que consume B16 y, desde
-B15, el modelo y el puerto del bundle de exportación/importación de configuración.
+que consume B24, el puerto de carpetas (INTF-catalogo-carpetas) que consume B16, desde
+B15 el modelo y el puerto del bundle de exportación/importación de configuración y, desde
+B54, el puerto del núcleo persistente de avisos (INTF-catalogo-avisos).
 """
 
 from ._bundle_esquema import bundle_de_dict, bundle_de_texto
+from .avisos import (
+    CATEGORIAS_AVISO,
+    ESTADOS_ENTREGA,
+    AvisoConsulta,
+    ErrorAviso,
+    Notificador,
+    PuertoAvisos,
+    categoria_de_fallo,
+    entregar_pendientes,
+    validar_categoria,
+)
 from .bundle import (
     CLAVES_CORTESIA,
     DECISION_SIN_CONFLICTOS,
@@ -84,20 +96,24 @@ from .rutas import (
 
 __all__ = [
     "AltaPrevista",
+    "AvisoConsulta",
     "BundleCampo",
     "BundleCarpeta",
     "BundleDatos",
     "BundleDestino",
     "BundleOrigen",
+    "CATEGORIAS_AVISO",
     "CLAVES_CORTESIA",
     "CarpetaConsulta",
     "ConflictoBundle",
     "ContenidoCarpeta",
     "DECISION_SIN_CONFLICTOS",
     "ENTIDADES_BUNDLE",
+    "ESTADOS_ENTREGA",
     "ESTADOS_ORIGEN",
     "ESTADOS_SALUD",
     "ErrorAltaOrigen",
+    "ErrorAviso",
     "ErrorBundle",
     "ErrorCarpeta",
     "ErrorFiltroEjecucion",
@@ -105,10 +121,12 @@ __all__ = [
     "EventoRutaExtraccion",
     "FILTRO_EN_CURSO",
     "FILTROS_EJECUCION",
+    "Notificador",
     "NodoCarpeta",
     "ORIGENES_CAMBIO",
     "POLITICAS_VERSIONES_BUNDLE",
     "PREFIJO_ERROR_ESTRUCTURA",
+    "PuertoAvisos",
     "PuertoBundle",
     "PuertoCarpetas",
     "PuertoEjecuciones",
@@ -136,14 +154,17 @@ __all__ = [
     "calcular_estado_origen",
     "calcular_salud",
     "camino_hasta",
+    "categoria_de_fallo",
     "cortesia_exportable",
     "construir_arbol",
     "detalle_error_seguro",
+    "entregar_pendientes",
     "es_error_estructural",
     "exigir_url_sin_credenciales",
     "forma_canonica_carpeta",
     "forma_ciclo",
     "serializar_bundle",
+    "validar_categoria",
     "validar_configuracion_extraccion",
     "validar_contexto_cambio",
     "validar_filtro_ejecucion",

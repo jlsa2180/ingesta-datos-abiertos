@@ -33,6 +33,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | INTF-catalogo-carpetas | `PuertoCarpetas` | protocolo | catalogo | experimental | [↓](#intf-catalogo-carpetas) |
 | API-web-rutas-carpetas | `POST /carpetas…`, `GET/POST /carpetas/{id}/eliminar`, `POST /origenes/{id}/mover` (B16) | endpoints | web | experimental | [↓](#api-web-rutas-carpetas) |
 | INTF-catalogo-bundle | `PuertoBundle` (B15) | protocolo | catalogo | experimental | [↓](#intf-catalogo-bundle) |
+| INTF-catalogo-avisos | `PuertoAvisos` / `Notificador` (B54) | protocolo | catalogo | experimental | [↓](#intf-catalogo-avisos) |
 
 ## Fichas
 
@@ -412,3 +413,22 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: conocer SQL ni hacer HTTP; leer el entorno por su cuenta (quien la usa aporta `os.environ` u otro mapeo); derivar claves de contraseñas; implementar primitivas criptográficas propias; incluir material secreto en un mensaje de error.
 - RIESGO: alto
 - VERIFICADO: 2026-09-29
+
+### INTF-catalogo-avisos
+
+- ID: INTF-catalogo-avisos
+- RUTA: src/ingesta/catalogo/avisos.py:67
+- ESTADO: experimental
+- FIRMA: `PuertoAvisos` (Protocol, runtime-checkable): `registrar_fallo(origen_id, categoria, *, detalle=None, ejecucion_id=None) -> AvisoConsulta`, `registrar_recuperacion(origen_id, categoria) -> AvisoConsulta | None`, `avisos(origen_id=None) -> list[AvisoConsulta]`, `pendientes_de_entrega() -> list[AvisoConsulta]`, `registrar_intento_entrega(aviso_id, *, entregado) -> AvisoConsulta`; DTO congelado `AvisoConsulta` (id, origen_id, categoria, detalle, ejecucion_id, primera/ultima_ocurrencia, ocurrencias, cerrado_en, estado_entrega, intentos_entrega, ultimo_intento_entrega); protocolo `Notificador.entregar(aviso)`; funciones puras `validar_categoria`, `categoria_de_fallo(detalle_error)` y `entregar_pendientes(puerto, notificador)`; `ErrorAviso(ValueError)` con `codigo` i18n; constantes `CATEGORIAS_AVISO = ("fallo","rotura_estructural","retraso")`, `ESTADOS_ENTREGA = ("pendiente","entregado","fallida")`
+- PROPOSITO: el núcleo persistente de avisos de fallo y recuperación (B54, criterios 1-3): registrar y deduplicar por transición, cerrar una sola vez la recuperación y modelar una entrega reintentable, sin disparos (B58) ni presentación web (B58). Cumple CE2/NFR7 consultando el aviso sin logs y NFR5 sin red nueva.
+- IMPLEMENTACION: `RepositorioAvisos` (almacenamiento, `puerto_avisos.py`) sobre la migración 4 (tabla `aviso` con índice único parcial `(origen_id, categoria) WHERE cerrado_en IS NULL`); conexión nueva por llamada (`repositorio_fabrica`), igual que los puertos de B23/B24/B16.
+- ENTRADAS / SALIDAS: ids de origen/aviso, categoría cerrada y el detalle del fallo (se sanea con `detalle_error_seguro` ANTES de persistir: sin credenciales, URLs con secretos ni filas de datos); salen DTO congelados. `ejecucion_id` enlaza la evidencia de la ocurrencia más reciente.
+- ERRORES: `ErrorAviso` (codigo `avisos_error_categoria`) para una categoría fuera del conjunto cerrado — siempre antes de escribir—; `KeyError` estable para origen o aviso inexistente.
+- EFECTOS: `registrar_fallo` abre un aviso por episodio de (origen, categoría) o absorbe la repetición en el abierto (ultima ocurrencia, contador y evidencia reciente; SIN reaviso: el estado de entrega no se toca); `registrar_recuperacion` cierra UNA vez (sin aviso abierto devuelve `None`: sin recuperaciones fantasma) y el cierre queda registrado en `cerrado_en` (la recuperación no es una cuarta categoría); `entregar_pendientes` registra cada intento en la misma fila del aviso y NO propaga el fallo del notificador (queda `fallida` = pendiente de reintento: nunca convierte una ingesta correcta en `error`). Sin purga propia en F02.
+- USADO-POR: B58 lo disparará desde `ejecutar_ingesta`/`ejecutar_ingesta_programada` y lo presentará en la web; implementado por almacenamiento (`puerto_avisos.py`).
+- PROBADO-POR: tests/unit/test_catalogo_avisos.py (categorías cerradas, prefijo exacto, DTO inmutable, entrega y reintento con notificador falso), tests/integracion/test_puerto_avisos.py (SQLite real: creación, absorción, cierre único, historial, saneado al persistir, entrega atómica, índice del esquema, migración 4 sobre BD existente y persistencia tras reabrir).
+- CONTRATOS: CONTRACT-esquema-versionado (migración 4), CONTRACT-error-estructura (la rotura estructural solo la marca el prefijo exacto `ErrorEstructura:`, vía `es_error_estructural`)
+- COMPATIBILIDAD: primera versión (B54); añadir campos opcionales al DTO no rompe, quitar uno sí.
+- NO-DEBE: aceptar categorías o estados de entrega fuera de los conjuntos cerrados; persistir detalle sin pasar por `detalle_error_seguro`; crear un aviso de "recuperación" o reabrir la entrega al absorber repeticiones; añadir red, procesos, canales (escritorio/webhook/correo) o dependencias; disparar desde el ejecutor o el programador (eso es B58).
+- RIESGO: medio
+- VERIFICADO: 2026-10-14

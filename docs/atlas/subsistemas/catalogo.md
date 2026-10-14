@@ -3,13 +3,13 @@
 ID: SUB-catalogo
 RUTA: src/ingesta/catalogo/
 ESTADO: produccion
-RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B53, el cálculo puro de su salud persistente, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16 y, desde B15, el modelo, la validación y la serialización del bundle de exportación/importación de configuración) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
+RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B53, el cálculo puro de su salud persistente, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16, desde B15 el modelo, la validación y la serialización del bundle de exportación/importación de configuración y, desde B54, el DTO, las categorías cerradas y el puerto del núcleo persistente de avisos de fallo y recuperación) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
 DEPENDE-DE: stdlib `dataclasses`/`datetime`/`decimal`/`json`/`typing`/`unicodedata`/`urllib.parse`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
-USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y, desde B15, `PuertoBundle` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`)
-PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_catalogo_bundle.py (reglas puras del bundle, B15) e tests/integracion/test_bundle.py (exportar/previsualizar/importar, B15), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/integracion/test_web.py
-DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`, regla del bundle), ADR-0003, D3, D7, D11, CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion
+USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas`, desde B15 `PuertoBundle` y desde B54 `PuertoAvisos` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`)
+PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_catalogo_bundle.py (reglas puras del bundle, B15) e tests/integracion/test_bundle.py (exportar/previsualizar/importar, B15), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/unit/test_catalogo_avisos.py (reglas puras de avisos, B54) e tests/integracion/test_puerto_avisos.py (B54, SQLite real), tests/integracion/test_web.py
+DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`, regla del bundle), ADR-0003, D3, D7, D11, estudio-changedetection.md §5-6 (D2), CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion, CONTRACT-error-estructura
 RIESGO: medio
-VERIFICADO: 2026-10-13
+VERIFICADO: 2026-10-14
 
 ## Objetivo y límites
 
@@ -38,6 +38,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | Puerto y tipos de consulta de ejecuciones (B24) | `ejecuciones.py` (`PuertoEjecuciones`, `EjecucionConsulta`, `ErrorFiltroEjecucion`, `validar_filtro_ejecucion`, `FILTROS_EJECUCION`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`) |
 | Puerto y tipos de carpetas (B16) | `carpetas.py` (`PuertoCarpetas`, `CarpetaConsulta`, `NodoCarpeta`, `ContenidoCarpeta`, `ResumenEliminacion`, `ErrorCarpeta`, `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`) |
 | Modelo, puerto y serialización del bundle (B15) | `bundle.py` (`PuertoBundle`, `BundleDatos`/`BundleDestino`/`BundleCarpeta`/`BundleOrigen`/`BundleCampo`, `VistaPreviaBundle` con `AltaPrevista`/`ReutilizacionPrevista`/`ConflictoBundle`, `ResumenImportacion`, `ErrorBundle`, `bundle_a_dict`, `serializar_bundle`, `cortesia_exportable`, `exigir_url_sin_credenciales`, constantes `SCHEMA_VERSION`, `TIPOS_*_BUNDLE`, `DECISION_SIN_CONFLICTOS`); `_bundle_esquema.py` (validación completa: `bundle_de_texto`, `bundle_de_dict`) y `_bundle_tipos.py` (validadores escalares), privados |
+| Núcleo persistente de avisos (B54) | `avisos.py` (`PuertoAvisos`, `Notificador`, `AvisoConsulta`, `ErrorAviso`, `validar_categoria`, `categoria_de_fallo`, `entregar_pendientes`, `CATEGORIAS_AVISO`, `ESTADOS_ENTREGA`) |
 | Fachada pública | `__init__.py` (reexporta lo anterior) |
 
 ## Interfaces que expone
@@ -49,6 +50,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | INTF-catalogo-ejecuciones | `PuertoEjecuciones` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-catalogo-carpetas | `PuertoCarpetas` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-catalogo-bundle | `PuertoBundle` | [INTERFACES.md](../INTERFACES.md) |
+| INTF-catalogo-avisos | `PuertoAvisos` / `Notificador` | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
@@ -180,6 +182,17 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   `apscheduler`, ni `nucleo`/`fuentes`/`web`): la vista previa no puede hacer peticiones
   ni programar trabajos ni siquiera por accidente. CONFIRMADO POR PRUEBA
   (test_catalogo_bundle.py::test_los_modulos_del_bundle_no_hablan_http_ni_programan_trabajos).
+
+- `PuertoAvisos` (B54) es el núcleo persistente de avisos, solo el modelo: las categorías
+  son el conjunto cerrado `CATEGORIAS_AVISO` —la recuperación NO es una cuarta categoría:
+  cierra una vez el aviso abierto y queda registrada— y `categoria_de_fallo` deriva
+  `rotura_estructural` SOLO del prefijo exacto `ErrorEstructura:` (reutiliza
+  `es_error_estructural`; la entrada vacía es `fallo` genérico). `entregar_pendientes`
+  modela la entrega reintentable con un `Notificador` inyectado (B58 compondrá el real):
+  el fallo del canal NO se propaga, se registra como intento fallido en la misma
+  persistencia del aviso. El disparo desde el ejecutor/programador y la presentación web
+  son B58, no este puerto. CONFIRMADO EN CÓDIGO (`avisos.py`), CONFIRMADO POR PRUEBA
+  (test_catalogo_avisos.py; test_puerto_avisos.py con SQLite real).
 
 ## Limitaciones conocidas
 
