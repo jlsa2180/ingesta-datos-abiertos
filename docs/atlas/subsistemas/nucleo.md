@@ -3,13 +3,13 @@
 ID: SUB-nucleo
 RUTA: src/ingesta/nucleo/
 ESTADO: produccion
-RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar, y despachar en segundo plano la primera ingesta de un alta manual (B23)
-DEPENDE-DE: almacenamiento (API-almacenamiento-repositorio, API-almacenamiento-publicar-version, INTF-almacenamiento-destino, AlmacenTrabajosSQLite en la composición), config (API-config-limites), DEP-apscheduler
+RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar, despachar en segundo plano la primera ingesta de un alta manual (B23) y, desde B58, disparar tras cada disparo real (manual y programado) las transiciones persistentes de avisos de fallo y recuperación con una regla única
+DEPENDE-DE: almacenamiento (API-almacenamiento-repositorio, API-almacenamiento-publicar-version, INTF-almacenamiento-destino, AlmacenTrabajosSQLite en la composición), catalogo (INTF-catalogo-avisos: `PuertoAvisos`, `Notificador`, `categoria_de_fallo`, `entregar_pendientes`), config (API-config-limites), DEP-apscheduler
 USADO-POR: web (B23, a través de la composición: `PuertoDespacho` dispara la primera ingesta de un alta; el programador y las ejecuciones siguen sin exponerse en la UI), fuentes (B09 implementa INTF-nucleo-fuente)
-PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/unit/test_despachador.py, tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/e2e/test_web_origenes.py, tests/integracion/test_programador_persistente.py, tests/integracion/test_composicion.py (B36)
+PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/unit/test_despachador.py, tests/unit/test_disparo_avisos.py (B58), tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/e2e/test_web_origenes.py, tests/integracion/test_programador_persistente.py, tests/integracion/test_composicion.py (B36 y B58)
 DOCS: definicion-tecnica.md §Modelo de datos, D4, D5, D11, ADR-0005, plan-pruebas.md (P01, P05, P09, P12, P13)
 RIESGO: alto
-VERIFICADO: 2026-09-28
+VERIFICADO: 2026-10-14
 
 ## Objetivo y límites
 
@@ -39,7 +39,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Papel | Ficheros |
 |---|---|
 | Fachada (`__all__`) | `__init__.py` |
-| Ejecutor | `ejecutor.py` (`ejecutar_ingesta`, protocolo `Fuente`, `ResumenIngesta`) |
+| Ejecutor | `ejecutor.py` (`ejecutar_ingesta`, protocolo `Fuente`, `ResumenIngesta`; desde B58, `disparar_avisos`) |
 | Detección de cambios | `cambios.py` (`hash_fila`, `clave_canonica`, `hash_archivo`, `Deteccion`, `detectar_cambios`) |
 | Programador (B22) | `programador.py` (`Programador`, `DependenciasEjecucion`, `ResumenSincronizacion`, `ejecutar_ingesta_programada`, `id_trabajo`) |
 | Puerto de trabajos (B22; cierre B36) | `trabajos.py` (`PuertoTrabajos`, `TrabajosApscheduler`) |
@@ -50,6 +50,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | ID | Nombre | Ficha |
 |---|---|---|
 | API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | [INTERFACES.md](../INTERFACES.md) |
+| API-nucleo-disparar-avisos | `disparar_avisos` (B58) | [INTERFACES.md](../INTERFACES.md) |
 | API-nucleo-programador | `Programador` | [INTERFACES.md](../INTERFACES.md) |
 | INTF-nucleo-fuente | `Fuente` (protocolo estructural) | [INTERFACES.md](../INTERFACES.md) |
 | INTF-nucleo-trabajos | `PuertoTrabajos` (protocolo) | [INTERFACES.md](../INTERFACES.md) |
@@ -65,6 +66,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Añadir parámetros de ejecución (salud, tipo) | `ejecutor.py` | test_cambio_detectado | — | valores de producto en duro (NFR6) |
 | Cambiar la sincronización o el disparo de trabajos | `programador.py` + `trabajos.py` (+ `almacenamiento/trabajos.py`) | test_programador + test_programador_persistente + test_composicion | CONTRACT-programacion-persistente | trabajos duplicados o perdidos, ejecuciones solapadas, objetos con conexiones serializados en el job store, acceso al store tras su cierre |
 | Cambiar el despacho no bloqueante | `despachador.py` | test_despachador + test_web_origenes (e2e) | FLOW-web-alta-origen | bloquear la petición HTTP, más de una ejecución simultánea por origen, conexión SQLite compartida entre hilos |
+| Disparo de avisos tras la ingesta (B58) | `ejecutor.py` (`disparar_avisos`) + `despachador.py` + `programador.py` + `composicion.py` (ensamblado) | test_disparo_avisos + test_despachador + test_programador + test_composicion | CONTRACT-error-estructura (vía `categoria_de_fallo`) | que un fallo del puerto altere el resultado cerrado, que la regla se duplique entre caminos o que se dispare `retraso` (B60) |
 
 ## Reglas locales
 
@@ -126,6 +128,21 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
   pool termine lo que tenía en marcha (cierre ordenado). CONFIRMADO EN CÓDIGO
   (`despachador.py`), CONFIRMADO POR PRUEBA (`test_despachador.py`,
   `test_web_origenes.py`).
+- Disparo de avisos (B58): la regla es UNA (`disparar_avisos` en `ejecutor.py`) y se
+  llama DESPUÉS de que `ejecutar_ingesta` haya fijado y persistido el estado final,
+  fuera del camino que decide `ok_*`/`error`: el `Despachador` la invoca en el `else`
+  de su red de seguridad y `ejecutar_ingesta_programada` tras cerrar la conexión de la
+  ejecución (el puerto abre las suyas). Con `error` registra `fallo` o
+  `rotura_estructural` según `categoria_de_fallo(detalle_error)`; con `ok_*` cierra
+  una sola vez esas categorías abiertas (`retraso` es B60); después entrega pendientes.
+  JAMÁS lanza: un fallo del `PuertoAvisos` —SQLite bloqueada al consultar pendientes o
+  registrar el intento incluido— queda en el log sin alterar el resultado cerrado, sin
+  segundo cierre y sin escapar como fallo de la ingesta manual o programada. La
+  composición inyecta el MISMO `RepositorioAvisos` y el `NotificadorSilencioso` de F02
+  (el canal es la entidad persistida que la web local consulta, B61) a ambos disparos.
+  CONFIRMADO EN CÓDIGO (`ejecutor.py`, `despachador.py`, `programador.py`,
+  `composicion.py`), CONFIRMADO POR PRUEBA (`test_disparo_avisos.py`,
+  `test_despachador.py`, `test_programador.py`, `test_composicion.py`).
 
 ## Limitaciones conocidas
 

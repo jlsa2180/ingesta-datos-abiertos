@@ -1,17 +1,17 @@
 # B58 — Disparo robusto de avisos
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 65
 CUBRE: CE2, NFR5, NFR7, R1, R8
 PRUEBAS: P18, P08
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-14
-INICIO: —
+INICIO: 2026-10-14
 CIERRE: —
-RAMA: —
+RAMA: feat/B58-disparo-avisos
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -63,9 +63,18 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: disparo robusto de avisos tras cada ingesta real (manual y programada) con una
+  regla única: el fallo abre o deduplica un aviso `fallo`/`rotura_estructural` según el
+  detalle del error (prefijo `ErrorEstructura:`) y enlaza la ejecución como evidencia; una
+  ejecución correcta cierra una sola vez los avisos abiertos; la entrega de pendientes
+  corre tras la transición y ningún fallo del puerto de avisos —incluida SQLite bloqueada
+  al consultar pendientes o registrar el intento— altera el resultado ya cerrado.
+- Impacto en comportamiento: las ingestas manuales y programadas dejan rastro de avisos
+  persistido (tabla `aviso`, migración 4 de B54; su presentación web es B61); el resultado,
+  conteos y detalle de cada ejecución no cambian.
+- Atlas actualizado: generado · subsistemas/nucleo.md y catalogo.md · INTERFACES
+  API-nucleo-disparar-avisos · CONTRATOS ninguno nuevo (aplican los existentes
+  CONTRACT-error-estructura y CONTRACT-sin-texto-claro-ni-telemetria)
 
 ## Notas
 
@@ -83,3 +92,25 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-10-14 · El PO acepta el corte propuesto y el límite de reintentos. B58 conserva el
   disparo robusto (criterios originales 1, 2 y 5), pasa a Listo y depende solo de B54; la
   vigilancia que genera `retraso` pasa a B60 y la web con P18 completo, a B61.
+- 2026-10-14 · Implementado el corte de disparo. Regla común `disparar_avisos` en
+  `ejecutor.py`, llamada DESPUÉS de cerrar la ejecución y fuera del camino que decide
+  `ok_*`/`error`: el `Despachador` la invoca en el `else` de su red de seguridad y
+  `ejecutar_ingesta_programada` tras cerrar la conexión de la ejecución (el puerto de
+  avisos abre las suyas). Traga cualquier excepción del `PuertoAvisos` con log: resultado
+  intacto, sin segundo cierre, sin escapar al scheduler. `retraso` queda fuera (B60).
+  Ensamblado en `composicion.py`: el mismo `RepositorioAvisos` para ambos disparos y un
+  `NotificadorSilencioso` — decisión dentro del brief: el canal real de F02 es la entidad
+  persistida que la web local consulta (B61), así que «entregar» declara esa disponibilidad
+  y deja el estado de entrega registrado, sin push, red ni dependencias; la tarjeta que
+  añada un canal real sustituye el notificador y define su política (NFR6). Pruebas: 15
+  unitarias de la regla (`test_disparo_avisos.py`), disparo manual con SQLite bloqueada
+  inyectada por método (test_despachador.py), disparo programado con `RepositorioAvisos`
+  real e inyección por método × resultado ok/error (test_programador.py), ensamblado real
+  con alta fallida → aviso abierto, enlazado y entregado (test_composicion.py) y migración
+  4 sembrada: destino, origen y ejecución cerrada conservan ids y datos y
+  `registrar_fallo` abre/consulta sin tocar la ejecución (test_puerto_avisos.py, criterio
+  5). `make verificar test` → 1160 en verde (98 % de cobertura; ejecutor 100 %) y
+  `make lint` ok. Fricción del sandbox: `make tablero`, `git commit`, `make format` y
+  `uv run ruff` directos denegados — el tablero se regeneró vía `make atlas`, el formato
+  se corrigió a mano según el diff de ruff y TODO queda en el índice sin commit: lo cierra
+  el Asistente del PO.

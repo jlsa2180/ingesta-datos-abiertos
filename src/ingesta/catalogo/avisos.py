@@ -1,7 +1,7 @@
 # Núcleo persistente de avisos de fallo y recuperación (B54, INTF-catalogo-avisos): DTOs
 # inmutables, categorías cerradas, deduplicación por transición y entrega reintentable,
-# sin SQL ni HTTP. `almacenamiento` lo implementa sobre el plano de control; el disparo
-# desde el ejecutor/programador y la presentación web son B58.
+# sin SQL ni HTTP. `almacenamiento` lo implementa sobre el plano de control; desde B58 el
+# disparo vive en `nucleo` (`disparar_avisos`); la presentación web es B61.
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -65,7 +65,7 @@ class AvisoConsulta:
 
 @runtime_checkable
 class PuertoAvisos(Protocol):
-    """El núcleo persistente de avisos (INTF-catalogo-avisos) que B58 disparará y presentará.
+    """El núcleo persistente de avisos (INTF-catalogo-avisos) que nucleo dispara desde B58.
 
     `almacenamiento` lo implementa sobre el plano de control con su migración propia:
     ``registrar_fallo`` abre un aviso por (origen, categoría) o absorbe la repetición en
@@ -95,7 +95,7 @@ class PuertoAvisos(Protocol):
 
 @runtime_checkable
 class Notificador(Protocol):
-    """El canal que recibe un aviso al entregarse; B58 compone el real (la web local).
+    """El canal que recibe un aviso al entregarse; la composición inyecta el real (B58).
 
     Solo modela la entrega para que su fallo se pueda registrar y reintentar (criterio 2
     de B54): esta tarjeta no añade proceso, red ni salida externa alguna.
@@ -117,7 +117,7 @@ def categoria_de_fallo(detalle_error: str | None) -> str:
     `rotura_estructural` SOLO con el prefijo exacto ``ErrorEstructura:`` al inicio
     (CONTRACT-error-estructura, vía `es_error_estructural`); la entrada vacía y cualquier
     otro error son `fallo` genérico. `retraso` no sale de aquí: lo dispara la vigilancia
-    de cadencia (B58) con su categoría explícita.
+    de cadencia (B60) con su categoría explícita.
     """
     return "rotura_estructural" if es_error_estructural(detalle_error) else "fallo"
 
@@ -131,7 +131,8 @@ def entregar_pendientes(
     persistencia del aviso y este pasa a ``fallida`` (pendiente de reintento), de modo que
     fallar la entrega nunca convierte una ejecución correcta en ``error`` ni pierde el
     aviso (criterio 3 de B54). Devuelve los avisos tras su último intento, en el orden en
-    que se intentaron. B58 decide cuándo llamarla; aquí solo se modela.
+    que se intentaron. La llama el disparo de `nucleo` (B58) tras cada transición; los
+    ``fallida`` se reintentan en invocaciones sucesivas, sin tope global (F02).
     """
     actualizados: list[AvisoConsulta] = []
     for aviso in puerto.pendientes_de_entrega():

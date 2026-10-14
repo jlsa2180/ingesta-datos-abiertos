@@ -12,8 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Protocol
 
 from ingesta.almacenamiento import OrigenRegistro, Repositorio
+from ingesta.catalogo import Notificador, PuertoAvisos
 
-from .ejecutor import Fuente, ejecutar_ingesta
+from .ejecutor import Fuente, disparar_avisos, ejecutar_ingesta
 
 REGISTRO = logging.getLogger(__name__)
 
@@ -50,14 +51,21 @@ class Despachador:
         repositorio_fabrica: Callable[[], Repositorio],
         factoria_fuentes: Callable[[OrigenRegistro, Repositorio], Fuente],
         *,
+        avisos: PuertoAvisos | None = None,
+        notificador: Notificador | None = None,
         max_trabajadores: int = 4,
     ) -> None:
         """``factoria_fuentes`` recibe también la conexión de la tarea (no la del proceso):
         un conector que hable con `catalogo` (p. ej. para declarar campos) debe hacerlo
         contra la misma conexión que usa esa ejecución, nunca contra la de otro hilo.
+
+        ``avisos``/``notificador`` (B58) disparan las transiciones de avisos tras cada
+        ingesta despachada; sin ellos no hay disparo (composiciones mínimas y pruebas).
         """
         self._repositorio_fabrica = repositorio_fabrica
         self._factoria_fuentes = factoria_fuentes
+        self._avisos = avisos
+        self._notificador = notificador
         self._executor = ThreadPoolExecutor(max_workers=max_trabajadores)
         self._lock = threading.Lock()
         self._en_curso: set[str] = set()
@@ -86,9 +94,14 @@ class Despachador:
         try:
             origen = repositorio.origen(origen_id)
             fuente = self._factoria_fuentes(origen, repositorio)
-            ejecutar_ingesta(repositorio, origen, fuente, tipo=tipo)
+            resumen = ejecutar_ingesta(repositorio, origen, fuente, tipo=tipo)
         except Exception:
             REGISTRO.exception("Fallo inesperado despachando el origen %s", origen_id)
+        else:
+            # B58: el disparo de avisos va DESPUÉS de que la ejecución esté cerrada y
+            # fuera del camino que decide y persiste el resultado: por contrato
+            # `disparar_avisos` jamás lanza ni reabre la ejecución.
+            disparar_avisos(resumen, self._avisos, self._notificador)
         finally:
             repositorio.close()
             with self._lock:

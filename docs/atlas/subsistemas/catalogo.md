@@ -188,11 +188,12 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   cierra una vez el aviso abierto y queda registrada— y `categoria_de_fallo` deriva
   `rotura_estructural` SOLO del prefijo exacto `ErrorEstructura:` (reutiliza
   `es_error_estructural`; la entrada vacía es `fallo` genérico). `entregar_pendientes`
-  modela la entrega reintentable con un `Notificador` inyectado (B58 compondrá el real):
-  el fallo del canal NO se propaga, se registra como intento fallido en la misma
-  persistencia del aviso. El disparo desde el ejecutor/programador y la presentación web
-  son B58, no este puerto. CONFIRMADO EN CÓDIGO (`avisos.py`), CONFIRMADO POR PRUEBA
-  (test_catalogo_avisos.py; test_puerto_avisos.py con SQLite real).
+  modela la entrega reintentable con un `Notificador` inyectado (desde B58 la composición
+  inyecta el real, `NotificadorSilencioso`): el fallo del canal NO se propaga, se
+  registra como intento fallido en la misma persistencia del aviso. Desde B58 el
+  disparo vive en `nucleo` (`disparar_avisos`, API-nucleo-disparar-avisos), no en este
+  puerto; la presentación web es B61. CONFIRMADO EN CÓDIGO (`avisos.py`),
+  CONFIRMADO POR PRUEBA (test_catalogo_avisos.py; test_puerto_avisos.py con SQLite real).
 
 ## Limitaciones conocidas
 
