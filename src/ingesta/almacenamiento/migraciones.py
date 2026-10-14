@@ -155,6 +155,40 @@ MIGRACIONES: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX idx_job_proxima ON job_programado(proxima_ejecucion)",
         ),
     ),
+    (
+        4,
+        (
+            # B54: núcleo persistente de avisos. `detalle` ya llega saneado por
+            # `catalogo.detalle_error_seguro` (evidencia mínima: sin credenciales, URLs
+            # con secretos ni filas de datos). `ejecucion_id` es un ENLACE de evidencia
+            # deliberadamente sin FOREIGN KEY: la ejecución enlazada puede depurarse en
+            # fases futuras sin romper el historial de avisos. `cerrado_en` registra la
+            # recuperación (NULL = abierto): la recuperación no es una cuarta categoría.
+            # El estado de entrega vive aquí mismo (criterio 2 de B54): 'fallida' es el
+            # pendiente de reintento; sin cola ni migración separadas.
+            """CREATE TABLE aviso (
+                id TEXT PRIMARY KEY,
+                origen_id TEXT NOT NULL REFERENCES origen(id) ON DELETE CASCADE,
+                categoria TEXT NOT NULL
+                    CHECK (categoria IN ('fallo','rotura_estructural','retraso')),
+                detalle TEXT,
+                ejecucion_id TEXT,
+                primera_ocurrencia TEXT NOT NULL,
+                ultima_ocurrencia TEXT NOT NULL,
+                ocurrencias INTEGER NOT NULL CHECK (ocurrencias > 0),
+                cerrado_en TEXT,
+                estado_entrega TEXT NOT NULL DEFAULT 'pendiente'
+                    CHECK (estado_entrega IN ('pendiente','entregado','fallida')),
+                intentos_entrega INTEGER NOT NULL DEFAULT 0,
+                ultimo_intento_entrega TEXT
+            )""",
+            # Deduplicación por transición garantizada por el esquema: a lo sumo UN
+            # aviso abierto por (origen, categoría); las repeticiones se absorben en él.
+            "CREATE UNIQUE INDEX idx_aviso_abierto ON aviso(origen_id, categoria) "
+            "WHERE cerrado_en IS NULL",
+            "CREATE INDEX idx_aviso_origen ON aviso(origen_id, ultima_ocurrencia)",
+        ),
+    ),
 )
 
 

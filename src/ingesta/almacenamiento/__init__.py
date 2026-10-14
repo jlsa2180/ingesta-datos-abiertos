@@ -25,6 +25,7 @@ from .modelos import (
     VersionRegistro,
 )
 from .publicar import publicar_version
+from .puerto_avisos import RepositorioAvisos
 from .puerto_bundle import RepositorioBundle
 from .puerto_carpetas import RepositorioCarpetas
 from .puerto_ejecuciones import RepositorioEjecuciones
@@ -46,6 +47,7 @@ __all__ = [
     "MIGRACIONES",
     "OrigenRegistro",
     "Repositorio",
+    "RepositorioAvisos",
     "RepositorioBundle",
     "RepositorioCarpetas",
     "RepositorioEjecuciones",

@@ -1,17 +1,17 @@
 # B54 — Núcleo persistente de avisos de fallo y recuperación
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 60
 CUBRE: CE2, NFR5, NFR7, R1, R8
 PRUEBAS: P08
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-03
-INICIO: —
+INICIO: 2026-10-14
 CIERRE: —
-RAMA: —
+RAMA: feat/B54-nucleo-avisos
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -62,15 +62,50 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: núcleo persistente de avisos de fallo y recuperación: categorías cerradas (`fallo`,
+  `rotura_estructural`, `retraso`), deduplicación por transición (un aviso abierto por origen y
+  categoría absorbe repeticiones actualizando última ocurrencia, contador y evidencia), cierre
+  único de la recuperación registrado en el propio aviso y estado de entrega reintentable en la
+  misma persistencia (migración 4, detalle saneado con `detalle_error_seguro` antes de escribir).
+- Impacto en comportamiento: sin cambios visibles: ni el ejecutor ni el programador disparan
+  avisos todavía (eso, la base de retraso, la web, i18n y P18 son B58); una base existente gana
+  la tabla `aviso` (migración 4) al reabrir, sin tocar lo ya persistido.
+- Atlas actualizado: generado · subsistemas/catalogo.md y almacenamiento.md · INTERFACES
+  INTF-catalogo-avisos · CONTRATOS ninguno nuevo (aplican los existentes CONTRACT-esquema-versionado
+  y CONTRACT-error-estructura)
 
 ## Notas
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
 - 2026-10-03 · En Backlog hasta incorporar la nota B14 y completar B53. Prioridad propuesta, pendiente del PO.
+- 2026-10-13 · El corte de salud añade B57 como dependencia para reutilizar la presentación saneada antes de construir los avisos.
+- 2026-10-13 · DoR revisada contra B53 fusionada. Incorporados el hallazgo 1 de su revisión y D2/D3 más las preguntas 1–3, 5 y 6 de B14. Sigue en Backlog hasta que B57 esté Hecha; la corrección de reactivación debe reutilizar `job_programado.proxima_ejecucion` sin migración adicional o detenerse y consultar al PO.
+- 2026-10-14 · Dependencias satisfechas (B14, B53 y B57 están Hechas) y brief contrastado
+  con `main`. Ya existen `SaludOrigen`, `calcular_salud`, `es_error_estructural` por
+  `startswith(PREFIJO_ERROR_ESTRUCTURA)`, `detalle_error_seguro`, la migración versionada,
+  `job_programado.proxima_ejecucion`, `PuertoTrabajos`, los disparos de
+  `ejecutar_ingesta`/`ejecutar_ingesta_programada` y la composición web. No existen aún la
+  entidad/DTO/puerto de avisos, su migración y repositorio, la consulta de próxima ejecución
+  por el puerto, la deduplicación/cierre, el estado de entrega, los disparos de avisos, las
+  rutas/plantillas/i18n ni P18. El alcance cruza tres flujos y no cabe con margen en una
+  sesión de Desarrollador GLM 5.3 Flash —ni razonablemente en GLM 5.3 grande— de 45 min;
+  permanece en Backlog hasta que el PO decida el corte propuesto en el relevo.
+- 2026-10-14 · El PO acepta el corte: B54 conserva el núcleo persistente y reintentable de
+  avisos; B58 asume disparo, corrección temporal, web y P18. DoR completa; pasa a Listo.
+- 2026-10-14 · Implementado el núcleo: `catalogo/avisos.py` (DTO `AvisoConsulta` congelado,
+  `PuertoAvisos`, `Notificador`, `categoria_de_fallo` por prefijo exacto, `entregar_pendientes`
+  que no propaga el fallo del canal), migración 4 con índice único parcial que hace estructural
+  la deduplicación por transición y `RepositorioAvisos` con conexión nueva por llamada. Pruebas:
+  13 unitarias + 16 de integración con SQLite real (migración sobre una BD que se quedó en la
+  versión 3, persistencia tras reabrir, saneado en la fila cruda, reintento con notificador
+  falso). `make verificar test` (1128 en verde) y `make lint` ok. Decisiones dentro del brief:
+  la absorción actualiza también detalle/ejecución enlazada (evidencia del fallo vigente) pero
+  jamás el estado de entrega (sin reaviso); la recuperación cierra y deja la entrega como esté;
+  `ejecucion_id` es enlace de evidencia deliberadamente sin FOREIGN KEY para no romper el
+  historial si las ejecuciones se depuran en fases futuras. Fricción del sandbox: `make tablero`
+  y `git commit` denegados — el tablero se regeneró vía `make atlas` y queda TODO en el índice
+  sin commit: lo cierra el Asistente del PO.
 - 2026-10-13 · El corte de salud añade B57 como dependencia para reutilizar la presentación saneada antes de construir los avisos.
 - 2026-10-13 · DoR revisada contra B53 fusionada. Incorporados el hallazgo 1 de su revisión y D2/D3 más las preguntas 1–3, 5 y 6 de B14. Sigue en Backlog hasta que B57 esté Hecha; la corrección de reactivación debe reutilizar `job_programado.proxima_ejecucion` sin migración adicional o detenerse y consultar al PO.
 - 2026-10-14 · Dependencias satisfechas (B14, B53 y B57 están Hechas) y brief contrastado

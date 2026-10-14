@@ -1,6 +1,6 @@
 ruta	subsistema	tipo	lineas	responsabilidad
 src/ingesta/__init__.py	paquete	codigo	1	Plataforma local-first para ingerir y mantener sincronizadas fuentes de datos abiertos.
-src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	61	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
+src/ingesta/almacenamiento/__init__.py	almacenamiento	codigo	63	Plano de control SQLite (WAL) y destinos por origen: sqlite_interna y csv (bd_externa en F03).
 src/ingesta/almacenamiento/_bundle_plan.py	almacenamiento	codigo	260	Plan de importación del bundle (B15): clasifica cada entidad del bundle contra el
 src/ingesta/almacenamiento/_carpetas.py	almacenamiento	codigo	35	Catálogo del plano de control: carpetas. Mitad de ``Repositorio``, extraída a este
 src/ingesta/almacenamiento/_catalogo.py	almacenamiento	codigo	382	Catálogo del plano de control: altas y consultas de destinos, orígenes y campos
@@ -9,18 +9,20 @@ src/ingesta/almacenamiento/destino.py	almacenamiento	codigo	201	Interfaz Destino
 src/ingesta/almacenamiento/destino_csv.py	almacenamiento	codigo	152	Destino csv: vigente.csv por origen y versiones/<version>.csv solo con política historico.
 src/ingesta/almacenamiento/destino_sqlite.py	almacenamiento	codigo	133	Destino sqlite_interna: tabla por origen con filas vigentes e historico en la SQLite interna.
 src/ingesta/almacenamiento/identificadores.py	almacenamiento	codigo	40	Única puerta de entrada para formar identificadores SQL (tablas, columnas) desde texto libre.
-src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	193	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
+src/ingesta/almacenamiento/migraciones.py	almacenamiento	codigo	227	Migraciones versionadas del plano de control SQLite; siembra el destino por defecto.
 src/ingesta/almacenamiento/modelos.py	almacenamiento	codigo	206	Registros del plano de control y filas: entidades de definicion-tecnica.md §Modelo de datos.
 src/ingesta/almacenamiento/publicar.py	almacenamiento	codigo	109	Publicación de versiones: escritura atómica destino + plano de control y retención versiones_max.
+src/ingesta/almacenamiento/puerto_avisos.py	almacenamiento	codigo	176	Implementación de PuertoAvisos (B54, INTF-catalogo-avisos) sobre Repositorio: la
 src/ingesta/almacenamiento/puerto_bundle.py	almacenamiento	codigo	276	Implementación de PuertoBundle (B15) sobre Repositorio: exportación determinista de una
 src/ingesta/almacenamiento/puerto_carpetas.py	almacenamiento	codigo	177	Implementación de PuertoCarpetas (B16, INTF-catalogo-carpetas) sobre Repositorio: única
 src/ingesta/almacenamiento/puerto_ejecuciones.py	almacenamiento	codigo	62	Implementación de PuertoEjecuciones (B24, INTF-catalogo-ejecuciones) sobre Repositorio:
 src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	141	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	247	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	182	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
-src/ingesta/catalogo/__init__.py	catalogo	codigo	151	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/catalogo/__init__.py	catalogo	codigo	172	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/catalogo/_bundle_esquema.py	catalogo	codigo	365	Validación completa del esquema 1 del bundle (B15): estructura, tipos, valores
 src/ingesta/catalogo/_bundle_tipos.py	catalogo	codigo	66	Validadores escalares del esquema 1 del bundle (B15): cada campo, con su tipo exacto o
+src/ingesta/catalogo/avisos.py	catalogo	codigo	145	Núcleo persistente de avisos de fallo y recuperación (B54, INTF-catalogo-avisos): DTOs
 src/ingesta/catalogo/bundle.py	catalogo	codigo	267	Modelo del bundle de exportación/importación de configuración (B15): tipos inmutables,
 src/ingesta/catalogo/carpetas.py	catalogo	codigo	216	Puerto de organización de orígenes en carpetas (B16, INTF-catalogo-carpetas): DTOs
 src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del historial de ejecuciones (B24, INTF-catalogo-ejecuciones): DTOs
@@ -108,6 +110,7 @@ tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	1053	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
 tests/integracion/test_programador_persistente.py	pruebas	prueba	342	Integración B22 con el job store SQLite real (AlmacenTrabajosSQLite) y un scheduler
+tests/integracion/test_puerto_avisos.py	pruebas	prueba	285	RepositorioAvisos (B54) sobre SQLite real en disco, con reloj inyectado y sin red:
 tests/integracion/test_puerto_carpetas.py	pruebas	prueba	281	Puerto de carpetas (B16) sobre SQLite real: profundidad mayor que dos, orden
 tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
@@ -116,6 +119,7 @@ tests/integracion/test_tabla_html.py	pruebas	prueba	847	B12: el conector tabla_h
 tests/integracion/test_transaccion.py	pruebas	prueba	136	P07: un corte a mitad de ingesta deja la versión anterior intacta y no arrastra a otros orígenes.
 tests/integracion/test_web.py	pruebas	prueba	874	Web (B23 alta y listado; B24 historial de ejecuciones; B57 presentación de la salud):
 tests/integracion/test_web_carpetas.py	pruebas	prueba	351	Web de carpetas (B16): TestClient sobre `RepositorioCarpetas` y `RepositorioOrigenes`
+tests/unit/test_catalogo_avisos.py	pruebas	prueba	150	Reglas puras del núcleo de avisos (B54): categorías cerradas, derivación de la
 tests/unit/test_catalogo_bundle.py	pruebas	prueba	444	Reglas puras del bundle (B15): validación completa del esquema 1 y serialización
 tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto de carpetas (B16): nombres y colisiones canónicas, detección de
 tests/unit/test_catalogo_origenes.py	pruebas	prueba	509	Reglas puras del puerto de orígenes (B23; salud de B53): sin SQL ni HTTP, deterministas.

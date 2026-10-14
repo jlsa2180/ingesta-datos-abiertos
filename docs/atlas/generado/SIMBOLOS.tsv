@@ -5,7 +5,8 @@ _VistaOrigen	clase	src/ingesta/web/app.py	65	web
 abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	186	almacenamiento
 AlmacenTrabajosSQLite	clase	src/ingesta/almacenamiento/trabajos.py	19	almacenamiento
 AltaPrevista	clase	src/ingesta/catalogo/bundle.py	121	catalogo
-aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	175	almacenamiento
+aplicar_migraciones	funcion	src/ingesta/almacenamiento/migraciones.py	209	almacenamiento
+AvisoConsulta	clase	src/ingesta/catalogo/avisos.py	37	catalogo
 bool_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	28	catalogo
 bundle_a_dict	funcion	src/ingesta/catalogo/bundle.py	193	catalogo
 bundle_de_dict	funcion	src/ingesta/catalogo/_bundle_esquema.py	47	catalogo
@@ -27,6 +28,7 @@ carpeta_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	224	almace
 CarpetaConsulta	clase	src/ingesta/catalogo/carpetas.py	31	catalogo
 CarpetaRegistro	clase	src/ingesta/almacenamiento/modelos.py	63	almacenamiento
 catalogo	funcion	src/ingesta/config/i18n/__init__.py	19	config
+categoria_de_fallo	funcion	src/ingesta/catalogo/avisos.py	114	catalogo
 celdas_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	98	fuentes
 cifrar_credenciales	funcion	src/ingesta/config/secretos.py	95	config
 clave_canonica	funcion	src/ingesta/nucleo/cambios.py	23	nucleo
@@ -71,8 +73,10 @@ elegido_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	56	catalogo
 entero_no_negativo	funcion	src/ingesta/config/limites.py	66	config
 entero_o_nulo_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	42	catalogo
 entero_positivo	funcion	src/ingesta/config/limites.py	54	config
+entregar_pendientes	funcion	src/ingesta/catalogo/avisos.py	125	catalogo
 error_404	funcion	src/ingesta/web/ayudas.py	37	web
 ErrorAltaOrigen	clase	src/ingesta/catalogo/origenes.py	73	catalogo
+ErrorAviso	clase	src/ingesta/catalogo/avisos.py	22	catalogo
 ErrorBundle	clase	src/ingesta/catalogo/bundle.py	42	catalogo
 ErrorCarpeta	clase	src/ingesta/catalogo/carpetas.py	14	catalogo
 ErrorClaveCifrados	clase	src/ingesta/config/secretos.py	44	config
@@ -134,6 +138,7 @@ MixinVersiones	clase	src/ingesta/almacenamiento/_versiones.py	9	almacenamiento
 NodoCarpeta	clase	src/ingesta/catalogo/carpetas.py	41	catalogo
 normalizado	funcion	src/ingesta/fuentes/_tabla_sencilla.py	165	fuentes
 normalizar_identificador	funcion	src/ingesta/almacenamiento/identificadores.py	13	almacenamiento
+Notificador	clase	src/ingesta/catalogo/avisos.py	97	catalogo
 numero_positivo	funcion	src/ingesta/config/limites.py	151	config
 objeto_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	36	catalogo
 origen_exportable	funcion	src/ingesta/almacenamiento/_bundle_plan.py	230	almacenamiento
@@ -149,6 +154,7 @@ planificar	funcion	src/ingesta/almacenamiento/_bundle_plan.py	63	almacenamiento
 PoliticaReintentos	clase	src/ingesta/fuentes/_reintentos.py	107	fuentes
 Programador	clase	src/ingesta/nucleo/programador.py	134	nucleo
 publicar_version	funcion	src/ingesta/almacenamiento/publicar.py	12	almacenamiento
+PuertoAvisos	clase	src/ingesta/catalogo/avisos.py	67	catalogo
 PuertoBundle	clase	src/ingesta/catalogo/bundle.py	172	catalogo
 PuertoCarpetas	clase	src/ingesta/catalogo/carpetas.py	70	catalogo
 PuertoDespacho	clase	src/ingesta/nucleo/despachador.py	21	nucleo
@@ -165,6 +171,7 @@ reglas_de	funcion	src/ingesta/fuentes/_robots.py	31	fuentes
 ReglasRobots	clase	src/ingesta/fuentes/_robots.py	14	fuentes
 reintentos_de	funcion	src/ingesta/fuentes/_reintentos.py	81	fuentes
 Repositorio	clase	src/ingesta/almacenamiento/repositorio.py	26	almacenamiento
+RepositorioAvisos	clase	src/ingesta/almacenamiento/puerto_avisos.py	27	almacenamiento
 RepositorioBundle	clase	src/ingesta/almacenamiento/puerto_bundle.py	47	almacenamiento
 RepositorioCarpetas	clase	src/ingesta/almacenamiento/puerto_carpetas.py	41	almacenamiento
 RepositorioEjecuciones	clase	src/ingesta/almacenamiento/puerto_ejecuciones.py	17	almacenamiento
@@ -195,9 +202,10 @@ texto_de	funcion	src/ingesta/fuentes/_tabla_sencilla.py	146	fuentes
 texto_o_nulo_de	funcion	src/ingesta/catalogo/_bundle_tipos.py	17	catalogo
 tipo_archivo_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	164	fuentes
 TrabajosApscheduler	clase	src/ingesta/nucleo/trabajos.py	42	nucleo
-transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	162	almacenamiento
+transaccion	funcion	src/ingesta/almacenamiento/migraciones.py	196	almacenamiento
 url_origenes	funcion	src/ingesta/web/ayudas.py	62	web
 url_robots	funcion	src/ingesta/fuentes/_robots.py	25	fuentes
+validar_categoria	funcion	src/ingesta/catalogo/avisos.py	107	catalogo
 validar_clave	funcion	src/ingesta/config/secretos.py	85	config
 validar_configuracion	funcion	src/ingesta/fuentes/_config.py	115	fuentes
 validar_configuracion	funcion	src/ingesta/fuentes/_config_archivo.py	59	fuentes
