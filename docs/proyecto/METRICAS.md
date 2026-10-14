@@ -38,7 +38,7 @@ WIP medio (según diarios): 0.3 · Tarjetas cerradas en total: 37
 
 ## Plan diario
 
-Cumplimiento (últimos 10 diarios): 2/4 = 50 % · Días registrados: 11
+Cumplimiento (últimos 10 diarios): 4/6 = 67 % · Días registrados: 11
 
 ## Calidad
 

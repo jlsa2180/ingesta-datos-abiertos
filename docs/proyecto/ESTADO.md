@@ -39,7 +39,7 @@
 | Throughput (media 4 sem.) | 8.0 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
-| Cumplimiento del plan diario (10 días) | 50 % |
+| Cumplimiento del plan diario (10 días) | 67 % |
 | Retrabajo (tarjetas con >1 ronda) | 43 % |
 | Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 7 (4) |
