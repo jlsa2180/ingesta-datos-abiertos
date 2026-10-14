@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B57](tarjetas/B57-presentacion-segura-de-la-salud-de-origenes.md) | Presentación segura de la salud de orígenes | funcionalidad | F02 | CE2, NFR2, NFR7, R1, R8 | P17, P10 | GLM 5.3 Flash | 2026-10-13 | 2026-10-13 | — |  |
+—
 
 ## Listo (0/5)
 
@@ -41,7 +39,7 @@
 | [B55](tarjetas/B55-aceptar-f02-con-diez-fuentes-y-un-cambio-posterior.md) | Aceptar F02 con diez fuentes y un cambio posterior real | funcionalidad | F02 | CE2, R1, R2, R8 | P19, P11, P18 | — | 2026-10-03 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (6)
+## Hecho (7)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -51,6 +49,7 @@
 | [B52](tarjetas/B52-detectar-cambios-estructurales-en-tablas-html.md) | Detectar cambios estructurales en tablas HTML | funcionalidad | F02 | CE2, R1 | P16, P01 | GLM 5.3 Flash | 2026-10-03 | 2026-10-13 | 2026-10-13 | ✓ |
 | [B56](tarjetas/B56-integrar-reintentos-en-conectores-y-nucleo.md) | Integrar reintentos en conectores y núcleo | funcionalidad | F02 | CE2, NFR4, R2 | P15, P07 | GLM 5.3 | 2026-10-12 | 2026-10-12 | 2026-10-12 | ✓ |
 | [B53](tarjetas/B53-monitor-persistente-de-salud-de-origenes.md) | Monitor persistente de salud de orígenes | funcionalidad | F02 | CE2, NFR7, R1, R8 | — | GLM 5.3 Flash | 2026-10-03 | 2026-10-13 | 2026-10-13 | ✓ |
+| [B57](tarjetas/B57-presentacion-segura-de-la-salud-de-origenes.md) | Presentación segura de la salud de orígenes | funcionalidad | F02 | CE2, NFR2, NFR7, R1, R8 | P17, P10 | GLM 5.3 Flash | 2026-10-13 | 2026-10-13 | 2026-10-14 | ✓ |
 
 ## Histórico
 

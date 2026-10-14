@@ -1,6 +1,6 @@
 # B57 — Presentación segura de la salud de orígenes
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 55
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3 Flash
 CREADA: 2026-10-13
 INICIO: 2026-10-13
-CIERRE: —
+CIERRE: 2026-10-14
 RAMA: feat/B57-presentacion-salud
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-14
 VERSION: —
 
 <!--
