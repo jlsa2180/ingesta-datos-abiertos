@@ -1,6 +1,6 @@
 # B58 — Disparo robusto de avisos
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 65
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3
 CREADA: 2026-10-14
 INICIO: 2026-10-14
-CIERRE: —
+CIERRE: 2026-10-14
 RAMA: feat/B58-disparo-avisos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-14
 VERSION: —
 
 <!--
