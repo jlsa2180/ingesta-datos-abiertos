@@ -1,7 +1,9 @@
 # Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
-# ordenado y aislamiento de fallos. Sin SQLite real: un `Repositorio` falso basta porque lo
-# único que le pide el despachador es `origen(id)` y `close()`.
+# ordenado y aislamiento de fallos. Desde B58 también el disparo manual de avisos tras la
+# ingesta. Sin SQLite real: un `Repositorio` falso basta porque lo único que le pide el
+# despachador es `origen(id)` y `close()`.
 
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
@@ -24,13 +26,15 @@ class RepositorioFalso:
     Las pruebas del despachador no verifican la ingesta en sí (ya la cubre
     ``tests/unit`` y ``tests/e2e`` del núcleo): les basta con una ``Fuente`` que no
     devuelva filas, así ``ejecutar_ingesta`` cierra por la política de "entrada vacía"
-    sin tocar destino ni publicar nada.
+    sin tocar destino ni publicar nada. Registra los cierres para que B58 pueda probar
+    que el disparo de avisos no altera el resultado ni provoca un segundo cierre.
     """
 
     def __init__(self, origen: OrigenFalso) -> None:
         self._origen = origen
         self.cerrado = False
         self._contador = 0
+        self.cierres: list[tuple[str, str, str | None]] = []
 
     def origen(self, origen_id: str) -> OrigenFalso:
         assert origen_id == self._origen.id
@@ -44,7 +48,13 @@ class RepositorioFalso:
         return SimpleNamespace(id=f"ejecucion-{self._contador}")
 
     def cerrar_ejecucion(self, ejecucion_id, resultado, **kwargs):
-        return SimpleNamespace(id=ejecucion_id, resultado=resultado)
+        self.cierres.append((ejecucion_id, resultado, kwargs.get("detalle_error")))
+        return SimpleNamespace(
+            id=ejecucion_id,
+            origen_id=self._origen.id,
+            resultado=resultado,
+            detalle_error=kwargs.get("detalle_error"),
+        )
 
     def close(self) -> None:
         self.cerrado = True
@@ -138,3 +148,91 @@ def test_un_fallo_al_abrir_el_repositorio_no_deja_el_origen_marcado_como_en_curs
     despachador.despachar(origen.id)
     despachador.cerrar()
     assert despachador.en_curso(origen.id) is False
+
+
+# -- disparo manual de avisos (B58) --------------------------------------------------------
+
+
+class PuertoAvisosDoble:
+    """Doble de ``PuertoAvisos`` que registra las transiciones; puede fallar en un método
+    como con SQLite bloqueada (criterio 2 de B58)."""
+
+    def __init__(self, fallo_en: str | None = None) -> None:
+        self.fallo_en = fallo_en
+        self.fallos: list[tuple[str, str, str | None, str]] = []
+
+    def _romper_si_toca(self, metodo: str) -> None:
+        if metodo == self.fallo_en:
+            raise sqlite3.OperationalError("database is locked")
+
+    def registrar_fallo(self, origen_id, categoria, *, detalle=None, ejecucion_id=None):
+        self._romper_si_toca("registrar_fallo")
+        self.fallos.append((origen_id, categoria, detalle, ejecucion_id))
+
+    def registrar_recuperacion(self, origen_id, categoria):
+        self._romper_si_toca("registrar_recuperacion")
+
+    def pendientes_de_entrega(self):
+        self._romper_si_toca("pendientes_de_entrega")
+        return []
+
+    def registrar_intento_entrega(self, aviso_id, *, entregado):
+        self._romper_si_toca("registrar_intento_entrega")
+
+
+class NotificadorNulo:
+    def entregar(self, aviso) -> None:
+        return None
+
+
+def test_el_disparo_manual_registra_el_aviso_del_fallo_de_la_ingesta(origen):
+    evento = threading.Event()
+    evento.set()  # la fuente devuelve enseguida una entrada vacía: la ingesta va a error
+    repositorio = RepositorioFalso(origen)
+    puerto = PuertoAvisosDoble()
+    despachador = Despachador(
+        repositorio_fabrica=lambda: repositorio,
+        factoria_fuentes=lambda o, repo: FuenteBloqueante(evento),
+        avisos=puerto,
+        notificador=NotificadorNulo(),
+    )
+
+    despachador.despachar(origen.id)
+    despachador.cerrar()  # espera la tarea: el disparo ya corrió
+
+    (fallo,) = puerto.fallos
+    assert fallo[0] == origen.id
+    assert fallo[1] == "fallo"  # la entrada vacía no es un error estructural
+    assert fallo[2] is not None and fallo[2].startswith("entrada vacía")
+    assert fallo[3] == "ejecucion-1"  # la evidencia enlaza la ejecución que falló
+
+
+@pytest.mark.parametrize(
+    "metodo",
+    [
+        "registrar_fallo",
+        "registrar_recuperacion",
+        "pendientes_de_entrega",
+        "registrar_intento_entrega",
+    ],
+)
+def test_un_fallo_del_puerto_al_disparar_conserva_el_error_y_no_cierra_dos_veces(origen, metodo):
+    """Criterio 2 de B58 en el disparo manual: SQLite bloqueada en el puerto no cambia el
+    ``error`` ya persistido, no provoca un segundo cierre ni escapa como fallo."""
+    evento = threading.Event()
+    evento.set()
+    repositorio = RepositorioFalso(origen)
+    despachador = Despachador(
+        repositorio_fabrica=lambda: repositorio,
+        factoria_fuentes=lambda o, repo: FuenteBloqueante(evento),
+        avisos=PuertoAvisosDoble(fallo_en=metodo),
+        notificador=NotificadorNulo(),
+    )
+
+    despachador.despachar(origen.id)
+    despachador.cerrar()  # la barrera del cierre: si el disparo lanzara, ya habría fallado
+
+    assert len(repositorio.cierres) == 1  # un único cierre: el disparo no reabre la ejecución
+    (identidad, resultado, detalle) = repositorio.cierres[0]
+    assert (identidad, resultado) == ("ejecucion-1", "error")  # el error original se conserva
+    assert detalle is not None and detalle.startswith("entrada vacía")

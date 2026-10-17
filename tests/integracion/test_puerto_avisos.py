@@ -266,6 +266,22 @@ def test_la_migracion_4_se_aplica_sobre_una_base_existente(tmp_path, reloj):
             "INSERT INTO _migracion (version, aplicada) VALUES (?, '2026-01-01T00:00:00+00:00')",
             (version,),
         )
+    # la v3 no está vacía (hallazgo 2 de la revisión de B54): un destino, un origen y una
+    # ejecución cerrada que deben cruzar la migración 4 con ids y datos intactos
+    conexion.execute(
+        "INSERT INTO destino (id, nombre, tipo) VALUES ('dest-1', 'Datos abiertos', 'csv')"
+    )
+    conexion.execute(
+        "INSERT INTO origen (id, nombre, tipo, url, destino_id, creado_en, actualizado_en) "
+        "VALUES ('orig-1', 'Población', 'json_api', 'https://ejemplo.test/datos', 'dest-1', "
+        "'2026-01-01T00:00:00+00:00', '2026-01-01T00:00:00+00:00')"
+    )
+    conexion.execute(
+        "INSERT INTO ejecucion (id, origen_id, tipo, iniciada, terminada, duracion_ms, "
+        "resultado, detalle_error) VALUES ('ejec-1', 'orig-1', 'manual', "
+        "'2026-01-01T00:00:00+00:00', '2026-01-01T00:00:05+00:00', 5000, 'error', "
+        "'RuntimeError: boom')"
+    )
     with pytest.raises(sqlite3.OperationalError):
         conexion.execute("SELECT 1 FROM aviso")  # aún sin la tabla de avisos
     conexion.close()
@@ -277,6 +293,42 @@ def test_la_migracion_4_se_aplica_sobre_una_base_existente(tmp_path, reloj):
         assert sorted(versiones) == [v for v, _ in MIGRACIONES]
         repo.conexion.execute("SELECT 1 FROM aviso")
         assert repo.configuracion("versiones_max") is None  # lo existente sigue intacto
+        destino = repo.destino("dest-1")  # ids y datos conservados
+        assert (destino.nombre, destino.tipo) == ("Datos abiertos", "csv")
+        origen = repo.origen("orig-1")
+        assert (origen.nombre, origen.tipo, origen.url, origen.destino_id) == (
+            "Población",
+            "json_api",
+            "https://ejemplo.test/datos",
+            "dest-1",
+        )
+        ejecucion = repo.conexion.execute(
+            "SELECT resultado, detalle_error, duracion_ms FROM ejecucion WHERE id = 'ejec-1'"
+        ).fetchone()
+        assert (ejecucion["resultado"], ejecucion["detalle_error"]) == (
+            "error",
+            "RuntimeError: boom",
+        )
+        assert ejecucion["duracion_ms"] == 5000
+
+        # el puerto de avisos abre y consulta sobre ese origen (criterio 5 de B58) sin
+        # tocar la ejecución cerrada que queda como evidencia enlazada
+        avisos = RepositorioAvisos(lambda: Repositorio(ruta, reloj=reloj.ahora))
+        aviso = avisos.registrar_fallo("orig-1", "fallo", detalle="timeout", ejecucion_id="ejec-1")
+        (consultado,) = avisos.avisos(origen_id="orig-1")
+        assert consultado.id == aviso.id
+        assert (consultado.origen_id, consultado.categoria, consultado.ejecucion_id) == (
+            "orig-1",
+            "fallo",
+            "ejec-1",
+        )
+        tras_el_aviso = repo.conexion.execute(
+            "SELECT resultado, detalle_error FROM ejecucion WHERE id = 'ejec-1'"
+        ).fetchone()
+        assert (tras_el_aviso["resultado"], tras_el_aviso["detalle_error"]) == (
+            "error",
+            "RuntimeError: boom",
+        )  # la ejecución no se modifica
 
     with Repositorio(ruta, reloj=reloj.ahora) as repo:  # y es idempotente al reabrir otra vez
         de_nuevo = [

@@ -1,12 +1,16 @@
 # Programador B22 con scheduler y reloj falsos: disparo determinista, sin sleep.
 # Comporta los criterios 2-7 de la tarjeta: id estable, idempotencia, reconciliación,
 # compensación entre catálogo y job store, serializabilidad y aislamiento de fallos.
+# Desde B58 también el disparo programado de avisos, con el `RepositorioAvisos` real
+# sobre la SQLite del fixture.
 
 import logging
+import sqlite3
+from datetime import timedelta
 
 import pytest
 
-from ingesta.almacenamiento import Repositorio
+from ingesta.almacenamiento import Repositorio, RepositorioAvisos
 from ingesta.nucleo import (
     PREFIJO_TRABAJO,
     DependenciasEjecucion,
@@ -78,12 +82,14 @@ class TrabajosFalsos:
             logging.getLogger(__name__).warning("trabajo %s falló: %s", id_trabajo, error)
 
 
-def programador(repo, fabrica_repo, trabajos, factoria=None) -> Programador:
+def programador(repo, fabrica_repo, trabajos, factoria=None, avisos=None, notificador=None):
     return Programador(
         repositorio_fabrica=fabrica_repo,
         factoria_fuentes=factoria or (lambda origen, repositorio: FuenteDeFilas([{"a": 1}])),
         trabajos=trabajos,
         clave_dependencias=CLAVE,
+        avisos=avisos,
+        notificador=notificador,
     )
 
 
@@ -401,3 +407,141 @@ def test_si_la_compensacion_tambien_falla_sube_el_error_original(
         gestor.programar(origen.id, "600")
 
     assert any("compensación" in r.getMessage() for r in caplog.records)
+
+
+# -- disparo de avisos tras la ingesta programada (B58) -------------------------------------
+
+
+class NotificadorNulo:
+    """Canal de prueba que siempre completa: registra los avisos que recibió."""
+
+    def __init__(self) -> None:
+        self.entregados: list[str] = []
+
+    def entregar(self, aviso) -> None:
+        self.entregados.append(aviso.id)
+
+
+class PuertoAvisosBloqueado:
+    """El ``RepositorioAvisos`` real envuelto para romper UN método, como con la base
+    bloqueada (criterio 2 de B58): el fallo se inyecta sobre el adaptador real."""
+
+    def __init__(self, base: RepositorioAvisos, metodo_roto: str) -> None:
+        self._base = base
+        self._metodo_roto = metodo_roto
+
+    def _romper_si_toca(self, metodo: str) -> None:
+        if metodo == self._metodo_roto:
+            raise sqlite3.OperationalError("database is locked")
+
+    def registrar_fallo(self, *args, **kwargs):
+        self._romper_si_toca("registrar_fallo")
+        return self._base.registrar_fallo(*args, **kwargs)
+
+    def registrar_recuperacion(self, *args, **kwargs):
+        self._romper_si_toca("registrar_recuperacion")
+        return self._base.registrar_recuperacion(*args, **kwargs)
+
+    def pendientes_de_entrega(self):
+        self._romper_si_toca("pendientes_de_entrega")
+        return self._base.pendientes_de_entrega()
+
+    def registrar_intento_entrega(self, *args, **kwargs):
+        self._romper_si_toca("registrar_intento_entrega")
+        return self._base.registrar_intento_entrega(*args, **kwargs)
+
+
+def test_la_ingesta_programada_correcta_cierra_el_aviso_abierto_y_lo_entrega(
+    repo, fabrica_repo, trabajos, reloj
+):
+    """Recuperación (criterio 1 de B58): un ``fallo`` abierto se cierra una sola vez tras
+    una ejecución correcta, y la entrega de lo pendiente queda registrada."""
+    origen = crear_activo(repo, "a")
+    puerto = RepositorioAvisos(fabrica_repo)
+    abierto = puerto.registrar_fallo(origen.id, "fallo", detalle="timeout")
+    reloj.avanzar(timedelta(minutes=10))
+    notificador = NotificadorNulo()
+    programador(repo, fabrica_repo, trabajos, avisos=puerto, notificador=notificador).iniciar()
+
+    trabajos.disparar(id_trabajo(origen.id))
+
+    filas = repo.conexion.execute(
+        "SELECT resultado FROM ejecucion WHERE origen_id = ?", (origen.id,)
+    ).fetchall()
+    assert [fila["resultado"] for fila in filas] == ["ok_con_cambios"]
+    (cerrado,) = puerto.avisos(origen_id=origen.id)
+    assert cerrado.id == abierto.id
+    assert cerrado.cerrado_en == reloj.momento  # la recuperación queda registrada
+    assert notificador.entregados == [abierto.id]  # lo pendiente se entregó al disparar
+    assert cerrado.estado_entrega == "entregado"
+
+
+def test_la_ingesta_programada_fallida_abre_el_aviso_con_la_ejecucion_enlazada(
+    repo, fabrica_repo, trabajos
+):
+    origen = crear_activo(repo, "a")
+
+    def factoria(origen, repositorio):
+        raise RuntimeError("conector roto")
+
+    puerto = RepositorioAvisos(fabrica_repo)
+    programador(
+        repo,
+        fabrica_repo,
+        trabajos,
+        factoria=factoria,
+        avisos=puerto,
+        notificador=NotificadorNulo(),
+    ).iniciar()
+
+    trabajos.disparar(id_trabajo(origen.id))
+
+    (aviso,) = puerto.avisos(origen_id=origen.id)
+    assert aviso.categoria == "fallo"  # "RuntimeError: conector roto" no es estructural
+    assert aviso.detalle == "RuntimeError: conector roto"
+    assert aviso.cerrado_en is None  # abierto: un aviso basta hasta la recuperación
+    ejecucion = repo.conexion.execute(
+        "SELECT id, resultado FROM ejecucion WHERE origen_id = ?", (origen.id,)
+    ).fetchone()
+    assert (aviso.ejecucion_id, ejecucion["resultado"]) == (ejecucion["id"], "error")
+
+
+@pytest.mark.parametrize(
+    "metodo",
+    [
+        "registrar_fallo",
+        "registrar_recuperacion",
+        "pendientes_de_entrega",
+        "registrar_intento_entrega",
+    ],
+)
+@pytest.mark.parametrize("correcta", [True, False], ids=["ok_con_cambios", "error"])
+def test_un_fallo_del_puerto_al_disparar_conserva_el_resultado_cerrado(
+    repo, fabrica_repo, trabajos, metodo, correcta
+):
+    """Criterio 2 de B58 en el disparo programado: SQLite bloqueada en el puerto —al
+    registrar, consultar pendientes o registrar el intento— conserva el ``ok_*``/``error``
+    ya persistido, sin segundo cierre ni excepción al scheduler."""
+    origen = crear_activo(repo, "a")
+
+    def factoria(origen_llamado, repositorio):
+        if not correcta:
+            raise RuntimeError("conector roto")
+        return FuenteDeFilas([{"a": 1}])
+
+    esperado = "ok_con_cambios" if correcta else "error"
+    programador(
+        repo,
+        fabrica_repo,
+        trabajos,
+        factoria=factoria,
+        avisos=PuertoAvisosBloqueado(RepositorioAvisos(fabrica_repo), metodo),
+        notificador=NotificadorNulo(),
+    ).iniciar()
+
+    trabajos.disparar(id_trabajo(origen.id))  # traga el fallo del puerto como el scheduler
+
+    filas = repo.conexion.execute(
+        "SELECT resultado FROM ejecucion WHERE origen_id = ?", (origen.id,)
+    ).fetchall()
+    assert [fila["resultado"] for fila in filas] == [esperado]  # una ejecución, intacta

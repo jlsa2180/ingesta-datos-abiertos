@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ingesta.almacenamiento import OrigenRegistro, Repositorio
+from ingesta.catalogo import Notificador, PuertoAvisos
 from ingesta.config import (
     entero_positivo,
     frecuencia_canonica,
@@ -20,7 +21,7 @@ from ingesta.config import (
     validar_intervalo_frecuencia,
 )
 
-from .ejecutor import Fuente, ejecutar_ingesta
+from .ejecutor import Fuente, disparar_avisos, ejecutar_ingesta
 
 if TYPE_CHECKING:
     from .trabajos import PuertoTrabajos  # solo tipado: la dependencia real va hacia aquí
@@ -49,10 +50,14 @@ class DependenciasEjecucion:
     el hilo del executor del scheduler no es el que compuso la aplicación y sqlite3 solo
     deja usar una conexión desde el hilo que la creó. ``factoria_fuentes`` recibe esa
     misma conexión para que un conector que hable con el catálogo no cruce de hilo.
+    ``avisos``/``notificador`` (B58) disparan las transiciones de avisos tras cada
+    ejecución programada; sin ellos no hay disparo (composiciones mínimas y pruebas).
     """
 
     repositorio_fabrica: Callable[[], Repositorio]
     factoria_fuentes: Callable[[OrigenRegistro, Repositorio], Fuente]
+    avisos: PuertoAvisos | None = None
+    notificador: Notificador | None = None
 
 
 _REGISTRO_DEPENDENCIAS: dict[str, DependenciasEjecucion] = {}
@@ -98,12 +103,17 @@ def ejecutar_ingesta_programada(clave_dependencias: str, origen_id: str) -> None
     existe, la excepción sube al scheduler, que la comunica por su log/eventos sin
     secretos (criterio 7): el trabajo no se elimina ni afecta a los demás; la
     reconciliación retirará ese huérfano en el próximo arranque.
+
+    Tras cerrar la conexión de la ejecución (el puerto de avisos abre las suyas propias)
+    dispara los avisos del resultado con la regla común de B58: por contrato
+    ``disparar_avisos`` no lanza, así que el disparo jamás convierte una ejecución
+    cerrada en fallo del trabajo.
     """
     dependencias = dependencias_registradas(clave_dependencias)
     repositorio = dependencias.repositorio_fabrica()
     try:
         origen = repositorio.origen(origen_id)  # KeyError: sube al scheduler
-        ejecutar_ingesta(
+        resumen = ejecutar_ingesta(
             repositorio,
             origen,
             FuentePerezosa(lambda o: dependencias.factoria_fuentes(o, repositorio)),
@@ -111,6 +121,7 @@ def ejecutar_ingesta_programada(clave_dependencias: str, origen_id: str) -> None
         )
     finally:
         repositorio.close()
+    disparar_avisos(resumen, dependencias.avisos, dependencias.notificador)
 
 
 # -- programador --------------------------------------------------------------------------
@@ -161,12 +172,17 @@ class Programador:
         factoria_fuentes: Callable[[OrigenRegistro, Repositorio], Fuente],
         trabajos: "PuertoTrabajos",
         clave_dependencias: str,
+        avisos: PuertoAvisos | None = None,
+        notificador: Notificador | None = None,
     ) -> None:
         self._repositorio_fabrica = repositorio_fabrica
         self._trabajos = trabajos
         self._clave = clave_dependencias
         self._dependencias = DependenciasEjecucion(
-            repositorio_fabrica=repositorio_fabrica, factoria_fuentes=factoria_fuentes
+            repositorio_fabrica=repositorio_fabrica,
+            factoria_fuentes=factoria_fuentes,
+            avisos=avisos,
+            notificador=notificador,
         )
 
     def iniciar(self) -> ResumenSincronizacion:

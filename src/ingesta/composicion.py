@@ -21,10 +21,12 @@ from ingesta.almacenamiento import (
     AlmacenTrabajosSQLite,
     OrigenRegistro,
     Repositorio,
+    RepositorioAvisos,
     RepositorioCarpetas,
     RepositorioEjecuciones,
     RepositorioOrigenes,
 )
+from ingesta.catalogo import AvisoConsulta
 from ingesta.config import (
     CLAVE_FRECUENCIA_MAXIMA,
     CLAVE_FRECUENCIA_MINIMA,
@@ -56,6 +58,21 @@ from ingesta.web import crear_app
 
 CLAVE_DEPENDENCIAS = "app-local"
 USER_AGENT_TABLA_HTML = "ingesta-datos-abiertos/0.1 (+local)"
+
+
+class NotificadorSilencioso:
+    """El canal de F02 que compone B58 (decisión de reintentos de la tarjeta).
+
+    El único canal real de esta fase es consultar la entidad persistida en la web local
+    (B61): el aviso ya está disponible en cuanto `RepositorioAvisos` lo persiste, sin
+    push, red ni dependencia alguna. «Entregar» es declarar esa disponibilidad y dejar
+    el estado de entrega registrado; la tarjeta que añada escritorio, webhook, correo u
+    otro canal sustituye aquí el notificador y define su política bajo NFR6.
+    """
+
+    def entregar(self, aviso: AvisoConsulta) -> None:
+        return None
+
 
 # Semillas de un plano de control nuevo: los límites viven en `Configuracion` (NFR6), no
 # en el código de negocio; esto solo los siembra una vez para que una instalación limpia
@@ -179,6 +196,11 @@ def construir_app(ruta_bd: Path) -> FastAPI:
         reintentos_defecto=reintentos_defecto,
     )
 
+    # B58: el mismo puerto de avisos para el disparo manual y el programado — la regla
+    # (`disparar_avisos`) es una sola; este adaptador abre conexión nueva por llamada.
+    avisos = RepositorioAvisos(lambda: Repositorio(ruta_bd))
+    notificador = NotificadorSilencioso()
+
     despachador = Despachador(
         repositorio_fabrica=lambda: Repositorio(ruta_bd),
         factoria_fuentes=lambda origen, repo: construir_fuente(
@@ -188,6 +210,8 @@ def construir_app(ruta_bd: Path) -> FastAPI:
             cortesia=cortesia,
             reintentos=politicas_reintentos,
         ),
+        avisos=avisos,
+        notificador=notificador,
     )
 
     almacen = AlmacenTrabajosSQLite(ruta_bd)
@@ -204,6 +228,8 @@ def construir_app(ruta_bd: Path) -> FastAPI:
         ),
         trabajos=trabajos,
         clave_dependencias=CLAVE_DEPENDENCIAS,
+        avisos=avisos,
+        notificador=notificador,
     )
 
     cerrojo_apagado = threading.Lock()

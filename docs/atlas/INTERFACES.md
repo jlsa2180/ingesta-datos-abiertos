@@ -17,6 +17,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | INTF-catalogo-rutas-extraccion | puerto de cambios e historial de rutas | protocolo | catalogo | experimental | [↓](#intf-catalogo-rutas-extraccion) |
 | API-almacenamiento-publicar-version | `publicar_version` | funcion | almacenamiento | experimental | [↓](#api-almacenamiento-publicar-version) |
 | API-nucleo-ejecutar-ingesta | `ejecutar_ingesta` | funcion | nucleo | experimental | [↓](#api-nucleo-ejecutar-ingesta) |
+| API-nucleo-disparar-avisos | `disparar_avisos` (B58) | funcion | nucleo | experimental | [↓](#api-nucleo-disparar-avisos) |
 | API-nucleo-programador | `Programador` | clase (programación por origen) | nucleo | experimental | [↓](#api-nucleo-programador) |
 | API-config-limites | lectura y validación de límites | funcion (módulo) | config | experimental | [↓](#api-config-limites) |
 | INTF-almacenamiento-destino | `Destino` / `EscrituraDestino` | interfaz (implementable) | almacenamiento | experimental | [↓](#intf-almacenamiento-destino) |
@@ -133,6 +134,26 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: tocar SQL ni HTTP directo; implementar retención (delega en B21); calcular la clave con algo que no sea `Origen.clave`.
 - RIESGO: alto
 - VERIFICADO: 2026-09-24
+
+### API-nucleo-disparar-avisos
+
+- ID: API-nucleo-disparar-avisos
+- RUTA: src/ingesta/nucleo/ejecutor.py:138
+- ESTADO: produccion
+- FIRMA: `disparar_avisos(resumen, puerto_avisos, notificador) -> None`
+- PROPOSITO: la regla común de B58 — traducir a transiciones del `PuertoAvisos` de B54 (INTF-catalogo-avisos) el resultado YA fijado y persistido por `ejecutar_ingesta`: con `error` registra `fallo` o `rotura_estructural` según `categoria_de_fallo(detalle_error)`; con `ok_*` cierra una sola vez las categorías abiertas de fallo (`retraso` es B60); después entrega los pendientes con `entregar_pendientes`.
+- ENTRADAS / SALIDAS: el `ResumenIngesta` de una ejecución cerrada, el `PuertoAvisos` y su `Notificador` inyectados (la composición pasa `RepositorioAvisos` y el `NotificadorSilencioso` de F02); sin retorno.
+- PRECONDICIONES: la ejecución del resumen ya está cerrada y persistida; se invoca DESPUÉS de `ejecutar_ingesta` y fuera del camino que decide el resultado (criterio 2 de B58). Sin puerto o sin notificador (None) es un no-op para composiciones mínimas y pruebas.
+- ERRORES: NUNCA lanza: cualquier fallo del `PuertoAvisos` —SQLite bloqueada al consultar pendientes o registrar el intento incluido— queda en el log sin alterar el resultado cerrado, sin segundo cierre y sin escapar como fallo de la ingesta.
+- EFECTOS: transiciones de avisos en el plano de control (por el puerto, con sus conexiones propias); ninguna escritura sobre la `Ejecucion` ni su repositorio.
+- CONCURRENCIA: monousuario; la llaman el hilo del `Despachador` y el del trabajo programado, cada uno con su resumen local.
+- USADO-POR: nucleo/despachador (disparo manual) y nucleo/programador `ejecutar_ingesta_programada` (disparo programado) — la regla no se duplica entre caminos.
+- PROBADO-POR: tests/unit/test_disparo_avisos.py (regla y aislamiento por método), tests/unit/test_despachador.py y tests/unit/test_programador.py (ambos disparos con `RepositorioAvisos` real y SQLite bloqueada inyectada), tests/integracion/test_composicion.py (ensamblado real)
+- CONTRATOS: CONTRACT-error-estructura (vía `categoria_de_fallo`), CONTRACT-sin-texto-claro-ni-telemetria (el detalle ya saneado lo persiste B54)
+- COMPATIBILIDAD: la firma crecerá añadiendo parámetros opcionales, nunca quitando los actuales.
+- NO-DEBE: disparar `retraso` (B60); escribir la `Ejecucion`; llamar a `entregar_pendientes` con un fallo del puerto sin registrar; correr dentro del `try` que decide `ok_*`/`error`.
+- RIESGO: alto
+- VERIFICADO: 2026-10-14
 
 ### API-nucleo-programador
 

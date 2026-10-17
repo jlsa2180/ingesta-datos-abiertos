@@ -16,7 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from ingesta import composicion
-from ingesta.almacenamiento import Repositorio
+from ingesta.almacenamiento import Repositorio, RepositorioAvisos
 from ingesta.config import (
     CLAVE_RATE_LIMIT_POR_DOMINIO,
     CLAVE_REINTENTO_BASE,
@@ -33,6 +33,7 @@ from ingesta.fuentes import (
     FuenteTablaHtml,
     PoliticaReintentos,
 )
+from ingesta.nucleo import dependencias_registradas
 
 REGISTROS = {"datos": [{"pais": "ES", "valor": "1"}, {"pais": "PT", "valor": "2"}]}
 
@@ -359,3 +360,49 @@ def test_importar_composicion_es_inerte_y_app_se_construye_al_pedirla(tmp_path, 
         assert cliente.get("/origenes").status_code == 200
     assert (tmp_path / "data" / "control.sqlite").exists()  # construir_app abrió el plano
     assert sin_hilos_de_fondo()  # y el apagado del ciclo de vida no deja hilos vivos
+
+
+def test_el_alta_fallida_dispara_el_aviso_por_el_canal_de_f02(tmp_path, servidor_inestable):
+    """B58 por la composición real: el disparo manual queda ensamblado con el
+    `RepositorioAvisos` y el `NotificadorSilencioso` de F02 — una ingesta fallida abre el
+    aviso ``fallo``, enlaza la ejecución como evidencia y la entrega queda registrada,
+    sin convertir el alta (303) ni el apagado en fallo."""
+    ruta_bd = tmp_path / "app.sqlite"
+    with TestClient(composicion.construir_app(ruta_bd)):
+        pass  # el lifespan siembra las claves de fábrica
+
+    with Repositorio(ruta_bd) as repo:  # reloj real de la prueba: sin esperas largas
+        repo.poner_configuracion(CLAVE_REINTENTO_BASE, "0.01")
+        repo.poner_configuracion(CLAVE_RATE_LIMIT_POR_DOMINIO, "1000")
+    servidor_inestable.fallos = 99  # todas fallan: la ingesta agota sus reintentos
+
+    with TestClient(composicion.construir_app(ruta_bd)) as cliente:
+        alta = cliente.post(
+            "/origenes", data=datos_alta(servidor_inestable.url), follow_redirects=False
+        )
+        assert alta.status_code == 303  # el fallo de la ingesta no rompe el alta
+    # al salir del context manager el apagado esperó la ingesta: el disparo ya corrió
+
+    with Repositorio(ruta_bd) as repo:
+        (origen,) = repo.origenes()
+        ejecucion = repo.ultima_ejecucion_completada(origen.id)
+        assert ejecucion is not None
+        assert ejecucion.resultado == "error"  # conservado: el disparo no lo toca
+        fila = repo.conexion.execute(
+            "SELECT categoria, ejecucion_id, cerrado_en, estado_entrega FROM aviso"
+        ).fetchone()
+        assert fila is not None
+        assert fila["categoria"] == "fallo"
+        assert fila["ejecucion_id"] == ejecucion.id  # la evidencia enlazada
+        assert fila["cerrado_en"] is None  # abierto: un aviso basta hasta recuperarse
+        assert fila["estado_entrega"] == "entregado"  # canal de F02: la entidad persistida
+
+
+def test_el_programador_real_comparte_el_puerto_de_avisos_del_disparo(tmp_path):
+    """El disparo programado usa el MISMO adaptador y notificador que el manual: la regla
+    común de B58 es una sola, y las dependencias que el lifespan registra los llevan."""
+    with TestClient(composicion.construir_app(tmp_path / "app.sqlite")):
+        dependencias = dependencias_registradas(composicion.CLAVE_DEPENDENCIAS)
+        assert isinstance(dependencias.avisos, RepositorioAvisos)
+        assert isinstance(dependencias.notificador, composicion.NotificadorSilencioso)
+    assert sin_hilos_de_fondo()

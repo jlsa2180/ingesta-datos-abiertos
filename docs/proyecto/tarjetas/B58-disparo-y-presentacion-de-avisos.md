@@ -1,19 +1,19 @@
 # B58 — Disparo robusto de avisos
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 65
 CUBRE: CE2, NFR5, NFR7, R1, R8
 PRUEBAS: P18, P08
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-14
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-10-14
+CIERRE: 2026-10-14
+RAMA: feat/B58-disparo-avisos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-10-14
 VERSION: —
 
 <!--
@@ -56,6 +56,74 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Opus 5.5   Modo: completa   Commit/rama revisada: 297457b (feat/B58-disparo-avisos, diff main...HEAD)
+Verificación: make verificar test → verde (1160 passed, cobertura 98 %, ejecutor 100 %, ATLAS: OK,
+  0 errores de seguimiento; 5 avisos ajenos a B58: diarios sin fin-dia, rama B37, ramas integradas).
+  P08 (test_seguridad) incluido y en verde. No pude ejecutar una prueba de mutación (re-lanzar en
+  disparar_avisos) porque el sandbox denegó crear la copia; los puntos 6-7 se apoyan en lectura del código.
+Criterios de la tarjeta: cumplidos (1, 2 y 5).
+  1 · Regla ÚNICA `disparar_avisos` (ejecutor.py) invocada desde Despachador._ejecutar (rama `else`,
+      solo si ejecutar_ingesta devolvió) y desde ejecutar_ingesta_programada (tras el `finally` que
+      cierra la conexión; si ejecutar_ingesta o repositorio.origen lanzan, no hay disparo y el error
+      sube como antes). `error` → registrar_fallo(categoria_de_fallo(detalle), ejecucion_id); todo ok_*
+      (RESULTADOS_EJECUCION = ok, ok_sin_cambios, ok_con_cambios, error) → registrar_recuperacion de
+      fallo y rotura_estructural, idempotente en B54 (None sin abierto). `retraso` no aparece.
+      Deduplicación sin reaviso: la absorción no toca estado_entrega y pendientes excluye `entregado`.
+  2 · Aislamiento: TODO el trabajo del puerto (transición, categoria_de_fallo, _consulta/DTO,
+      pendientes_de_entrega, registrar_intento_entrega) está dentro de un único `except Exception`
+      con REGISTRO.exception (traza y ejecución id/resultado; sin detalle ni URL). No captura
+      BaseException/KeyboardInterrupt. No hay segundo cierre posible: disparar_avisos no recibe el
+      Repositorio de la ejecución. El error original de la ingesta ya está persistido antes y nunca se
+      sustituye. Hilo del Despachador y del scheduler: no muere (no lanza). Probado en unitarias (4
+      métodos × ok/error, llamada directa: si lanzara, la prueba fallaría), en el Despachador (4
+      métodos, un único cierre, error original) y en el programador con RepositorioAvisos real
+      (4 métodos × ok/error, una sola ejecución con su resultado).
+  5 · test_la_migracion_4_se_aplica_sobre_una_base_existente siembra en v3 destino, origen y una
+      ejecución cerrada `error`; tras migrar comprueba ids y datos, abre y consulta un aviso con
+      ejecucion_id y verifica que la ejecución no cambia. ✓
+Checklist de lineamientos: ✓ 1-8 (2, 6 y 8 con observaciones menores abajo).
+  3 · evidencia saneada por detalle_error_seguro dentro de RepositorioAvisos.registrar_fallo (B54);
+      el log del disparo no incluye el detalle. 4 · nucleo sin SQL/HTTP (solo importa catalogo y
+      almacenamiento como antes); ensamblado en composicion.py con el MISMO RepositorioAvisos y
+      NotificadorSilencioso para ambos caminos (comprobado por prueba). 5 · sin dependencias nuevas
+      (pyproject/uv.lock intactos); sin red ni canal de escritorio/webhook/correo. 7 · sin valores en
+      duro nuevos. Pruebas sin Internet ni sleep real (reloj falso; servidor local en composición).
+Hallazgos:
+  1. (menor) La prueba programada no demuestra "no escapa al scheduler": TrabajosFalsos.disparar
+     traga cualquier Exception con un warning, así que la prueba seguiría verde si el disparo lanzara.
+     Igual en test_despachador: el comentario "si el disparo lanzara, ya habría fallado" no se
+     sostiene — una excepción en el worker queda en el Future y ThreadPoolExecutor.shutdown no la
+     re-lanza. La propiedad SÍ está demostrada por test_disparo_avisos (llamada directa); basta con
+     afirmar en esas dos pruebas que no hubo warning/registro de fallo del trabajo, o corregir el
+     comentario.
+  2. (menor) Combinaciones vacías en las pruebas parametrizadas de los disparos reales:
+     en el Despachador la ingesta siempre va a `error` y el doble devuelve pendientes vacíos, así que
+     `registrar_recuperacion` y `registrar_intento_entrega` nunca se alcanzan (2 de 4 casos); en el
+     programador, `registrar_recuperacion`×error y `registrar_intento_entrega`×ok tampoco. La regla
+     única está cubierta en la unitaria con pendientes sembrados; conviene afirmar que el método roto
+     fue efectivamente invocado para que el caso no pase en vacío.
+  3. (menor) Orden de transiciones frente al orden de cierre: no hay exclusión entre el Despachador
+     y el trabajo programado del MISMO origen (preexistente; max_instances=1 solo serializa el
+     programado). Si una ejecución `error` cierra antes que una `ok` pero su disparo corre después,
+     queda un aviso abierto pese a que la última ejecución fue correcta (se corrige en la siguiente ok).
+     Ventana muy estrecha y no viola los criterios; nota para B60 (que ya toca la base temporal):
+     decidir con la última ejecución persistida o ignorar transiciones de ejecuciones más antiguas.
+  4. (menor) entregar_pendientes concurrente desde dos hilos puede intentar dos veces el mismo
+     aviso (dos `entregar` + intentos_entrega=2). Inocuo con NotificadorSilencioso; nota para la
+     tarjeta que añada un canal real (sería un reaviso).
+  5. (menor) Atlas INTERFACES API-nucleo-disparar-avisos: PROBADO-POR dice que test_despachador usa
+     "RepositorioAvisos real" (usa un doble; el real está en test_programador); ESTADO "produccion"
+     en la ficha frente a "experimental" en el índice; CONCURRENCIA "monousuario" omite que el hilo
+     del Despachador y el del scheduler pueden disparar a la vez (hallazgos 3-4).
+  6. (menor) Cabecera de la tarjeta: PRUEBAS lista P18 y CUBRE NFR7/R8, pero el brief asigna P18 a
+     B61; ajustar para que la métrica de casos P no cuente P18 aquí.
+  Observación para el PO (no es hallazgo): NotificadorSilencioso marca `entregado` sin salida alguna;
+  es coherente con la decisión de reintentos de la tarjeta (el canal de F02 es la entidad persistida),
+  pero B61 no podrá usar estado_entrega como "visto por el usuario".
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
@@ -63,9 +131,18 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: disparo robusto de avisos tras cada ingesta real (manual y programada) con una
+  regla única: el fallo abre o deduplica un aviso `fallo`/`rotura_estructural` según el
+  detalle del error (prefijo `ErrorEstructura:`) y enlaza la ejecución como evidencia; una
+  ejecución correcta cierra una sola vez los avisos abiertos; la entrega de pendientes
+  corre tras la transición y ningún fallo del puerto de avisos —incluida SQLite bloqueada
+  al consultar pendientes o registrar el intento— altera el resultado ya cerrado.
+- Impacto en comportamiento: las ingestas manuales y programadas dejan rastro de avisos
+  persistido (tabla `aviso`, migración 4 de B54; su presentación web es B61); el resultado,
+  conteos y detalle de cada ejecución no cambian.
+- Atlas actualizado: generado · subsistemas/nucleo.md y catalogo.md · INTERFACES
+  API-nucleo-disparar-avisos · CONTRATOS ninguno nuevo (aplican los existentes
+  CONTRACT-error-estructura y CONTRACT-sin-texto-claro-ni-telemetria)
 
 ## Notas
 
@@ -83,3 +160,25 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 - 2026-10-14 · El PO acepta el corte propuesto y el límite de reintentos. B58 conserva el
   disparo robusto (criterios originales 1, 2 y 5), pasa a Listo y depende solo de B54; la
   vigilancia que genera `retraso` pasa a B60 y la web con P18 completo, a B61.
+- 2026-10-14 · Implementado el corte de disparo. Regla común `disparar_avisos` en
+  `ejecutor.py`, llamada DESPUÉS de cerrar la ejecución y fuera del camino que decide
+  `ok_*`/`error`: el `Despachador` la invoca en el `else` de su red de seguridad y
+  `ejecutar_ingesta_programada` tras cerrar la conexión de la ejecución (el puerto de
+  avisos abre las suyas). Traga cualquier excepción del `PuertoAvisos` con log: resultado
+  intacto, sin segundo cierre, sin escapar al scheduler. `retraso` queda fuera (B60).
+  Ensamblado en `composicion.py`: el mismo `RepositorioAvisos` para ambos disparos y un
+  `NotificadorSilencioso` — decisión dentro del brief: el canal real de F02 es la entidad
+  persistida que la web local consulta (B61), así que «entregar» declara esa disponibilidad
+  y deja el estado de entrega registrado, sin push, red ni dependencias; la tarjeta que
+  añada un canal real sustituye el notificador y define su política (NFR6). Pruebas: 15
+  unitarias de la regla (`test_disparo_avisos.py`), disparo manual con SQLite bloqueada
+  inyectada por método (test_despachador.py), disparo programado con `RepositorioAvisos`
+  real e inyección por método × resultado ok/error (test_programador.py), ensamblado real
+  con alta fallida → aviso abierto, enlazado y entregado (test_composicion.py) y migración
+  4 sembrada: destino, origen y ejecución cerrada conservan ids y datos y
+  `registrar_fallo` abre/consulta sin tocar la ejecución (test_puerto_avisos.py, criterio
+  5). `make verificar test` → 1160 en verde (98 % de cobertura; ejecutor 100 %) y
+  `make lint` ok. Fricción del sandbox: `make tablero`, `git commit`, `make format` y
+  `uv run ruff` directos denegados — el tablero se regeneró vía `make atlas`, el formato
+  se corrigió a mano según el diff de ruff y TODO queda en el índice sin commit: lo cierra
+  el Asistente del PO.
