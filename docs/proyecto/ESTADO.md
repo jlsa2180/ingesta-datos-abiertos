@@ -1,8 +1,8 @@
-# Estado del proyecto (GENERADO 2026-10-14 — no editar)
+# Estado del proyecto (GENERADO 2026-10-17 — no editar)
 
 > `make estado` lo regenera. Detalle de indicadores: [METRICAS.md](METRICAS.md).
 
-**Fase actual:** F02 — Robustez y salud · **Última versión:** v0.4.0 · **Último diario:** [2026-10-14](diario/2026-10-14.md)
+**Fase actual:** F02 — Robustez y salud · **Última versión:** v0.4.0 · **Último diario:** [2026-10-17](diario/2026-10-17.md)
 
 ## Tarea autorizada actual (En curso)
 
@@ -18,7 +18,7 @@
 
 ## Siguientes en Listo
 
-- **B58** — Disparo robusto de avisos · prioridad 65
+- —
 
 ## Hecho pendiente de publicar (`make release V=X.Y.Z`)
 
@@ -30,19 +30,20 @@
 - **B53** — Monitor persistente de salud de orígenes
 - **B57** — Presentación segura de la salud de orígenes
 - **B54** — Núcleo persistente de avisos de fallo y recuperación
+- **B58** — Disparo robusto de avisos
 
 ## Indicadores clave
 
 | Indicador | Valor |
 |---|---|
-| Avance F02 (trabajo / tiempo) | 62 % / 27 % |
-| Semáforo (SPI) | 🟢 2.29 |
-| Fin previsto → previsión | 2026-11-13 → 2026-10-18 (-26 d) |
+| Avance F02 (trabajo / tiempo) | 69 % / 34 % |
+| Semáforo (SPI) | 🟢 2.03 |
+| Fin previsto → previsión | 2026-11-13 → 2026-10-20 (-24 d) |
 | Throughput (media 4 sem.) | 8.0 tarjetas/sem |
 | Cycle time p50 / p85 | 0 d / 1 d |
 | Bloqueadas ahora | 0 |
 | Cumplimiento del plan diario (10 días) | 60 % |
-| Retrabajo (tarjetas con >1 ronda) | 44 % |
+| Retrabajo (tarjetas con >1 ronda) | 42 % |
 | Defectos abiertos | 1 |
 | Riesgos abiertos (altos) | 7 (4) |
 
@@ -55,8 +56,8 @@
 - ⚠️ diario 2026-09-27: día abierto sin `make fin-dia`
 - ⚠️ diario 2026-09-28: día abierto sin `make fin-dia`
 - ⚠️ diario 2026-10-03: día abierto sin `make fin-dia`
-- ⚠️ rama test/B37-p11-fuentes-reales: 11 días sin integrar (máx. 2); parte la tarjeta o intégrala
-- ⚠️ 58 ramas locales ya integradas en main ocupan sitio: `make ramas` las lista, `make ramas LIMPIAR=1` las borra (solo las integradas)
+- ⚠️ rama test/B37-p11-fuentes-reales: 14 días sin integrar (máx. 2); parte la tarjeta o intégrala
+- ⚠️ 59 ramas locales ya integradas en main ocupan sitio: `make ramas` las lista, `make ramas LIMPIAR=1` las borra (solo las integradas)
 
 ## Siguientes IDs libres
 
