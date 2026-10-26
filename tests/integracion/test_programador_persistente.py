@@ -8,13 +8,14 @@
 import logging
 import threading
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
 from ingesta.almacenamiento import AlmacenTrabajosSQLite, Repositorio
+from ingesta.catalogo import calcular_salud
 from ingesta.nucleo import Programador, TrabajosApscheduler, id_trabajo
 
 CLAVE = "integracion-b22"
@@ -159,6 +160,54 @@ def test_persistencia_unicidad_y_proxima_conservada_tras_reabrir(montaje):
     assert set(despues) == set(antes)  # sin duplicados
     assert despues == antes  # la próxima ejecución se conserva, no se reprograma
     assert resumen.altas == () and resumen.retiradas == ()
+
+
+def test_proxima_ejecucion_del_puerto_con_store_real(montaje):
+    """B60, criterios 1 y 3: ``proxima_ejecucion`` sale del ``Job`` (consciente) que ya
+    respalda ``job_programado.proxima_ejecucion`` —sin SQL nuevo—, es ``None`` si el
+    trabajo no existe, y el reinicio sin reemplazarlo conserva la referencia de salud."""
+    repo, fabricar = montaje
+    origen = crear_activo(repo, "a")
+    montado1 = fabricar()
+    assert montado1.trabajos.proxima_ejecucion(id_trabajo(origen.id)) is None  # ausente
+
+    montado1.gestor.iniciar()
+    proxima1 = montado1.trabajos.proxima_ejecucion(id_trabajo(origen.id))
+    assert proxima1 is not None
+    assert proxima1.tzinfo is not None  # consciente: comparable con el reloj de la salud
+    fila = repo.conexion.execute(
+        "SELECT proxima_ejecucion FROM job_programado WHERE id = ?", (id_trabajo(origen.id),)
+    ).fetchone()
+    assert proxima1.timestamp() == pytest.approx(fila["proxima_ejecucion"], abs=1.0)
+
+    montado1.gestor.cerrar()
+    montado2 = fabricar()
+    montado2.gestor.iniciar()
+
+    proxima2 = montado2.trabajos.proxima_ejecucion(id_trabajo(origen.id))
+    assert proxima2 is not None
+    assert abs((proxima2 - proxima1).total_seconds()) < 1.0  # conservada, no reprogramada
+
+    # al mismo instante de reloj, la salud deriva lo mismo antes y después del reinicio
+    ahora = datetime.now(UTC) + timedelta(seconds=600 + 300 - 100)  # aún sin vencer
+
+    def salud_de(proxima):
+        return calcular_salud(
+            origen_id=origen.id,
+            programacion_activa=True,
+            frecuencia="600",
+            creado_en=origen.creado_en,
+            proxima_ejecucion=proxima,
+            ahora=ahora,
+            umbral_retraso=300,
+        )
+
+    antes, despues = salud_de(proxima1), salud_de(proxima2)
+    assert (despues.referencia, despues.retraso_segundos, despues.estado) == (
+        antes.referencia,
+        antes.retraso_segundos,
+        antes.estado,
+    )
 
 
 def test_reconciliacion_al_reiniciar_crea_actualiza_y_elimina(montaje):

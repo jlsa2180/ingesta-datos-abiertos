@@ -19,6 +19,7 @@ from .avisos import (
     categoria_de_fallo,
     entregar_pendientes,
     validar_categoria,
+    vigilar_retrasos,
 )
 from .bundle import (
     CLAVES_CORTESIA,
@@ -165,6 +166,7 @@ __all__ = [
     "forma_ciclo",
     "serializar_bundle",
     "validar_categoria",
+    "vigilar_retrasos",
     "validar_configuracion_extraccion",
     "validar_contexto_cambio",
     "validar_filtro_ejecucion",

@@ -7,15 +7,15 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (1/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B60](tarjetas/B60-base-temporal-correcta-del-retraso.md) | Base temporal correcta del retraso | funcionalidad | F02 | CE2, NFR7, R8 | — | — | 2026-10-14 | — | — |  |
+| [B60](tarjetas/B60-base-temporal-correcta-del-retraso.md) | Base temporal correcta del retraso | funcionalidad | F02 | CE2, NFR7, R8 | — | GLM 5.3 | 2026-10-14 | 2026-10-26 | — |  |
+
+## Listo (0/5)
+
+—
 
 ## Backlog (21)
 

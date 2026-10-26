@@ -3,13 +3,13 @@
 ID: SUB-catalogo
 RUTA: src/ingesta/catalogo/
 ESTADO: produccion
-RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B53, el cálculo puro de su salud persistente, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16, desde B15 el modelo, la validación y la serialización del bundle de exportación/importación de configuración y, desde B54, el DTO, las categorías cerradas y el puerto del núcleo persistente de avisos de fallo y recuperación) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
+RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B53, el cálculo puro de su salud persistente —con la base temporal correcta del retraso desde B60—, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16, desde B15 el modelo, la validación y la serialización del bundle de exportación/importación de configuración y, desde B54, el DTO, las categorías cerradas y el puerto del núcleo persistente de avisos de fallo y recuperación, cuya vigilancia de cadencia vive aquí desde B60) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
 DEPENDE-DE: stdlib `dataclasses`/`datetime`/`decimal`/`json`/`typing`/`unicodedata`/`urllib.parse`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
 USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas`, desde B15 `PuertoBundle` y desde B54 `PuertoAvisos` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`)
 PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_catalogo_bundle.py (reglas puras del bundle, B15) e tests/integracion/test_bundle.py (exportar/previsualizar/importar, B15), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/unit/test_catalogo_avisos.py (reglas puras de avisos, B54) e tests/integracion/test_puerto_avisos.py (B54, SQLite real), tests/integracion/test_web.py
 DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`, regla del bundle), ADR-0003, D3, D7, D11, estudio-changedetection.md §5-6 (D2), CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion, CONTRACT-error-estructura
 RIESGO: medio
-VERIFICADO: 2026-10-14
+VERIFICADO: 2026-10-26
 
 ## Objetivo y límites
 
@@ -38,7 +38,7 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
 | Puerto y tipos de consulta de ejecuciones (B24) | `ejecuciones.py` (`PuertoEjecuciones`, `EjecucionConsulta`, `ErrorFiltroEjecucion`, `validar_filtro_ejecucion`, `FILTROS_EJECUCION`, `FILTRO_EN_CURSO`, `RESULTADOS_FILTRO`) |
 | Puerto y tipos de carpetas (B16) | `carpetas.py` (`PuertoCarpetas`, `CarpetaConsulta`, `NodoCarpeta`, `ContenidoCarpeta`, `ResumenEliminacion`, `ErrorCarpeta`, `forma_canonica_carpeta`, `validar_nombre_carpeta`, `forma_ciclo`, `construir_arbol`, `buscar_nodo`, `camino_hasta`) |
 | Modelo, puerto y serialización del bundle (B15) | `bundle.py` (`PuertoBundle`, `BundleDatos`/`BundleDestino`/`BundleCarpeta`/`BundleOrigen`/`BundleCampo`, `VistaPreviaBundle` con `AltaPrevista`/`ReutilizacionPrevista`/`ConflictoBundle`, `ResumenImportacion`, `ErrorBundle`, `bundle_a_dict`, `serializar_bundle`, `cortesia_exportable`, `exigir_url_sin_credenciales`, constantes `SCHEMA_VERSION`, `TIPOS_*_BUNDLE`, `DECISION_SIN_CONFLICTOS`); `_bundle_esquema.py` (validación completa: `bundle_de_texto`, `bundle_de_dict`) y `_bundle_tipos.py` (validadores escalares), privados |
-| Núcleo persistente de avisos (B54) | `avisos.py` (`PuertoAvisos`, `Notificador`, `AvisoConsulta`, `ErrorAviso`, `validar_categoria`, `categoria_de_fallo`, `entregar_pendientes`, `CATEGORIAS_AVISO`, `ESTADOS_ENTREGA`) |
+| Núcleo persistente de avisos (B54; vigilancia de retrasos B60) | `avisos.py` (`PuertoAvisos`, `Notificador`, `AvisoConsulta`, `ErrorAviso`, `validar_categoria`, `categoria_de_fallo`, `entregar_pendientes`, `vigilar_retrasos`, `CATEGORIAS_AVISO`, `ESTADOS_ENTREGA`) |
 | Fachada pública | `__init__.py` (reexporta lo anterior) |
 
 ## Interfaces que expone
@@ -109,12 +109,19 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   con reloj (`ahora`) y umbral (`umbral_retraso_segundos` de `Configuracion`, que lee
   el puerto de `almacenamiento`) inyectados y solo evidencia primitiva persistida.
   Estados de `ESTADOS_SALUD` con precedencia `pausado` → `retrasado` — activo con
-  `retraso > cadencia + umbral`, D1 del estudio: referencia = `iniciada` de la última
-  completada, o `creado_en` si nunca se ejecutó — → resultado de la última completada
+  `retraso > cadencia + umbral`, D1 del estudio — → resultado de la última completada
   → `nunca_ejecutado`: la ausencia de ejecuciones nunca equivale a éxito y una
   evidencia sin `resultado` (una ejecución abierta) no completa ni sustituye a la
-  anterior. Desde B57 el listado web presenta `SaludOrigen.estado` (los seis estados)
-  y `calcular_estado_origen` sigue disponible con sus cinco. `SaludOrigen.error_estructural` sale solo del prefijo
+  anterior. La base del retraso (B60) es la evidencia MÁS RECIENTE entre la
+  `iniciada` de la última completada y el arranque del intervalo vigente
+  (`proxima_ejecucion - cadencia`, la próxima ejecución que el `PuertoTrabajos`
+  acredita del trabajo: consciente, o `ValueError` que no oculta el error de
+  contrato); solo sin ninguna de las dos vuelve a `creado_en`. Así una reactivación
+  tras pausa larga o la activación tardía de un origen creado en pausa no aparecen
+  retrasadas antes de vencer la nueva ejecución esperada más el umbral (hallazgo 1 de
+  B53 cerrado). Desde B57 el listado web presenta `SaludOrigen.estado` (los seis
+  estados) y `calcular_estado_origen` sigue disponible con sus cinco.
+  `SaludOrigen.error_estructural` sale solo del prefijo
   exacto `ErrorEstructura:` (CONTRACT-error-estructura); la entrada vacía no lo es.
   CONFIRMADO EN CÓDIGO (`origenes.py` `calcular_salud`), CONFIRMADO POR PRUEBA
   (test_catalogo_origenes.py; integración en test_web.py con SQLite real).
@@ -192,7 +199,12 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   inyecta el real, `NotificadorSilencioso`): el fallo del canal NO se propaga, se
   registra como intento fallido en la misma persistencia del aviso. Desde B58 el
   disparo vive en `nucleo` (`disparar_avisos`, API-nucleo-disparar-avisos), no en este
-  puerto; la presentación web es B61. CONFIRMADO EN CÓDIGO (`avisos.py`),
+  puerto; desde B60 la VIGILANCIA de cadencia vive aquí (`vigilar_retrasos`): traduce la
+  salud YA calculada a transiciones de `retraso` —abre/absorbe mientras `retrasado`,
+  cierra una vez al dejar de serlo: ejecución a tiempo, reprogramación y pausa
+  incluidas— y entrega pendientes, con el mismo aislamiento de B58 (jamás lanza ni
+  impide devolver la salud); la invoca `RepositorioOrigenes.salud()` tras cerrar su
+  conexión. La presentación web es B61. CONFIRMADO EN CÓDIGO (`avisos.py`),
   CONFIRMADO POR PRUEBA (test_catalogo_avisos.py; test_puerto_avisos.py con SQLite real).
 
 ## Limitaciones conocidas

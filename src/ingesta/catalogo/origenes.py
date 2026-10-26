@@ -6,7 +6,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol, runtime_checkable
 from urllib.parse import urlsplit, urlunsplit
 
@@ -137,12 +137,14 @@ class SaludOrigen:
     ``iniciada``/``terminada``/``resultado``/``detalle_error`` son exactamente la última
     ejecución COMPLETADA (una abierta no sustituye ni completa la evidencia); sin
     completadas, todo ello es ``None`` y la ausencia de ejecuciones nunca equivale a
-    éxito. ``referencia`` es la base del retraso (el inicio de esa ejecución, o
-    ``creado_en`` si nunca se ejecutó); ``retraso_segundos``, los segundos que la
-    evidencia lleva sin renovarse al reloj de la consulta (solo con programación activa
-    y cadencia derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural``
-    sale del prefijo exacto del contrato de F02; al presentar, ``detalle_error`` se pasa
-    por `detalle_error_seguro` (B57) y la evidencia queda intacta.
+    éxito. ``referencia`` es la base del retraso (B60): la evidencia más reciente entre
+    el inicio de esa ejecución y el arranque del intervalo vigente
+    (``proxima_ejecucion - cadencia``); solo sin ninguna de las dos vuelve a
+    ``creado_en``. ``retraso_segundos``, los segundos que la evidencia lleva sin
+    renovarse al reloj de la consulta (solo con programación activa y cadencia
+    derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural`` sale del
+    prefijo exacto del contrato de F02; al presentar, ``detalle_error`` se pasa por
+    `detalle_error_seguro` (B57) y la evidencia queda intacta.
     """
 
     origen_id: str
@@ -354,12 +356,13 @@ def calcular_salud(
     creado_en: datetime,
     ahora: datetime,
     umbral_retraso: int,
+    proxima_ejecucion: datetime | None = None,
     iniciada: datetime | None = None,
     terminada: datetime | None = None,
     resultado: str | None = None,
     detalle_error: str | None = None,
 ) -> SaludOrigen:
-    """Deriva la salud completa de un origen desde evidencia primitiva (B53, criterios 1-3).
+    """Deriva la salud completa de un origen desde evidencia primitiva (B53; base B60).
 
     Función pura y de reloj inyectable (``ahora``; D1 del estudio): todo lo que usa entra
     como argumento y nada persiste. Precedencia del estado: `pausado` (inactivo con
@@ -367,19 +370,41 @@ def calcular_salud(
     más fresca de un origen activo cuya cadencia venció es que la programación no se
     cumple, sea cual fuera el último resultado — que queda íntegro en el DTO para quien
     presente; si no, el resultado de la última completada traducido (`ok`,
-    `ok_con_cambios`, `error`) o `nunca_ejecutado`. El retraso (D1) compara la última
-    ejecución completada — su ``iniciada``, que es como mide el scheduler — o ``creado_en``
-    si nunca se ejecutó, contra ``cadencia + umbral_retraso``: igualar el límite no es
-    retraso; un segundo más, sí. Una evidencia sin ``resultado`` no cuenta como
-    completada: no aporta inicio, fin ni error (una abierta jamás sustituye ni completa
-    la última evidencia) y la referencia vuelve a ``creado_en``.
+    `ok_con_cambios`, `error`) o `nunca_ejecutado`.
+
+    La base del retraso (criterio 2 de B60) es la evidencia MÁS RECIENTE entre la última
+    ejecución completada — su ``iniciada``, que es como mide el scheduler — y el inicio
+    del intervalo vigente derivado como ``proxima_ejecucion - cadencia`` cuando el
+    trabajo programado acredita una próxima ejecución: ``programar()``/``reactivar()``
+    reemplazan el trabajo desde el instante actual, así que una reactivación tras una
+    pausa larga o la activación tardía de un origen creado en pausa no heredan una
+    referencia anterior al intervalo vigente y permanecen sin retraso hasta que venza la
+    nueva ejecución esperada más el umbral. ``creado_en`` solo vuelve a ser la referencia
+    cuando no hay ninguna de esas evidencias; una ``proxima_ejecucion`` ausente (trabajo
+    inexistente o pausado) o de un origen sin cadencia derivable deja la base de B53.
+    Igualar el límite ``cadencia + umbral_retraso`` no es retraso; un segundo más, sí.
+    Una evidencia sin ``resultado`` no cuenta como completada: no aporta inicio, fin ni
+    error (una abierta jamás sustituye ni completa la última evidencia).
+
+    ``proxima_ejecucion`` debe ser una fecha CONSCIENTE (la del trabajo es UTC): una
+    ingenua se rechaza aquí mismo en vez de admitir una comparación ingenua con el reloj.
     """
+    if proxima_ejecucion is not None and proxima_ejecucion.tzinfo is None:
+        raise ValueError(
+            "proxima_ejecucion debe ser una fecha consciente (UTC, como la del trabajo): "
+            "una ingenua no permite medir el retraso sin adivinar la zona horaria"
+        )
     completada = resultado is not None
     if not completada:
         iniciada = terminada = detalle_error = None
     cadencia = cadencia_segundos(frecuencia)
     programada = programacion_activa and cadencia is not None
-    referencia = iniciada if completada else creado_en
+    evidencias: list[datetime] = []
+    if completada:
+        evidencias.append(iniciada)
+    if programada and proxima_ejecucion is not None:
+        evidencias.append(proxima_ejecucion - timedelta(seconds=cadencia))
+    referencia = max(evidencias) if evidencias else creado_en
     retraso = max(0, int((ahora - referencia).total_seconds())) if programada else None
     if frecuencia is not None and not programacion_activa:
         estado = "pausado"

@@ -1,17 +1,17 @@
 # B60 — Base temporal correcta del retraso
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 66
 CUBRE: CE2, NFR7, R8
 PRUEBAS: —
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-14
-INICIO: —
+INICIO: 2026-10-26
 CIERRE: —
-RAMA: —
+RAMA: feat/B60-base-retraso
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -63,9 +63,23 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: el retraso de un origen activo se mide desde la evidencia más reciente entre
+  la última ejecución completada y el intervalo vigente del trabajo programado
+  (próxima ejecución − cadencia): reactivar tras una pausa larga o activar tarde un
+  origen creado en pausa ya no aparece retrasado hasta que vence la nueva ejecución
+  esperada más el umbral (cerraba el hallazgo 1 de B53), y el reinicio sin cambiar el
+  trabajo conserva la referencia.
+- Añadido: el aviso de `retraso` se abre al cruzar el umbral, se deduplica mientras
+  dura el episodio y se cierra una sola vez al dejar de estar retrasado (ejecución a
+  tiempo, reprogramación o pausa), por el mismo canal persistente de F02.
+- Impacto en comportamiento: una ejecución correcta ahora cierra también el episodio de
+  `retraso` abierto (antes `retraso` no se disparaba en absoluto); la salud consulta la
+  próxima ejecución solo por el puerto de trabajos, sin migración ni SQL nuevos.
+- Atlas actualizado: subsistemas/nucleo.md · subsistemas/catalogo.md ·
+  subsistemas/almacenamiento.md · INTERFACES API-nucleo-disparar-avisos,
+  INTF-nucleo-trabajos, INTF-catalogo-avisos, INTF-catalogo-origenes · generado:
+  pendiente de `make atlas` (sandbox de la sesión bloqueó `make`; lo regenera el
+  Asistente del PO).
 
 ## Notas
 
@@ -85,3 +99,20 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   `PuertoTrabajos`/`TrabajosApscheduler`, la referencia temporal pura y su consumidor, y
   el disparo, deduplicación y recuperación de `retraso`, con pruebas de reloj y reinicio.
   Cumple DoR y pasa a Listo; B61 sigue dependiendo solo de B58 y B60.
+- 2026-10-26 · Implementada (GLM 5.3). Decisiones: (1) `disparar_avisos` (B58) cierra
+  `retraso` con `ok_*` —la ejecución a tiempo ES la renovación de la cadencia—; la
+  APERTURA vive en `vigilar_retrasos` (catalogo/avisos.py), que `RepositorioOrigenes.salud()`
+  invoca tras cerrar su conexión: mismo `PuertoAvisos`/`Notificador` de B58 y aislamiento
+  idéntico (jamás lanza; un fallo del puerto no impide devolver la salud). (2) La próxima
+  ejecución llega a `RepositorioOrigenes` como callable inyectado por la composición
+  (`trabajos.proxima_ejecucion(id_trabajo(origen_id))`): la arista almacenamiento→nucleo
+  está prohibida y así no se duplica `id_trabajo` fuera de nucleo. (3) `calcular_salud`
+  rechaza una `proxima_ejecucion` ingenua con `ValueError` (error de contrato visible,
+  sin comparación ingenua). Pruebas: +8 unitarias de la base temporal, +7 de vigilancia
+  con SQLite real (cruce, repetición, recuperación, pausa, reactivación tardía, reinicio,
+  fallo del puerto) y +1 de `proxima_ejecucion` con job store real y reinicio; suite
+  completa 1175 en verde con `uv run pytest` (el sandbox bloqueó `make verificar test`,
+  `make lint` y `make tablero`/`make atlas`: pendientes del Asistente del PO; lint
+  revisado a mano —sin líneas >100 en lo nuevo—). La prueba de B58
+  «ok nunca cierra retraso» se actualizó conforme a su propio comentario («retraso es
+  B60»). Pendiente: `make atlas` (generado), tablero, commit/push.

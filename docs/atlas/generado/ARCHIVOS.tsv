@@ -16,19 +16,19 @@ src/ingesta/almacenamiento/puerto_avisos.py	almacenamiento	codigo	176	Implementa
 src/ingesta/almacenamiento/puerto_bundle.py	almacenamiento	codigo	276	Implementación de PuertoBundle (B15) sobre Repositorio: exportación determinista de una
 src/ingesta/almacenamiento/puerto_carpetas.py	almacenamiento	codigo	177	Implementación de PuertoCarpetas (B16, INTF-catalogo-carpetas) sobre Repositorio: única
 src/ingesta/almacenamiento/puerto_ejecuciones.py	almacenamiento	codigo	62	Implementación de PuertoEjecuciones (B24, INTF-catalogo-ejecuciones) sobre Repositorio:
-src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	141	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
+src/ingesta/almacenamiento/puerto_origenes.py	almacenamiento	codigo	174	Implementación de PuertoOrigenes (B23, INTF-catalogo-origenes) sobre Repositorio: única
 src/ingesta/almacenamiento/repositorio.py	almacenamiento	codigo	247	Fachada del plano de control SQLite (WAL): núcleo, ejecuciones y configuración; catálogo y
 src/ingesta/almacenamiento/trabajos.py	almacenamiento	codigo	182	Job store persistente de APScheduler 3.x sobre la SQLite interna: la misma BD del plano
-src/ingesta/catalogo/__init__.py	catalogo	codigo	172	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
+src/ingesta/catalogo/__init__.py	catalogo	codigo	174	Modelo de datos y consultas del catálogo: orígenes, campos, ejecuciones y versiones.
 src/ingesta/catalogo/_bundle_esquema.py	catalogo	codigo	365	Validación completa del esquema 1 del bundle (B15): estructura, tipos, valores
 src/ingesta/catalogo/_bundle_tipos.py	catalogo	codigo	66	Validadores escalares del esquema 1 del bundle (B15): cada campo, con su tipo exacto o
-src/ingesta/catalogo/avisos.py	catalogo	codigo	146	Núcleo persistente de avisos de fallo y recuperación (B54, INTF-catalogo-avisos): DTOs
+src/ingesta/catalogo/avisos.py	catalogo	codigo	189	Núcleo persistente de avisos de fallo y recuperación (B54, INTF-catalogo-avisos): DTOs
 src/ingesta/catalogo/bundle.py	catalogo	codigo	267	Modelo del bundle de exportación/importación de configuración (B15): tipos inmutables,
 src/ingesta/catalogo/carpetas.py	catalogo	codigo	216	Puerto de organización de orígenes en carpetas (B16, INTF-catalogo-carpetas): DTOs
 src/ingesta/catalogo/ejecuciones.py	catalogo	codigo	87	Puerto de consulta del historial de ejecuciones (B24, INTF-catalogo-ejecuciones): DTOs
-src/ingesta/catalogo/origenes.py	catalogo	codigo	404	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
+src/ingesta/catalogo/origenes.py	catalogo	codigo	429	Puerto de alta y listado de orígenes (B23, INTF-catalogo-origenes): DTOs inmutables,
 src/ingesta/catalogo/rutas.py	catalogo	codigo	117	Puerto del historial de rutas: tipos inmutables, validación del contexto y protocolo de cambio.
-src/ingesta/composicion.py	paquete	codigo	302	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
+src/ingesta/composicion.py	paquete	codigo	316	Raíz de composición de la aplicación local (B23, criterio 9; B36): la única pieza que
 src/ingesta/config/__init__.py	config	codigo	100	Configuración parametrizable (NFR6), i18n (NFR2) y credenciales cifradas (NFR5, B25).
 src/ingesta/config/i18n/__init__.py	config	codigo	56	Catálogos i18n (NFR2): español e inglés con exactamente las mismas claves. Este paquete
 src/ingesta/config/i18n/en.py	config	codigo	143	English catalog of visible texts (NFR2). Any new key must also be added to `es.py`:
@@ -53,9 +53,9 @@ src/ingesta/fuentes/tabla_html.py	fuentes	codigo	389	Conector tabla_html: descar
 src/ingesta/nucleo/__init__.py	nucleo	codigo	43	Ejecución de ingestas, programación por origen y detección de cambios por hash.
 src/ingesta/nucleo/cambios.py	nucleo	codigo	117	Detección de cambios por hash: clave canónica desde Origen.clave, hash determinista de fila
 src/ingesta/nucleo/despachador.py	nucleo	codigo	112	Despacho no bloqueante de una ingesta (B23, criterio 5): la web entrega un origen y
-src/ingesta/nucleo/ejecutor.py	nucleo	codigo	181	Ejecución de una ingesta: extrae vía una Fuente, detecta cambios por hash y publica la
+src/ingesta/nucleo/ejecutor.py	nucleo	codigo	185	Ejecución de una ingesta: extrae vía una Fuente, detecta cambios por hash y publica la
 src/ingesta/nucleo/programador.py	nucleo	codigo	351	Scheduler por origen (B22): exactamente un trabajo persistido por origen activo, con id
-src/ingesta/nucleo/trabajos.py	nucleo	codigo	121	Puerto de trabajos sobre un scheduler APScheduler 3.x real (B22; cierre B36): lo que el
+src/ingesta/nucleo/trabajos.py	nucleo	codigo	143	Puerto de trabajos sobre un scheduler APScheduler 3.x real (B22; cierre B36): lo que el
 src/ingesta/web/__init__.py	web	codigo	11	Interfaz web local (FastAPI + Jinja2): registrar y seguir orígenes.
 src/ingesta/web/app.py	web	codigo	295	Factoría de la app FastAPI (B23 criterio 9, B24, B16): recibe los puertos ya construidos
 src/ingesta/web/ayudas.py	web	codigo	67	Ayudas compartidas de las rutas web: contexto de idioma, errores legibles y URLs de
@@ -109,8 +109,8 @@ tests/integracion/test_composicion.py	pruebas	prueba	408	Composición real (B36,
 tests/integracion/test_destinos.py	pruebas	prueba	326	P13 (parte atómica de B21): destinos equivalentes, evolución de columnas, retención y volumen.
 tests/integracion/test_historial_rutas.py	pruebas	prueba	444	Historial de rutas de extracción: alta y cambio atómicos, inmutabilidad y consulta ordenada (B30).
 tests/integracion/test_json_api.py	pruebas	prueba	1053	B09 / P11 (parte del conector): el conector json_api declarativo contra la fixture
-tests/integracion/test_programador_persistente.py	pruebas	prueba	342	Integración B22 con el job store SQLite real (AlmacenTrabajosSQLite) y un scheduler
-tests/integracion/test_puerto_avisos.py	pruebas	prueba	337	RepositorioAvisos (B54) sobre SQLite real en disco, con reloj inyectado y sin red:
+tests/integracion/test_programador_persistente.py	pruebas	prueba	391	Integración B22 con el job store SQLite real (AlmacenTrabajosSQLite) y un scheduler
+tests/integracion/test_puerto_avisos.py	pruebas	prueba	539	RepositorioAvisos (B54) sobre SQLite real en disco, con reloj inyectado y sin red:
 tests/integracion/test_puerto_carpetas.py	pruebas	prueba	281	Puerto de carpetas (B16) sobre SQLite real: profundidad mayor que dos, orden
 tests/integracion/test_puerto_ejecuciones.py	pruebas	prueba	199	PuertoEjecuciones (B24) sobre Repositorio real: consulta del historial de ejecuciones
 tests/integracion/test_repositorio.py	pruebas	prueba	265	El plano de control: migraciones versionadas en WAL, entidades persistidas y destino por defecto.
@@ -122,12 +122,12 @@ tests/integracion/test_web_carpetas.py	pruebas	prueba	351	Web de carpetas (B16):
 tests/unit/test_catalogo_avisos.py	pruebas	prueba	150	Reglas puras del núcleo de avisos (B54): categorías cerradas, derivación de la
 tests/unit/test_catalogo_bundle.py	pruebas	prueba	444	Reglas puras del bundle (B15): validación completa del esquema 1 y serialización
 tests/unit/test_catalogo_carpetas.py	pruebas	prueba	212	Reglas puras del puerto de carpetas (B16): nombres y colisiones canónicas, detección de
-tests/unit/test_catalogo_origenes.py	pruebas	prueba	509	Reglas puras del puerto de orígenes (B23; salud de B53): sin SQL ni HTTP, deterministas.
+tests/unit/test_catalogo_origenes.py	pruebas	prueba	635	Reglas puras del puerto de orígenes (B23; salud de B53): sin SQL ni HTTP, deterministas.
 tests/unit/test_compatibilidad_python.py	pruebas	prueba	15	Regresión B31: los tipos de las anotaciones de abrir_destino (DestinoRegistro,
 tests/unit/test_configuracion.py	pruebas	prueba	332	P09 (NFR6): los límites de producto se leen de Configuracion y cambiar un valor cambia
 tests/unit/test_cortesia.py	pruebas	prueba	445	B50 (ronda 2): la clave de dominio de la cortesía se NORMALIZA — variantes de la
 tests/unit/test_despachador.py	pruebas	prueba	238	Despachador (B23, criterio 5): como máximo una ejecución simultánea por origen, cierre
-tests/unit/test_disparo_avisos.py	pruebas	prueba	159	La regla común de B58 (`disparar_avisos`): traduce el resultado YA persistido de una
+tests/unit/test_disparo_avisos.py	pruebas	prueba	163	La regla común de B58 (`disparar_avisos`): traduce el resultado YA persistido de una
 tests/unit/test_escaneo_secretos.py	pruebas	prueba	122	B28 (NFR5, seguridad estática): la canaria demuestra que el escaneo de secretos
 tests/unit/test_extraccion_gitleaks.py	pruebas	prueba	252	B35 (NFR5): la extracción del paquete de gitleaks falla cerrada, con limpieza
 tests/unit/test_fachada_repositorio.py	pruebas	prueba	91	La fachada Repositorio conserva su ruta de importación, constructor y superficie pública

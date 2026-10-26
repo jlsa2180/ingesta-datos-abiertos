@@ -24,10 +24,12 @@ from .cambios import detectar_cambios
 
 REGISTRO = logging.getLogger(__name__)
 
-# Categorías que una ejecución correcta cierra al recuperarse (criterio 1 de B58). `retraso`
-# no está: su disparo y su cierre dependen de la vigilancia de cadencia con una base temporal
-# correcta (B60), no del resultado de una ejecución.
-_RECUPERABLES = ("fallo", "rotura_estructural")
+# Categorías que una ejecución correcta cierra al recuperarse (criterio 1 de B58). Desde
+# B60 incluye `retraso`: una ejecución `ok_*` ES la ejecución a tiempo que renueva la
+# evidencia de cadencia, así que el episodio de retraso termina ahí mismo. La APERTURA del
+# retraso no sale de aquí: la vigila la salud (`vigilar_retrasos`), que sí ve el tiempo
+# pasar entre ejecuciones.
+_RECUPERABLES = ("fallo", "rotura_estructural", "retraso")
 
 
 class Fuente(Protocol):
@@ -152,10 +154,12 @@ def disparar_avisos(
     próxima ejecución del origen, porque la deduplicación de B54 es por transición.
 
     Con ``error`` registra ``fallo`` o ``rotura_estructural`` según ``categoria_de_fallo``
-    del detalle (``ErrorEstructura:`` al inicio); con ``ok_*`` cierra una sola vez esas
-    categorías abiertas (``registrar_recuperacion`` ya es idempotente). ``retraso`` no se
-    toca: es B60. Sin puerto o sin notificador inyectados no hay disparo (composiciones
-    mínimas y pruebas sin avisos).
+    del detalle (``ErrorEstructura:`` al inicio); con ``ok_*`` cierra una sola vez las
+    categorías abiertas, ``retraso`` incluida desde B60 (``registrar_recuperacion`` ya es
+    idempotente): la ejecución a tiempo es la recuperación del retraso. La apertura del
+    retraso no ocurre aquí — la vigila la salud (``vigilar_retrasos``, B60) — porque entre
+    ejecuciones no hay resultado que traducir. Sin puerto o sin notificador inyectados no
+    hay disparo (composiciones mínimas y pruebas sin avisos).
     """
     if puerto_avisos is None or notificador is None:
         return

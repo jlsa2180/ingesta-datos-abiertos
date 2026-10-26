@@ -53,7 +53,13 @@ from ingesta.fuentes import (
     FuenteTablaHtml,
     PoliticaReintentos,
 )
-from ingesta.nucleo import Despachador, Fuente, Programador, TrabajosApscheduler
+from ingesta.nucleo import (
+    Despachador,
+    Fuente,
+    Programador,
+    TrabajosApscheduler,
+    id_trabajo,
+)
 from ingesta.web import crear_app
 
 CLAVE_DEPENDENCIAS = "app-local"
@@ -280,7 +286,15 @@ def construir_app(ruta_bd: Path) -> FastAPI:
                 plano.pop().close()
 
     return crear_app(
-        origenes=RepositorioOrigenes(lambda: Repositorio(ruta_bd)),
+        # B60: la salud consulta la próxima ejecución SOLO por el puerto de trabajos (sin
+        # SQL nuevo) y vigila el retraso con el MISMO RepositorioAvisos y Notificador de
+        # B58, así la regla es una sola también para `retraso`.
+        origenes=RepositorioOrigenes(
+            lambda: Repositorio(ruta_bd),
+            proxima_ejecucion=lambda origen_id: trabajos.proxima_ejecucion(id_trabajo(origen_id)),
+            avisos=avisos,
+            notificador=notificador,
+        ),
         ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
         carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd)),
         despachador=despachador,

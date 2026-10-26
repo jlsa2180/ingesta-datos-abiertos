@@ -7,6 +7,7 @@
 # composición.
 
 from contextlib import suppress
+from datetime import UTC, datetime
 from typing import Protocol
 
 from apscheduler.jobstores.base import JobLookupError
@@ -26,8 +27,11 @@ class PuertoTrabajos(Protocol):
     termine; repetido es no-op, y solo después de él puede cerrarse el job store
     persistente (orden de apagado de B36). ``añadir`` crea o reemplaza; ``intervalo``
     devuelve los segundos del disparo periódico vigente o ``None`` si el trabajo no
-    existe; ``quitar`` es idempotente. La composición aporta ``TrabajosApscheduler``;
-    las pruebas un doble con reloj falso que dispara bajo demanda, sin esperas.
+    existe; ``quitar`` es idempotente. ``proxima_ejecucion`` (B60) devuelve la próxima
+    ejecución del trabajo como fecha consciente, o ``None`` si no existe o está pausado:
+    es la evidencia con la que la salud deriva el intervalo vigente, sin SQL nuevo. La
+    composición aporta ``TrabajosApscheduler``; las pruebas un doble con reloj falso que
+    dispara bajo demanda, sin esperas.
     """
 
     def start(self) -> None: ...
@@ -36,6 +40,7 @@ class PuertoTrabajos(Protocol):
     def añadir(self, id_trabajo: str, intervalo_segundos: int) -> None: ...
     def quitar(self, id_trabajo: str) -> None: ...
     def intervalo(self, id_trabajo: str) -> int | None: ...
+    def proxima_ejecucion(self, id_trabajo: str) -> datetime | None: ...
     def ids(self) -> set[str]: ...
 
 
@@ -116,6 +121,23 @@ class TrabajosApscheduler:
                 f"El trabajo {id_trabajo!r} no es de intervalo: {type(job.trigger).__name__}"
             )
         return int(job.trigger.interval_length)
+
+    def proxima_ejecucion(self, id_trabajo: str) -> datetime | None:
+        """La próxima ejecución del trabajo como fecha consciente (B60), o ``None``.
+
+        Sale de ``Job.next_run_time`` — el job store ya lo respalda en
+        ``job_programado.proxima_ejecucion`` (migración 3), así que aquí no hay SQL
+        nuevo — y se normaliza consciente para que la salud pueda restarle el reloj sin
+        adivinar zonas: ``None`` si el trabajo no existe o está pausado (sin próxima
+        ejecución acreditada no hay intervalo vigente que derivar).
+        """
+        job = self._scheduler.get_job(id_trabajo)
+        if job is None or job.next_run_time is None:
+            return None
+        proxima = job.next_run_time
+        if proxima.tzinfo is None:  # defensiva: APScheduler 3.x trabaja consciente
+            proxima = proxima.replace(tzinfo=UTC)
+        return proxima
 
     def ids(self) -> set[str]:
         return {job.id for job in self._scheduler.get_jobs()}
