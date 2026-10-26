@@ -148,6 +148,13 @@ Veredicto: VISTO BUENO
 
 <!-- Diario breve con fecha: qué avancé · qué bloquea · qué sigue. -->
 
+- 2026-10-26 · Decisión del PO: la carrera Despachador/programado del hallazgo 3 de la
+  ronda 1 es un límite aceptado de F02 por falta de holgura de calendario. La ventana es
+  muy estrecha y solo aparece si dos ejecuciones del mismo origen cierran casi a la vez y
+  el disparo de la `error` corre después que el de la `ok`; puede quedar un aviso abierto
+  que se corrige solo en la siguiente `ok`. B62 la corregirá en F03, fuera de la cadena de
+  F02 y sin bloquear B61 ni B55.
+
 - 2026-10-14 · Creada por decisión del PO al aceptar el corte de B54. Depende de B54 y
   permanece en Backlog; pasará a Listo cuando B54 esté Hecha.
 - 2026-10-14 · B54 ya está Hecha y fusionada; brief contrastado con firmas, disparos,
