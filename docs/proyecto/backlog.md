@@ -53,7 +53,7 @@
 | [B53](tarjetas/B53-monitor-persistente-de-salud-de-origenes.md) | Monitor persistente de salud de orígenes | funcionalidad | F02 | CE2, NFR7, R1, R8 | — | GLM 5.3 Flash | 2026-10-03 | 2026-10-13 | 2026-10-13 | ✓ |
 | [B57](tarjetas/B57-presentacion-segura-de-la-salud-de-origenes.md) | Presentación segura de la salud de orígenes | funcionalidad | F02 | CE2, NFR2, NFR7, R1, R8 | P17, P10 | GLM 5.3 Flash | 2026-10-13 | 2026-10-13 | 2026-10-14 | ✓ |
 | [B54](tarjetas/B54-alertas-de-fallo-y-recuperacion-sin-revisar-logs.md) | Núcleo persistente de avisos de fallo y recuperación | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P08 | GLM 5.3 | 2026-10-03 | 2026-10-14 | 2026-10-14 | ✓ |
-| [B58](tarjetas/B58-disparo-y-presentacion-de-avisos.md) | Disparo robusto de avisos | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P18, P08 | GLM 5.3 | 2026-10-14 | 2026-10-14 | 2026-10-14 | ✓ |
+| [B58](tarjetas/B58-disparo-y-presentacion-de-avisos.md) | Disparo robusto de avisos | funcionalidad | F02 | CE2, NFR5, R1 | P08 | GLM 5.3 | 2026-10-14 | 2026-10-14 | 2026-10-14 | ✓ |
 
 ## Histórico
 
