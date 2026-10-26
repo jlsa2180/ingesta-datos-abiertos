@@ -73,3 +73,9 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
 
 - 2026-10-14 · Creada por decisión del PO al aceptar el corte de B58. Depende de B58 y B60,
   conserva la presentación segura y P18 completo, y queda en Backlog con prioridad 67.
+- 2026-10-26 · Observaciones trasladadas de la ronda 1 de B58, sin cambiar los criterios:
+  `NotificadorSilencioso` marca el aviso como `entregado` sin producir salida alguna, por
+  lo que la web NO puede presentar `estado_entrega` como «visto por el usuario». Además,
+  los hallazgos 1 y 2 detectaron combinaciones parametrizadas que podían pasar en vacío
+  porque el hilo o el doble absorbían la excepción o el método roto no era alcanzado;
+  B61/P18 debe afirmar explícitamente que cada método que se rompe fue invocado.

@@ -11,9 +11,11 @@
 
 —
 
-## Listo (0/5)
+## Listo (1/5)
 
-—
+| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [B60](tarjetas/B60-base-temporal-correcta-del-retraso.md) | Base temporal correcta del retraso | funcionalidad | F02 | CE2, NFR7, R8 | — | — | 2026-10-14 | — | — |  |
 
 ## Backlog (21)
 
@@ -36,9 +38,9 @@
 | [B44](tarjetas/B44-detalle-de-origen-ficha-campos-mapeados-y-acciones.md) | Detalle de origen: ficha, campos mapeados y acciones | funcionalidad | F04 | O2, NFR7, NFR2 | P05, P10 | — | 2026-09-29 | — | — |  |
 | [B45](tarjetas/B45-pantalla-de-configuracion-limites-idioma-y-traslad.md) | Pantalla de configuracion: limites, idioma y traslado de origenes | funcionalidad | F04 | NFR6, NFR2, O2 | P09, P05 | — | 2026-09-29 | — | — |  |
 | [B34](tarjetas/B34-validar-ce3-con-persona-no-tecnica-en-quince-minut.md) | Validar CE3 con persona no técnica en quince minutos | funcionalidad | F04 | CE3, O2 | P03 | — | 2026-09-27 | — | — |  |
-| [B60](tarjetas/B60-base-temporal-correcta-del-retraso.md) | Base temporal correcta del retraso | funcionalidad | F02 | CE2, NFR7, R8 | P18 | — | 2026-10-14 | — | — |  |
 | [B61](tarjetas/B61-seccion-web-de-avisos-y-p18.md) | Sección web de avisos y P18 | funcionalidad | F02 | CE2, NFR2, NFR5, NFR7, R1, R8 | P18, P08, P10 | — | 2026-10-14 | — | — |  |
 | [B55](tarjetas/B55-aceptar-f02-con-diez-fuentes-y-un-cambio-posterior.md) | Aceptar F02 con diez fuentes y un cambio posterior real | funcionalidad | F02 | CE2, R1, R2, R8 | P19, P11, P18 | — | 2026-10-03 | — | — |  |
+| [B62](tarjetas/B62-ordenar-transiciones-concurrentes-de-avisos.md) | Ordenar transiciones concurrentes de avisos | tecnica | F03 | — | — | — | 2026-10-26 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
 ## Hecho (9)
@@ -53,7 +55,7 @@
 | [B53](tarjetas/B53-monitor-persistente-de-salud-de-origenes.md) | Monitor persistente de salud de orígenes | funcionalidad | F02 | CE2, NFR7, R1, R8 | — | GLM 5.3 Flash | 2026-10-03 | 2026-10-13 | 2026-10-13 | ✓ |
 | [B57](tarjetas/B57-presentacion-segura-de-la-salud-de-origenes.md) | Presentación segura de la salud de orígenes | funcionalidad | F02 | CE2, NFR2, NFR7, R1, R8 | P17, P10 | GLM 5.3 Flash | 2026-10-13 | 2026-10-13 | 2026-10-14 | ✓ |
 | [B54](tarjetas/B54-alertas-de-fallo-y-recuperacion-sin-revisar-logs.md) | Núcleo persistente de avisos de fallo y recuperación | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P08 | GLM 5.3 | 2026-10-03 | 2026-10-14 | 2026-10-14 | ✓ |
-| [B58](tarjetas/B58-disparo-y-presentacion-de-avisos.md) | Disparo robusto de avisos | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P18, P08 | GLM 5.3 | 2026-10-14 | 2026-10-14 | 2026-10-14 | ✓ |
+| [B58](tarjetas/B58-disparo-y-presentacion-de-avisos.md) | Disparo robusto de avisos | funcionalidad | F02 | CE2, NFR5, R1 | P08 | GLM 5.3 | 2026-10-14 | 2026-10-14 | 2026-10-14 | ✓ |
 
 ## Histórico
 

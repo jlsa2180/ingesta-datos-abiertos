@@ -139,16 +139,16 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 
 - ID: API-nucleo-disparar-avisos
 - RUTA: src/ingesta/nucleo/ejecutor.py:138
-- ESTADO: produccion
+- ESTADO: experimental
 - FIRMA: `disparar_avisos(resumen, puerto_avisos, notificador) -> None`
 - PROPOSITO: la regla común de B58 — traducir a transiciones del `PuertoAvisos` de B54 (INTF-catalogo-avisos) el resultado YA fijado y persistido por `ejecutar_ingesta`: con `error` registra `fallo` o `rotura_estructural` según `categoria_de_fallo(detalle_error)`; con `ok_*` cierra una sola vez las categorías abiertas de fallo (`retraso` es B60); después entrega los pendientes con `entregar_pendientes`.
 - ENTRADAS / SALIDAS: el `ResumenIngesta` de una ejecución cerrada, el `PuertoAvisos` y su `Notificador` inyectados (la composición pasa `RepositorioAvisos` y el `NotificadorSilencioso` de F02); sin retorno.
 - PRECONDICIONES: la ejecución del resumen ya está cerrada y persistida; se invoca DESPUÉS de `ejecutar_ingesta` y fuera del camino que decide el resultado (criterio 2 de B58). Sin puerto o sin notificador (None) es un no-op para composiciones mínimas y pruebas.
 - ERRORES: NUNCA lanza: cualquier fallo del `PuertoAvisos` —SQLite bloqueada al consultar pendientes o registrar el intento incluido— queda en el log sin alterar el resultado cerrado, sin segundo cierre y sin escapar como fallo de la ingesta.
 - EFECTOS: transiciones de avisos en el plano de control (por el puerto, con sus conexiones propias); ninguna escritura sobre la `Ejecucion` ni su repositorio.
-- CONCURRENCIA: monousuario; la llaman el hilo del `Despachador` y el del trabajo programado, cada uno con su resumen local.
+- CONCURRENCIA: el hilo del `Despachador` y el executor del scheduler pueden llamarla a la vez, incluso para el mismo origen; cada llamada parte de su resumen local y B60 debe impedir que una transición obsoleta prevalezca sobre la última ejecución completada persistida.
 - USADO-POR: nucleo/despachador (disparo manual) y nucleo/programador `ejecutar_ingesta_programada` (disparo programado) — la regla no se duplica entre caminos.
-- PROBADO-POR: tests/unit/test_disparo_avisos.py (regla y aislamiento por método), tests/unit/test_despachador.py y tests/unit/test_programador.py (ambos disparos con `RepositorioAvisos` real y SQLite bloqueada inyectada), tests/integracion/test_composicion.py (ensamblado real)
+- PROBADO-POR: tests/unit/test_disparo_avisos.py (regla y aislamiento por método), tests/unit/test_despachador.py (doble de `PuertoAvisos` con fallos inyectados), tests/unit/test_programador.py (`RepositorioAvisos` real con SQLite bloqueada inyectada), tests/integracion/test_composicion.py (ensamblado real)
 - CONTRATOS: CONTRACT-error-estructura (vía `categoria_de_fallo`), CONTRACT-sin-texto-claro-ni-telemetria (el detalle ya saneado lo persiste B54)
 - COMPATIBILIDAD: la firma crecerá añadiendo parámetros opcionales, nunca quitando los actuales.
 - NO-DEBE: disparar `retraso` (B60); escribir la `Ejecucion`; llamar a `entregar_pendientes` con un fallo del puerto sin registrar; correr dentro del `try` que decide `ok_*`/`error`.
