@@ -1,6 +1,6 @@
 # B60 — Base temporal correcta del retraso
 
-ESTADO: En revisión
+ESTADO: En curso
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 66
@@ -32,15 +32,16 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Corregir la base temporal del retraso y generar sus transiciones de aviso desde la vigilancia de cadencia, sin falsos retrasos tras programar o reactivar.
-- **Contexto:** depende de B54 y B58. Recoge el criterio 4 y la parte temporal del criterio 6 del B58 original. SUB-nucleo §CHANGE-MAP de programación y disparo de avisos; SUB-catalogo §salud; API-nucleo-programador, API-nucleo-disparar-avisos, INTF-nucleo-trabajos, INTF-catalogo-avisos y CONTRACT-programacion-persistente. Hoy `calcular_salud(...)` recibe `creado_en` y la última ejecución completada, y toma como `referencia` el `iniciada` de esta o `creado_en`; `RepositorioOrigenes.salud()` aporta esos datos desde SQLite. Sin embargo, `Programador.programar()` —también usado por `reactivar()`— crea o reemplaza el trabajo desde el instante actual. `PuertoTrabajos` solo expone `intervalo(id)` e `ids()`; `TrabajosApscheduler` puede exponer `scheduler.get_job(id).next_run_time`, cuyo job store ya lo respalda en `job_programado.proxima_ejecucion`, sin SQL nuevo. La vigilancia debe usar esa evidencia para que una programación efectiva reciente, una reactivación tras pausa larga o una activación tardía no hereden una referencia anterior al intervalo vigente. El hallazgo 3 de B58 sobre disparos concurrentes por resultado queda como límite aceptado de F02 y se difiere a B62.
-- **Ficheros:** `src/ingesta/nucleo/{programador,trabajos}.py`; `src/ingesta/catalogo/origenes.py`; `src/ingesta/almacenamiento/trabajos.py` solo mediante su puerto; `src/ingesta/composicion.py`; `tests/unit/test_{catalogo_origenes,programador}.py`; `tests/integracion/test_{programador_persistente,composicion,puerto_avisos}.py` y atlas de núcleo, catálogo, almacenamiento e interfaces/contratos afectados.
+- **Contexto:** depende de B54 y B58. Recoge el criterio 4 y la parte temporal del criterio 6 del B58 original. SUB-nucleo §CHANGE-MAP de programación y disparo de avisos; SUB-catalogo §salud; API-nucleo-programador, API-nucleo-disparar-avisos, INTF-nucleo-trabajos, INTF-catalogo-avisos y CONTRACT-programacion-persistente. B53 toma como base la última ejecución completada o, si no existe, la creación del origen. La ronda 1 demostró que derivar el intervalo vigente de `Job.next_run_time` introduce una regresión: APScheduler avanza ese valor en cada disparo aunque este no produzca una ejecución completada y hace inalcanzable `retrasado` con el scheduler real. Por decisión del PO, la evidencia estable será el inicio de la programación vigente: el `IntervalTrigger` persistido conserva `start_date` (primera ejecución = instante de programación + intervalo), lo renueva cada `programar()`/`reactivar()` mediante `replace_existing` y lo conserva al reiniciar. `PuertoTrabajos` lo expone por id, por ejemplo derivándolo como `start_date - intervalo`, sin SQL nuevo ni migración. La vigilancia usa la evidencia más reciente entre ese inicio y la última ejecución completada, de modo que no hereda una referencia anterior al intervalo vigente y sí detecta disparos que no completan una ejecución. El hallazgo 3 de B58 sobre disparos concurrentes por resultado queda como límite aceptado de F02 y se difiere a B62.
+- **Ficheros:** `src/ingesta/nucleo/{programador,trabajos}.py`; `src/ingesta/catalogo/origenes.py`; `src/ingesta/almacenamiento/puerto_origenes.py` solo como consumidor del puerto, sin SQL nuevo; `src/ingesta/composicion.py`; `tests/unit/test_{catalogo_origenes,programador}.py`; `tests/integracion/test_{programador_persistente,composicion,puerto_avisos}.py` y atlas de núcleo, catálogo e interfaces/contratos afectados.
 - **Criterios de aceptación:**
-  1. `PuertoTrabajos` gana `proxima_ejecucion(id_trabajo) -> datetime | None`; `TrabajosApscheduler` devuelve el `Job.next_run_time` obtenido con `scheduler.get_job(id)`, normalizado como fecha consciente, y `None` si no existe o está pausado. No consulta SQL: la persistencia continúa siendo `job_programado.proxima_ejecucion`. Dobles e integración cubren trabajo ausente, activo y reinicio con SQLite real.
-  2. `calcular_salud` recibe explícitamente la próxima ejecución esperada y mantiene su reloj inyectable. Para un origen activo, su `referencia` es la evidencia más reciente entre la última ejecución completada y el inicio del intervalo vigente derivado como `proxima_ejecucion - cadencia`; nunca retrocede hasta `creado_en` si el trabajo acredita una programación posterior. Una reactivación tras una pausa superior a `cadencia + umbral` y la activación tardía de un origen creado en pausa permanecen `nunca_ejecutado` —no `retrasado`— hasta que venza la nueva ejecución esperada más el umbral. Fechas ausentes o incompatibles no producen una comparación ingenua ni ocultan un error de contrato.
-  3. `RepositorioOrigenes.salud()` obtiene la próxima ejecución exclusivamente por `PuertoTrabajos`, la entrega a `calcular_salud` y conserva el comportamiento de orígenes pausados o sin trabajo reconciliable. Reiniciar sin reemplazar el trabajo conserva `proxima_ejecucion`, `referencia`, `retraso_segundos` y `estado` para el mismo instante de reloj. No se añade migración; si la evidencia no basta respetando los puertos, el Desarrollador se detiene y consulta al PO antes de ampliar el diseño.
-  4. La vigilancia real de salud abre un único aviso `retraso` al cruzar el umbral, lo deduplica mientras persiste el episodio y lo cierra una sola vez cuando el estado vigente deja de ser `retrasado` (incluidas ejecución a tiempo, reprogramación y pausa). Usa el mismo `PuertoAvisos` y `Notificador` ensamblados por B58; transición, entrega y cualquier fallo del puerto quedan fuera del cálculo de salud y no impiden devolverlo. Pruebas con reloj controlado cubren cruce, repetición, recuperación, pausa, reactivación tardía y reinicio; B61 incorpora el recorrido a P18.
+  1. `PuertoTrabajos` gana `inicio_programacion(id_trabajo) -> datetime | None`; `TrabajosApscheduler` consulta el trabajo por id y devuelve el inicio de la programación vigente como fecha consciente, derivado del `IntervalTrigger` persistido (por ejemplo, `start_date - intervalo`). Devuelve `None` si el trabajo no existe o no tiene un trigger de intervalo; la pausa no inventa ni adelanta la referencia y la salud conserva su estado `pausado`. No consulta SQL ni añade migración. El doble `TrabajosFalsos` cumple el puerto nuevo y las pruebas cubren trabajo ausente, activo, pausado/sin trigger de intervalo y reinicio con SQLite real.
+  2. `calcular_salud` recibe explícitamente el inicio de la programación vigente y mantiene su reloj inyectable. Para un origen activo, su `referencia` nunca es anterior ni a ese inicio ni a la última ejecución completada según B53: usa la evidencia más reciente de ambas y solo cae a `creado_en` cuando no dispone de ninguna. Una reactivación tras una pausa superior a `cadencia + umbral` y la activación tardía de un origen creado en pausa permanecen `nunca_ejecutado` —no `retrasado`— hasta que transcurren la nueva cadencia y el umbral; reiniciar sin reemplazar el trabajo conserva el inicio, la `referencia`, `retraso_segundos` y el `estado`. Fechas incompatibles no producen una comparación ingenua ni ocultan un error de contrato.
+  3. Una prueba de integración con `TrabajosApscheduler` real —o controlando su reloj y procesamiento de trabajos— demuestra que, tras un disparo que no produce una ejecución completada, el inicio de la programación no avanza y el origen sí acaba en `retrasado` al superar `cadencia + umbral`. La misma integración acredita que reemplazar mediante `programar()`/`reactivar()` renueva el inicio y que reiniciar lo conserva.
+  4. `RepositorioOrigenes.salud()` obtiene el inicio de programación exclusivamente por `PuertoTrabajos` y lo entrega a `calcular_salud`. Conserva el comportamiento de orígenes pausados o sin trabajo reconciliable. Si la consulta al puerto falla, registra el error y degrada a «sin inicio de programación», usando la base de B53, sin tumbar la salud ni la vista de orígenes. Si la evidencia del trigger no basta respetando los puertos, el Desarrollador se detiene y consulta al PO antes de ampliar el diseño.
+  5. La vigilancia real de salud abre un único aviso `retraso` al cruzar el umbral, lo deduplica mientras persiste el episodio y lo cierra una sola vez cuando el estado vigente deja de ser `retrasado` (incluidas ejecución a tiempo, reprogramación y pausa). Usa el mismo `PuertoAvisos` y `Notificador` ensamblados por B58; transición, entrega y cualquier fallo del puerto quedan fuera del cálculo de salud y no impiden devolverlo. Pruebas con reloj controlado cubren cruce, repetición, recuperación, pausa, reactivación tardía y reinicio; B61 incorpora el recorrido a P18.
 - **No-objetivos:** no ordenar las transiciones de `fallo`, `rotura_estructural` y `retraso` por la última ejecución persistida ni resolver la carrera Despachador/programado de B58 (B62); no crear la sección web ni completar P18 (B61); no cambiar el resultado ni el aislamiento de fallos de la ingesta de B58; no serializar manual y programado ni añadir un cerrojo global; no añadir SQL fuera de almacenamiento, migración, canal externo, dependencia, reaviso, purga o silenciamiento; no cambiar cadencias o umbrales de `Configuracion`.
-- **Cómo probar:** reloj controlado sobre programación, activación tardía, reactivación y salud; integración de `TrabajosApscheduler` con persistencia y reinicio; transiciones deduplicadas y recuperación de `retraso`; `uv run pytest tests/unit/test_catalogo_origenes.py tests/unit/test_programador.py tests/integracion/test_programador_persistente.py tests/integracion/test_composicion.py tests/integracion/test_puerto_avisos.py`; `make verificar test`. La parte temporal y las transiciones de `retraso` quedan incorporadas a P18 en B61.
+- **Cómo probar:** reloj controlado sobre programación, activación tardía, reactivación y salud; integración de `TrabajosApscheduler` real que compruebe renovación y persistencia del inicio y que un disparo sin ejecución completada termina en `retrasado` tras `cadencia + umbral`; ramas de trabajo ausente, pausado/sin trigger de intervalo, doble conforme al puerto y fallo de la consulta degradado con log sin tumbar la vista; transiciones deduplicadas y recuperación de `retraso`; `uv run pytest tests/unit/test_catalogo_origenes.py tests/unit/test_programador.py tests/integracion/test_programador_persistente.py tests/integracion/test_composicion.py tests/integracion/test_puerto_avisos.py tests/integracion/test_web.py`; `make verificar test`. La parte temporal y las transiciones de `retraso` quedan incorporadas a P18 en B61.
 
 ## Revisión
 
@@ -135,9 +136,9 @@ Veredicto: CAMBIOS
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: el retraso de un origen activo se mide desde la evidencia más reciente entre
-  la última ejecución completada y el intervalo vigente del trabajo programado
-  (próxima ejecución − cadencia): reactivar tras una pausa larga o activar tarde un
+- Corregido: el retraso de un origen activo se mide desde la evidencia más reciente entre
+  la última ejecución completada y el inicio de la programación vigente del trabajo:
+  reactivar tras una pausa larga o activar tarde un
   origen creado en pausa ya no aparece retrasado hasta que vence la nueva ejecución
   esperada más el umbral (cerraba el hallazgo 1 de B53), y el reinicio sin cambiar el
   trabajo conserva la referencia.
@@ -145,13 +146,11 @@ Veredicto: CAMBIOS
   dura el episodio y se cierra una sola vez al dejar de estar retrasado (ejecución a
   tiempo, reprogramación o pausa), por el mismo canal persistente de F02.
 - Impacto en comportamiento: una ejecución correcta ahora cierra también el episodio de
-  `retraso` abierto (antes `retraso` no se disparaba en absoluto); la salud consulta la
-  próxima ejecución solo por el puerto de trabajos, sin migración ni SQL nuevos.
+  `retraso` abierto (antes `retraso` no se disparaba en absoluto); la salud consulta el
+  inicio de la programación solo por el puerto de trabajos, sin migración ni SQL nuevos.
 - Atlas actualizado: subsistemas/nucleo.md · subsistemas/catalogo.md ·
   subsistemas/almacenamiento.md · INTERFACES API-nucleo-disparar-avisos,
-  INTF-nucleo-trabajos, INTF-catalogo-avisos, INTF-catalogo-origenes · generado:
-  pendiente de `make atlas` (sandbox de la sesión bloqueó `make`; lo regenera el
-  Asistente del PO).
+  INTF-nucleo-trabajos, INTF-catalogo-avisos, INTF-catalogo-origenes · generado actualizado.
 
 ## Notas
 
@@ -188,3 +187,15 @@ Veredicto: CAMBIOS
   revisado a mano —sin líneas >100 en lo nuevo—). La prueba de B58
   «ok nunca cierra retraso» se actualizó conforme a su propio comentario («retraso es
   B60»). Pendiente: `make atlas` (generado), tablero, commit/push.
+- 2026-10-26 · Decisión del PO tras CAMBIOS en ronda 1: sustituir `next_run_time` por el
+  inicio estable de la programación vigente expuesto por `PuertoTrabajos`, sin SQL ni
+  migración, y acreditar con APScheduler real que un disparo sin ejecución completada
+  acaba retrasado. También se exige cubrir el doble, la rama pausada/sin trigger y la
+  degradación con log ante fallo del puerto. La tarjeta vuelve a En curso para ronda 2.
+- 2026-10-26 · Límite operativo aceptado de F02 (hallazgo 4): la vigilancia solo corre al
+  pedir `salud()`, por lo que el aviso `retraso` se abre al mirar el panel. Nota trasladada
+  a B61 para que su recorrido web y P18 hagan visible esta semántica.
+- 2026-10-26 · Límite de concurrencia aceptado de F02 (hallazgo 5): la instantánea puede
+  quedar obsoleta entre `salud()` y `vigilar_retrasos`, y reabrir temporalmente un aviso
+  recién cerrado hasta la siguiente consulta. Nota trasladada a B62 para ordenar allí
+  estas transiciones.
