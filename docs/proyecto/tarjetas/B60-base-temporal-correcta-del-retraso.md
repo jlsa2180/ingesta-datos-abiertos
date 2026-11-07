@@ -1,6 +1,6 @@
 # B60 — Base temporal correcta del retraso
 
-ESTADO: En curso
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 66
@@ -199,3 +199,13 @@ Veredicto: CAMBIOS
   quedar obsoleta entre `salud()` y `vigilar_retrasos`, y reabrir temporalmente un aviso
   recién cerrado hasta la siguiente consulta. Nota trasladada a B62 para ordenar allí
   estas transiciones.
+- 2026-10-27 · Ronda 2 (GLM 5.3): sustituido `proxima_ejecucion` por
+  `inicio_programacion` en puerto, `calcular_salud`, `RepositorioOrigenes.salud()` y
+  composición; degradación con log si falla el puerto; prueba de integración con
+  `TrabajosApscheduler` real (un disparo sin ejecución completada no mueve el inicio y
+  acaba `retrasado`). La sesión del Desarrollador se cortó por límite de uso de Z.AI
+  (429) antes de cerrar la tarjeta.
+- 2026-11-07 · Remate por el Asistente del PO (no es trabajo de GLM): arreglado un import
+  sin usar (`UTC`) en `tests/unit/test_programador.py`, `ruff format`, atlas corregido a
+  mano en INTERFACES y fichas de catálogo, núcleo y almacenamiento, `make atlas`, tarjeta
+  a En revisión. El Validador debe revisar el diff completo contra los 5 criterios.

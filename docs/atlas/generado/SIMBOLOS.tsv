@@ -177,7 +177,7 @@ RepositorioAvisos	clase	src/ingesta/almacenamiento/puerto_avisos.py	27	almacenam
 RepositorioBundle	clase	src/ingesta/almacenamiento/puerto_bundle.py	47	almacenamiento
 RepositorioCarpetas	clase	src/ingesta/almacenamiento/puerto_carpetas.py	41	almacenamiento
 RepositorioEjecuciones	clase	src/ingesta/almacenamiento/puerto_ejecuciones.py	17	almacenamiento
-RepositorioOrigenes	clase	src/ingesta/almacenamiento/puerto_origenes.py	34	almacenamiento
+RepositorioOrigenes	clase	src/ingesta/almacenamiento/puerto_origenes.py	37	almacenamiento
 resolver_idioma	funcion	src/ingesta/config/i18n/__init__.py	37	config
 ResumenEliminacion	clase	src/ingesta/catalogo/carpetas.py	61	catalogo
 ResumenImportacion	clase	src/ingesta/catalogo/bundle.py	161	catalogo

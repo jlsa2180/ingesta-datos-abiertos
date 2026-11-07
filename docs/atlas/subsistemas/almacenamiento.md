@@ -38,7 +38,7 @@ Detalle completo: `awk -F '\t' '$2=="almacenamiento"' docs/atlas/generado/ARCHIV
 | Carpetas del plano de control (privado, B16) | `_carpetas.py` (mixin `MixinCarpetas`: `crear_carpeta`, `carpeta`, `carpetas`) |
 | Versiones y estado de filas (privado) | `_versiones.py` (alta, consulta y compensación de `VersionDatos`/`EstadoFila`) |
 | Job store del scheduler (B22) | `trabajos.py` (`AlmacenTrabajosSQLite`: trabajos persistidos de APScheduler en la tabla `job_programado`) |
-| Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`; desde B53, también `salud()`, que desde B60 recibe la próxima ejecución por el callable del `PuertoTrabajos` y dispara la vigilancia de retrasos) |
+| Puerto de alta/listado de orígenes (B23) | `puerto_origenes.py` (`RepositorioOrigenes`: implementa `catalogo.PuertoOrigenes` sobre `Repositorio`; desde B53, también `salud()`, que desde B60 recibe el inicio de programación por el callable del `PuertoTrabajos` y dispara la vigilancia de retrasos) |
 | Puerto de consulta de ejecuciones (B24) | `puerto_ejecuciones.py` (`RepositorioEjecuciones`: implementa `catalogo.PuertoEjecuciones` sobre `Repositorio`) |
 | Puerto de carpetas (B16) | `puerto_carpetas.py` (`RepositorioCarpetas`: implementa `catalogo.PuertoCarpetas` sobre `Repositorio`) |
 | Puerto del bundle (B15) | `puerto_bundle.py` (`RepositorioBundle`: implementa `catalogo.PuertoBundle`) + `_bundle_plan.py` (privado: el plan de importación que comparten la vista previa y la importación) |
@@ -168,7 +168,7 @@ importan fuera del subsistema.
   (sin la clave, `ErrorConfiguracion` que la nombra; NFR6: nada en duro). El reloj es
   el del `Repositorio` de la llamada (`repo.ahora()`, inyectable en pruebas): el
   `SaludOrigen` se reproduce tras cerrar y reabrir la aplicación. Desde B60 (criterios
-  3-4): la próxima ejecución llega SOLO por el callable inyectado del `PuertoTrabajos`
+  3-4): el inicio de programación llega SOLO por el callable inyectado del `PuertoTrabajos`
   (la composición lo cablea con `id_trabajo`; aquí no hay SQL nuevo ni el prefijo del
   trabajo duplicado) y, cerrada la conexión del cálculo, `vigilar_retrasos` traduce la
   salud a transiciones de `retraso` con los mismos `PuertoAvisos`/`Notificador` de

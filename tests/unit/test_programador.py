@@ -6,7 +6,7 @@
 
 import logging
 import sqlite3
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -35,7 +35,8 @@ class FuenteDeFilas:
 
 
 class TrabajosFalsos:
-    """Doble de ``PuertoTrabajos``: altas en memoria con próxima ejecución del reloj falso.
+    """Doble de ``PuertoTrabajos``: altas en memoria con inicio de programación del reloj
+    falso (el instante del alta, como ``start_date - intervalo`` del trigger real).
 
     ``disparar`` simula un vencimiento (una llamada, una ejecución; la política de coalescencia
     se comprueba sobre el trabajo real, no aquí) y traga la excepción como hace
@@ -45,7 +46,7 @@ class TrabajosFalsos:
     def __init__(self, reloj) -> None:
         self.reloj = reloj
         self.intervalos: dict[str, int] = {}
-        self.proximas: dict[str, object] = {}
+        self.inicios: dict[str, object] = {}
         self.fallar_al_añadir: set[str] = set()
         self.iniciado = False
         self.reanudado = False
@@ -63,14 +64,18 @@ class TrabajosFalsos:
         if id_trabajo in self.fallar_al_añadir:
             raise RuntimeError(f"job store caído para {id_trabajo}")
         self.intervalos[id_trabajo] = intervalo_segundos
-        self.proximas[id_trabajo] = self.reloj.ahora()  # «ahora + intervalo», fecha fija
+        self.inicios[id_trabajo] = self.reloj.ahora()  # el reemplazo renueva el inicio
 
     def quitar(self, id_trabajo: str) -> None:
         self.intervalos.pop(id_trabajo, None)
-        self.proximas.pop(id_trabajo, None)
+        self.inicios.pop(id_trabajo, None)
 
     def intervalo(self, id_trabajo: str) -> int | None:
         return self.intervalos.get(id_trabajo)
+
+    def inicio_programacion(self, id_trabajo: str) -> datetime | None:
+        # ausente o retirado (pausa del programador): sin inicio acreditado
+        return self.inicios.get(id_trabajo)
 
     def ids(self) -> set[str]:
         return set(self.intervalos)
@@ -151,13 +156,13 @@ def test_sincronizar_crea_un_trabajo_por_activo_y_deja_al_inactivo_fuera(
 def test_segunda_pasada_no_toca_los_trabajos_sin_cambio(repo, fabrica_repo, trabajos):
     origen = crear_activo(repo, "a")
     programador(repo, fabrica_repo, trabajos).sincronizar()
-    proxima_antes = trabajos.proximas[id_trabajo(origen.id)]
+    inicio_antes = trabajos.inicios[id_trabajo(origen.id)]
 
     resumen = programador(repo, fabrica_repo, trabajos).sincronizar()
 
     assert resumen.altas == resumen.reprogramadas == resumen.retiradas == ()
-    # conserva la próxima ejecución: la definición no cambió, no se reprograma
-    assert trabajos.proximas[id_trabajo(origen.id)] == proxima_antes
+    # conserva el inicio de la programación: la definición no cambió, no se reprograma
+    assert trabajos.inicios[id_trabajo(origen.id)] == inicio_antes
     assert len(trabajos.ids()) == 1  # sin duplicados
 
 
@@ -175,6 +180,31 @@ def test_pausar_y_reactivar_mueven_el_trabajo_de_forma_idempotente(repo, fabrica
     restaurado = gestor.reactivar(origen.id)
     assert restaurado.programacion_activa is True
     assert trabajos.intervalo(id_trabajo(origen.id)) == 600
+
+
+def test_el_doble_del_puerto_acredita_el_inicio_de_programacion(
+    repo, fabrica_repo, trabajos, reloj
+):
+    """B60, criterio 1 con el doble conforme al puerto nuevo: ausente no acredita nada,
+    el alta fija el inicio en el instante del reloj, el disparo no lo mueve y reactivar
+    tras una pausa lo renueva (la pausa del programador retira el trabajo)."""
+    origen = crear_activo(repo, "a")
+    gestor = programador(repo, fabrica_repo, trabajos)
+    assert trabajos.inicio_programacion(id_trabajo(origen.id)) is None  # trabajo ausente
+
+    gestor.iniciar()
+    alta = reloj.momento
+    assert trabajos.inicio_programacion(id_trabajo(origen.id)) == alta
+
+    reloj.avanzar(timedelta(seconds=600))
+    trabajos.disparar(id_trabajo(origen.id))
+    assert trabajos.inicio_programacion(id_trabajo(origen.id)) == alta  # el disparo no lo mueve
+
+    gestor.pausar(origen.id)
+    assert trabajos.inicio_programacion(id_trabajo(origen.id)) is None  # retirado
+    reloj.avanzar(timedelta(days=30))
+    gestor.reactivar(origen.id)
+    assert trabajos.inicio_programacion(id_trabajo(origen.id)) == reloj.momento  # renovado
 
 
 def test_huerfanos_y_frecuencias_distintas_se_reconcilian(repo, fabrica_repo, trabajos):

@@ -6,6 +6,7 @@
 # atiende una petición ASGI (uvicorn o `TestClient`) no tiene por qué ser el que montó la
 # composición. Es el mismo patrón que ya usa el despachador (nucleo/despachador.py).
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 
@@ -30,6 +31,8 @@ from .identificadores import normalizar_identificador
 from .modelos import ErrorNombreColisiona, OrigenRegistro
 from .repositorio import Repositorio
 
+REGISTRO = logging.getLogger(__name__)
+
 
 class RepositorioOrigenes:
     """Adaptación de `Repositorio` al `PuertoOrigenes` que consume `web` (criterio 4 de B23).
@@ -42,22 +45,22 @@ class RepositorioOrigenes:
     Los rechazos del formulario salen como `ErrorAltaOrigen` con código estable de i18n
     (criterio 8 de B23): aquí no se compone ningún texto visible.
 
-    Desde B60, ``salud()`` puede vigilar la cadencia: ``proxima_ejecucion`` es el callable
-    del ``PuertoTrabajos`` (la composición lo cablea con ``id_trabajo``; aquí no se
-    consulta SQL nuevo) y ``avisos``/``notificador`` son los mismos de B58. Sin ellos,
-    el cálculo funciona igual (composiciones mínimas y pruebas).
+    Desde B60, ``salud()`` puede vigilar la cadencia: ``inicio_programacion`` es el
+    callable del ``PuertoTrabajos`` (la composición lo cablea con ``id_trabajo``; aquí
+    no se consulta SQL nuevo) y ``avisos``/``notificador`` son los mismos de B58. Sin
+    ellos, el cálculo funciona igual (composiciones mínimas y pruebas).
     """
 
     def __init__(
         self,
         repositorio_fabrica: Callable[[], Repositorio],
         *,
-        proxima_ejecucion: Callable[[str], datetime | None] | None = None,
+        inicio_programacion: Callable[[str], datetime | None] | None = None,
         avisos: PuertoAvisos | None = None,
         notificador: Notificador | None = None,
     ) -> None:
         self._fabrica = repositorio_fabrica
-        self._proxima_ejecucion = proxima_ejecucion
+        self._inicio_programacion = inicio_programacion
         self._avisos = avisos
         self._notificador = notificador
 
@@ -70,8 +73,8 @@ class RepositorioOrigenes:
 
         Solo evidencia existente: `origen` (``creado_en``, ``programacion_activa``,
         ``frecuencia``), su última ejecución COMPLETADA (una abierta no cuenta, como en
-        ``listar``), la próxima ejecución del trabajo programado —exclusivamente por el
-        callable del ``PuertoTrabajos`` inyectado, cuando lo hay— y
+        ``listar``), el inicio de la programación vigente del trabajo —exclusivamente
+        por el callable del ``PuertoTrabajos`` inyectado, cuando lo hay— y
         `umbral_retraso_segundos` de Configuracion (NFR6: sin la clave, el error la
         nombra; nada en duro). El reloj es el del `Repositorio` de esta llamada —
         inyectable en pruebas —, así que el mismo estado se reproduce tras cerrar y
@@ -91,11 +94,7 @@ class RepositorioOrigenes:
                     programacion_activa=origen.programacion_activa,
                     frecuencia=origen.frecuencia,
                     creado_en=origen.creado_en,
-                    proxima_ejecucion=(
-                        self._proxima_ejecucion(origen.id)
-                        if self._proxima_ejecucion is not None
-                        else None
-                    ),
+                    inicio_programacion=self._inicio_de(origen.id),
                     iniciada=ultima.iniciada if ultima else None,
                     terminada=ultima.terminada if ultima else None,
                     resultado=ultima.resultado if ultima else None,
@@ -108,6 +107,27 @@ class RepositorioOrigenes:
             ]
         vigilar_retrasos(saludes, self._avisos, self._notificador)
         return saludes
+
+    def _inicio_de(self, origen_id: str) -> datetime | None:
+        """El inicio de programación de un origen por el puerto; su fallo degrada, no tumba.
+
+        Si la consulta al ``PuertoTrabajos`` falla (p. ej. el job store no puede
+        deserializar el trabajo en ``lookup_job``), el error queda en el log y el origen
+        se mide «sin inicio de programación» — la base de B53: última ejecución
+        completada o ``creado_en``—, sin tumbar la salud ni la vista de orígenes
+        (criterio 4 de B60).
+        """
+        if self._inicio_programacion is None:
+            return None
+        try:
+            return self._inicio_programacion(origen_id)
+        except Exception:
+            REGISTRO.exception(
+                "La consulta del inicio de programación del origen %s falló: se degrada "
+                "a «sin inicio de programación» y la salud usa la base de B53",
+                origen_id,
+            )
+            return None
 
     def dar_de_alta(self, solicitud: SolicitudAltaOrigen) -> ResumenOrigen:
         if solicitud.tipo not in TIPOS_ORIGEN_DISPONIBLES:

@@ -27,11 +27,11 @@ class PuertoTrabajos(Protocol):
     termine; repetido es no-op, y solo después de él puede cerrarse el job store
     persistente (orden de apagado de B36). ``añadir`` crea o reemplaza; ``intervalo``
     devuelve los segundos del disparo periódico vigente o ``None`` si el trabajo no
-    existe; ``quitar`` es idempotente. ``proxima_ejecucion`` (B60) devuelve la próxima
-    ejecución del trabajo como fecha consciente, o ``None`` si no existe o está pausado:
-    es la evidencia con la que la salud deriva el intervalo vigente, sin SQL nuevo. La
-    composición aporta ``TrabajosApscheduler``; las pruebas un doble con reloj falso que
-    dispara bajo demanda, sin esperas.
+    existe; ``quitar`` es idempotente. ``inicio_programacion`` (B60) devuelve el inicio
+    de la programación vigente del trabajo como fecha consciente, o ``None`` si no
+    existe o no tiene un trigger de intervalo: es la evidencia estable con la que la
+    salud mide el retraso, sin SQL nuevo. La composición aporta ``TrabajosApscheduler``;
+    las pruebas un doble con reloj falso que dispara bajo demanda, sin esperas.
     """
 
     def start(self) -> None: ...
@@ -40,7 +40,7 @@ class PuertoTrabajos(Protocol):
     def añadir(self, id_trabajo: str, intervalo_segundos: int) -> None: ...
     def quitar(self, id_trabajo: str) -> None: ...
     def intervalo(self, id_trabajo: str) -> int | None: ...
-    def proxima_ejecucion(self, id_trabajo: str) -> datetime | None: ...
+    def inicio_programacion(self, id_trabajo: str) -> datetime | None: ...
     def ids(self) -> set[str]: ...
 
 
@@ -122,22 +122,32 @@ class TrabajosApscheduler:
             )
         return int(job.trigger.interval_length)
 
-    def proxima_ejecucion(self, id_trabajo: str) -> datetime | None:
-        """La próxima ejecución del trabajo como fecha consciente (B60), o ``None``.
+    def inicio_programacion(self, id_trabajo: str) -> datetime | None:
+        """El inicio de la programación vigente como fecha consciente (B60), o ``None``.
 
-        Sale de ``Job.next_run_time`` — el job store ya lo respalda en
-        ``job_programado.proxima_ejecucion`` (migración 3), así que aquí no hay SQL
-        nuevo — y se normaliza consciente para que la salud pueda restarle el reloj sin
-        adivinar zonas: ``None`` si el trabajo no existe o está pausado (sin próxima
-        ejecución acreditada no hay intervalo vigente que derivar).
+        Lo acredita el ``IntervalTrigger`` persistido — su ``start_date`` es el instante
+        de programación más el intervalo, así que aquí se deriva como
+        ``start_date - interval`` — y NO avanza al disparar: APScheduler recalcula
+        ``next_run_time`` en cada vencimiento (consumido o no por una ejecución
+        completada, incluidos misfire y ``max_instances``), pero el trigger se
+        re-serializa intacto, de modo que esta referencia no enmascara los disparos que
+        no producen ejecución (hallazgo 1 de la ronda 1). ``añadir`` con
+        ``replace_existing`` la renueva en cada ``programar()``/``reactivar()`` que
+        reemplaza, y el reinicio la conserva al deserializarla del job store, sin SQL
+        nuevo ni migración (la persistencia sigue siendo el pickle de
+        ``job_programado``).
+
+        ``None`` si el trabajo no existe o no tiene un trigger de intervalo. Un trabajo
+        en pausa conserva su ``start_date``: la pausa ni inventa ni adelanta la
+        referencia (``next_run_time`` a ``None``, trigger intacto).
         """
         job = self._scheduler.get_job(id_trabajo)
-        if job is None or job.next_run_time is None:
+        if job is None or not isinstance(job.trigger, IntervalTrigger):
             return None
-        proxima = job.next_run_time
-        if proxima.tzinfo is None:  # defensiva: APScheduler 3.x trabaja consciente
-            proxima = proxima.replace(tzinfo=UTC)
-        return proxima
+        inicio = job.trigger.start_date - job.trigger.interval
+        if inicio.tzinfo is None:  # defensiva: APScheduler 3.x trabaja consciente
+            inicio = inicio.replace(tzinfo=UTC)
+        return inicio
 
     def ids(self) -> set[str]:
         return {job.id for job in self._scheduler.get_jobs()}

@@ -42,7 +42,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Ejecutor | `ejecutor.py` (`ejecutar_ingesta`, protocolo `Fuente`, `ResumenIngesta`; desde B58, `disparar_avisos`) |
 | Detección de cambios | `cambios.py` (`hash_fila`, `clave_canonica`, `hash_archivo`, `Deteccion`, `detectar_cambios`) |
 | Programador (B22) | `programador.py` (`Programador`, `DependenciasEjecucion`, `ResumenSincronizacion`, `ejecutar_ingesta_programada`, `id_trabajo`) |
-| Puerto de trabajos (B22; cierre B36; próxima ejecución B60) | `trabajos.py` (`PuertoTrabajos`, `TrabajosApscheduler`) |
+| Puerto de trabajos (B22; cierre B36; inicio de programación B60) | `trabajos.py` (`PuertoTrabajos`, `TrabajosApscheduler`) |
 | Despacho no bloqueante (B23) | `despachador.py` (`Despachador`, `PuertoDespacho`) |
 
 ## Interfaces que expone
@@ -146,13 +146,14 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
   CONFIRMADO EN CÓDIGO (`ejecutor.py`, `despachador.py`, `programador.py`,
   `composicion.py`), CONFIRMADO POR PRUEBA (`test_disparo_avisos.py`,
   `test_despachador.py`, `test_programador.py`, `test_composicion.py`).
-- Próxima ejecución por el puerto (B60): `PuertoTrabajos.proxima_ejecucion(id)` devuelve
-  el `Job.next_run_time` del job store —fecha consciente; `None` si el trabajo no existe
-  o está pausado— sin SQL nuevo: la persistencia sigue siendo
-  `job_programado.proxima_ejecucion`. Es la evidencia con la que `calcular_salud`
-  (catalogo) deriva el intervalo vigente `proxima_ejecucion - cadencia` como base del
-  retraso, así la referencia nunca es anterior al último `programar()`/`reactivar()`
-  efectivos y el reinicio sin reemplazar el trabajo la conserva. La composición cablea
+- Inicio de programación por el puerto (B60): `PuertoTrabajos.inicio_programacion(id)`
+  devuelve `start_date - intervalo` del `IntervalTrigger` persistido —fecha consciente;
+  `None` si el trabajo no existe o no tiene trigger de intervalo— sin SQL nuevo ni
+  migración. A diferencia de `Job.next_run_time`, que APScheduler avanza en cada
+  vencimiento aunque no haya ejecución completada, el trigger no cambia al disparar:
+  es la evidencia con la que `calcular_salud` (catalogo) mide el retraso, así la
+  referencia nunca es anterior al último `programar()`/`reactivar()` efectivos, un
+  disparo sin ejecución acaba en `retrasado` y el reinicio la conserva. La composición cablea
   el callable con `id_trabajo` hacia `RepositorioOrigenes.salud()`. CONFIRMADO EN
   CÓDIGO (`trabajos.py`, `composicion.py`, `almacenamiento/puerto_origenes.py`),
   CONFIRMADO POR PRUEBA (`test_programador_persistente.py`, `test_puerto_avisos.py`).

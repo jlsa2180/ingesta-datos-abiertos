@@ -6,7 +6,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Protocol, runtime_checkable
 from urllib.parse import urlsplit, urlunsplit
 
@@ -138,9 +138,9 @@ class SaludOrigen:
     ejecución COMPLETADA (una abierta no sustituye ni completa la evidencia); sin
     completadas, todo ello es ``None`` y la ausencia de ejecuciones nunca equivale a
     éxito. ``referencia`` es la base del retraso (B60): la evidencia más reciente entre
-    el inicio de esa ejecución y el arranque del intervalo vigente
-    (``proxima_ejecucion - cadencia``); solo sin ninguna de las dos vuelve a
-    ``creado_en``. ``retraso_segundos``, los segundos que la evidencia lleva sin
+    el inicio de esa ejecución y el inicio de la programación vigente que el trabajo
+    acredita (``PuertoTrabajos.inicio_programacion``); solo sin ninguna de las dos
+    vuelve a ``creado_en``. ``retraso_segundos``, los segundos que la evidencia lleva sin
     renovarse al reloj de la consulta (solo con programación activa y cadencia
     derivable). ``estado`` es uno de `ESTADOS_SALUD` y ``error_estructural`` sale del
     prefijo exacto del contrato de F02; al presentar, ``detalle_error`` se pasa por
@@ -356,7 +356,7 @@ def calcular_salud(
     creado_en: datetime,
     ahora: datetime,
     umbral_retraso: int,
-    proxima_ejecucion: datetime | None = None,
+    inicio_programacion: datetime | None = None,
     iniciada: datetime | None = None,
     terminada: datetime | None = None,
     resultado: str | None = None,
@@ -373,25 +373,26 @@ def calcular_salud(
     `ok_con_cambios`, `error`) o `nunca_ejecutado`.
 
     La base del retraso (criterio 2 de B60) es la evidencia MÁS RECIENTE entre la última
-    ejecución completada — su ``iniciada``, que es como mide el scheduler — y el inicio
-    del intervalo vigente derivado como ``proxima_ejecucion - cadencia`` cuando el
-    trabajo programado acredita una próxima ejecución: ``programar()``/``reactivar()``
-    reemplazan el trabajo desde el instante actual, así que una reactivación tras una
-    pausa larga o la activación tardía de un origen creado en pausa no heredan una
-    referencia anterior al intervalo vigente y permanecen sin retraso hasta que venza la
-    nueva ejecución esperada más el umbral. ``creado_en`` solo vuelve a ser la referencia
-    cuando no hay ninguna de esas evidencias; una ``proxima_ejecucion`` ausente (trabajo
-    inexistente o pausado) o de un origen sin cadencia derivable deja la base de B53.
-    Igualar el límite ``cadencia + umbral_retraso`` no es retraso; un segundo más, sí.
-    Una evidencia sin ``resultado`` no cuenta como completada: no aporta inicio, fin ni
-    error (una abierta jamás sustituye ni completa la última evidencia).
+    ejecución completada — su ``iniciada``, que es como mide el scheduler — y el
+    ``inicio_programacion`` que el trabajo acredita por el ``PuertoTrabajos`` (el
+    ``start_date`` del trigger menos su intervalo: el instante del último
+    ``programar()``/``reactivar()`` que reemplazó el trabajo, estable ante disparos sin
+    ejecución y conservado al reiniciar): una reactivación tras una pausa larga o la
+    activación tardía de un origen creado en pausa no heredan una referencia anterior al
+    intervalo vigente y permanecen sin retraso hasta que venza la nueva ejecución
+    esperada más el umbral. ``creado_en`` solo vuelve a ser la referencia cuando no hay
+    ninguna de esas evidencias; un ``inicio_programacion`` ausente (trabajo inexistente)
+    o de un origen sin cadencia derivable deja la base de B53. Igualar el límite
+    ``cadencia + umbral_retraso`` no es retraso; un segundo más, sí. Una evidencia sin
+    ``resultado`` no cuenta como completada: no aporta inicio, fin ni error (una abierta
+    jamás sustituye ni completa la última evidencia).
 
-    ``proxima_ejecucion`` debe ser una fecha CONSCIENTE (la del trabajo es UTC): una
+    ``inicio_programacion`` debe ser una fecha CONSCIENTE (la del trabajo es UTC): una
     ingenua se rechaza aquí mismo en vez de admitir una comparación ingenua con el reloj.
     """
-    if proxima_ejecucion is not None and proxima_ejecucion.tzinfo is None:
+    if inicio_programacion is not None and inicio_programacion.tzinfo is None:
         raise ValueError(
-            "proxima_ejecucion debe ser una fecha consciente (UTC, como la del trabajo): "
+            "inicio_programacion debe ser una fecha consciente (UTC, como la del trabajo): "
             "una ingenua no permite medir el retraso sin adivinar la zona horaria"
         )
     completada = resultado is not None
@@ -402,8 +403,8 @@ def calcular_salud(
     evidencias: list[datetime] = []
     if completada:
         evidencias.append(iniciada)
-    if programada and proxima_ejecucion is not None:
-        evidencias.append(proxima_ejecucion - timedelta(seconds=cadencia))
+    if programada and inicio_programacion is not None:
+        evidencias.append(inicio_programacion)
     referencia = max(evidencias) if evidencias else creado_en
     retraso = max(0, int((ahora - referencia).total_seconds())) if programada else None
     if frecuencia is not None and not programacion_activa:

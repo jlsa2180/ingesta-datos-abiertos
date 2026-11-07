@@ -350,22 +350,22 @@ def test_la_migracion_4_se_aplica_sobre_una_base_existente(tmp_path, reloj):
 
 @pytest.fixture
 def vigilancia(fabrica, reloj):
-    """El puerto de orígenes real vigilado: próxima ejecución controlable por la prueba
-    (el contrato del ``PuertoTrabajos`), avisos reales y el mismo notificador de F02."""
+    """El puerto de orígenes real vigilado: inicio de programación controlable por la
+    prueba (el contrato del ``PuertoTrabajos`), avisos reales y el mismo notificador de F02."""
     with fabrica() as repo:
         repo.poner_configuracion("umbral_retraso_segundos", "300")
-    programadas: dict[str, datetime | None] = {}
+    inicios: dict[str, datetime | None] = {}
     avisos = RepositorioAvisos(fabrica)
     puerto = RepositorioOrigenes(
         fabrica,
-        proxima_ejecucion=lambda origen_id: programadas.get(origen_id),
+        inicio_programacion=lambda origen_id: inicios.get(origen_id),
         avisos=avisos,
         notificador=NotificadorFalso(),
     )
     return SimpleNamespace(
         salud=puerto.salud,
         avisos=avisos,
-        programadas=programadas,
+        inicios=inicios,
         reloj=reloj,
         fabrica=fabrica,
     )
@@ -388,9 +388,7 @@ def test_la_salud_vigilada_abre_retraso_al_cruzar_el_umbral(vigilancia):
     entregado por el canal de F02."""
     origen = _origen_programado(vigilancia.fabrica, "a")
     vigilancia.reloj.avanzar(timedelta(seconds=600 + 600 + 300 + 1))  # vence todo
-    vigilancia.programadas[origen.id] = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(
-        seconds=600
-    )  # el trabajo acreditaba T0+600: el intervalo vigente arrancó en T0
+    vigilancia.inicios[origen.id] = datetime(2026, 1, 1, tzinfo=UTC)
 
     (salud,) = vigilancia.salud()
 
@@ -405,7 +403,7 @@ def test_la_salud_vigilada_abre_retraso_al_cruzar_el_umbral(vigilancia):
 def test_la_repeticion_del_retraso_se_absorbe_mientras_persiste_el_episodio(vigilancia):
     origen = _origen_programado(vigilancia.fabrica, "a")
     vigilancia.reloj.avanzar(timedelta(seconds=600 + 600 + 300 + 1))
-    vigilancia.programadas[origen.id] = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=600)
+    vigilancia.inicios[origen.id] = datetime(2026, 1, 1, tzinfo=UTC)
     vigilancia.salud()
 
     vigilancia.reloj.avanzar(timedelta(seconds=1))
@@ -419,7 +417,7 @@ def test_la_repeticion_del_retraso_se_absorbe_mientras_persiste_el_episodio(vigi
 def test_la_ejecucion_a_tiempo_cierra_el_retraso_una_vez(vigilancia):
     origen = _origen_programado(vigilancia.fabrica, "a")
     vigilancia.reloj.avanzar(timedelta(seconds=600 + 600 + 300 + 1))
-    vigilancia.programadas[origen.id] = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=600)
+    vigilancia.inicios[origen.id] = datetime(2026, 1, 1, tzinfo=UTC)
     vigilancia.salud()  # abre el episodio
 
     # una ejecución completada a tiempo renueva la evidencia de cadencia
@@ -444,7 +442,7 @@ def test_la_ejecucion_a_tiempo_cierra_el_retraso_una_vez(vigilancia):
 def test_pausar_cierra_el_retraso_aunque_no_haya_ejecucion(vigilancia):
     origen = _origen_programado(vigilancia.fabrica, "a")
     vigilancia.reloj.avanzar(timedelta(seconds=600 + 600 + 300 + 1))
-    vigilancia.programadas[origen.id] = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=600)
+    vigilancia.inicios[origen.id] = datetime(2026, 1, 1, tzinfo=UTC)
     vigilancia.salud()  # episodio abierto
 
     with vigilancia.fabrica() as repo:
@@ -465,7 +463,7 @@ def test_la_reactivacion_tardia_no_abre_ningun_retraso(vigilancia):
     vigilancia.reloj.avanzar(timedelta(days=30))  # activado un mes después del alta
     with vigilancia.fabrica() as repo:
         repo.cambiar_programacion(origen.id, programacion_activa=True, frecuencia="600")
-    vigilancia.programadas[origen.id] = vigilancia.reloj.momento + timedelta(seconds=600)
+    vigilancia.inicios[origen.id] = vigilancia.reloj.momento
 
     (salud,) = vigilancia.salud()
 
@@ -476,12 +474,12 @@ def test_la_reactivacion_tardia_no_abre_ningun_retraso(vigilancia):
 
 def test_el_reinicio_conserva_la_referencia_y_el_episodio_de_retraso(vigilancia):
     """Reiniciar (nuevas instancias sobre la misma BD, trabajo sin reemplazar) conserva
-    proxima_ejecucion, referencia, retraso y estado al mismo instante de reloj, y el
-    episodio abierto sigue deduplicándose (criterio 3)."""
+    el inicio de programación, la referencia, el retraso y el estado al mismo instante
+    de reloj, y el episodio abierto sigue deduplicándose (criterio 3)."""
     origen = _origen_programado(vigilancia.fabrica, "a")
     vigilancia.reloj.avanzar(timedelta(seconds=600 + 600 + 300 + 1))
-    proxima = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=600)
-    vigilancia.programadas[origen.id] = proxima
+    inicio = datetime(2026, 1, 1, tzinfo=UTC)
+    vigilancia.inicios[origen.id] = inicio
     (antes,) = vigilancia.salud()
     vigilancia.reloj.avanzar(timedelta(seconds=1))
     vigilancia.salud()  # segunda observación: episodio con dos ocurrencias
@@ -489,7 +487,7 @@ def test_el_reinicio_conserva_la_referencia_y_el_episodio_de_retraso(vigilancia)
     # "reinicio": se vuelven a montar los puertos sobre el mismo fichero, como al reabrir
     reabierta = RepositorioOrigenes(
         vigilancia.fabrica,
-        proxima_ejecucion=lambda origen_id: proxima if origen_id == origen.id else None,
+        inicio_programacion=lambda origen_id: inicio if origen_id == origen.id else None,
         avisos=RepositorioAvisos(vigilancia.fabrica),
         notificador=NotificadorFalso(),
     )
@@ -524,10 +522,10 @@ def test_un_fallo_del_puerto_de_avisos_no_impide_devolver_la_salud(vigilancia, c
 
     origen = _origen_programado(vigilancia.fabrica, "a")
     vigilancia.reloj.avanzar(timedelta(seconds=600 + 600 + 300 + 1))
-    vigilancia.programadas[origen.id] = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=600)
+    vigilancia.inicios[origen.id] = datetime(2026, 1, 1, tzinfo=UTC)
     roto = RepositorioOrigenes(
         vigilancia.fabrica,
-        proxima_ejecucion=lambda origen_id: vigilancia.programadas.get(origen_id),
+        inicio_programacion=lambda origen_id: vigilancia.inicios.get(origen_id),
         avisos=PuertoAvisosRoto(),
         notificador=NotificadorFalso(),
     )
@@ -537,3 +535,35 @@ def test_un_fallo_del_puerto_de_avisos_no_impide_devolver_la_salud(vigilancia, c
 
     assert salud.estado == "retrasado"  # la salud se devuelve igual
     assert any("vigilancia de retrasos falló" in mensaje for mensaje in caplog.messages)
+
+
+def test_un_fallo_de_la_consulta_de_inicio_degrada_con_log_sin_tumbar_la_vista(vigilancia, caplog):
+    """Criterio 4 de B60, ronda 2: si la consulta al ``PuertoTrabajos`` falla (p. ej. el
+    job store no puede deserializar el trabajo), el error queda en el log y la salud
+    degrada a «sin inicio de programación» con la base de B53 — la última ejecución
+    completada o ``creado_en``— sin tumbar la salud ni la vista de orígenes."""
+
+    def consulta_rota(origen_id):
+        raise sqlite3.OperationalError("database is locked")
+
+    origen = _origen_programado(vigilancia.fabrica, "a")
+    vigilancia.reloj.avanzar(timedelta(days=30))
+    with vigilancia.fabrica() as repo:  # una completada fresca: la base de B53 tras degradar
+        ejecucion = repo.iniciar_ejecucion(origen.id, "programada")
+        repo.cerrar_ejecucion(
+            ejecucion.id, "ok_sin_cambios", filas_nuevas=0, filas_cambiadas=0, filas_eliminadas=0
+        )
+    degradado = RepositorioOrigenes(
+        vigilancia.fabrica,
+        inicio_programacion=consulta_rota,
+        avisos=RepositorioAvisos(vigilancia.fabrica),
+        notificador=NotificadorFalso(),
+    )
+
+    with caplog.at_level("ERROR"):
+        (salud,) = degradado.salud()  # no lanza
+
+    assert salud.estado == "ok"  # la última completada manda: base de B53
+    assert salud.referencia == vigilancia.reloj.momento  # sin inicio de programación
+    assert any("inicio de programación" in mensaje for mensaje in caplog.messages)
+    assert vigilancia.avisos.avisos(origen.id) == []  # sin falso retraso mientras degrada

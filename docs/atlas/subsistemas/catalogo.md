@@ -113,10 +113,9 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   → `nunca_ejecutado`: la ausencia de ejecuciones nunca equivale a éxito y una
   evidencia sin `resultado` (una ejecución abierta) no completa ni sustituye a la
   anterior. La base del retraso (B60) es la evidencia MÁS RECIENTE entre la
-  `iniciada` de la última completada y el arranque del intervalo vigente
-  (`proxima_ejecucion - cadencia`, la próxima ejecución que el `PuertoTrabajos`
-  acredita del trabajo: consciente, o `ValueError` que no oculta el error de
-  contrato); solo sin ninguna de las dos vuelve a `creado_en`. Así una reactivación
+  `iniciada` de la última completada y el inicio de la programación vigente
+  (`inicio_programacion`, que el `PuertoTrabajos` acredita del trabajo: consciente,
+  o `ValueError` que no oculta el error de contrato); solo sin ninguna de las dos vuelve a `creado_en`. Así una reactivación
   tras pausa larga o la activación tardía de un origen creado en pausa no aparecen
   retrasadas antes de vencer la nueva ejecución esperada más el umbral (hallazgo 1 de
   B53 cerrado). Desde B57 el listado web presenta `SaludOrigen.estado` (los seis
