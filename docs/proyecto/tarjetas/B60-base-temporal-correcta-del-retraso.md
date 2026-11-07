@@ -129,6 +129,62 @@ Comprobado sin hallazgo: consulta por id sin SQL y normalizada consciente; persi
 Veredicto: CAMBIOS
 ```
 
+```text
+Ronda 2 · Revisor: Validador · Claude Opus 5.5   Modo: completa   Commit/rama revisada: 0aefd80 (feat/B60-base-retraso; diff de la corrección sobre 7006005)
+Verificación: make verificar test → verde (1178 passed, cobertura 98 %, ATLAS OK; solo los avisos
+  conocidos de tamaño origenes.py 430 y archivo.py 437, fuera de B60, y avisos de seguimiento
+  ajenos). make lint → ruff check y ruff format --check limpios.
+  Sonda propia (fuera del repo, reutiliza el fixture `montaje` y `_anclar_reloj_del_scheduler`):
+  APScheduler real, DOS vencimientos procesados con `_process_jobs` (alta+600 y alta+1200) cuyo
+  disparo cae antes de abrir la ejecución, salud en alta+1502 → `retrasado`, referencia = alta,
+  retraso 1502; con la base de la ronda 1 (`next_run_time − cadencia` = alta+1200) habría
+  sido 302 s, sin retraso. Hallazgo 1 de la ronda 1 cerrado también con disparos continuos.
+Criterios de la tarjeta: 1 cumplido (puerto + adaptador por id sin SQL; `start_date − interval`
+  consciente; None si ausente o trigger no de intervalo; pause_job conserva el inicio; doble
+  conforme; reinicio con SQLite real conserva el inicio exacto) · 2 cumplido (inicio explícito,
+  reloj inyectable, máximo de evidencias, `creado_en` solo sin ninguna; reactivación tardía y alta
+  en pausa → nunca_ejecutado; reinicio conserva referencia/retraso/estado; ingenua → ValueError)
+  · 3 cumplido (scheduler real con reloj anclado: next_run_time avanza, el inicio no, acaba
+  `retrasado`; reactivar() y programar() renuevan; reiniciar conserva) · 4 cumplido (solo por el
+  callable del puerto; `_inicio_de` registra con REGISTRO.exception y degrada a la base de B53 sin
+  lanzar; pausado/sin trabajo intactos) · 5 cumplido (sin cambios en la vigilancia; las 7 pruebas
+  de cruce, repetición, recuperación, pausa, reactivación tardía, reinicio y fallo del puerto de
+  avisos siguen verdes con el inicio en lugar de la próxima)
+Checklist de lineamientos: ✓ 1-8 (hallazgos menores en 4 y 7)
+Hallazgos:
+1. (menor) La prueba `test_un_disparo_sin_ejecucion_completada_no_mueve_el_inicio_y_acaba_retrasado`
+   procesa UN solo vencimiento y luego salta el reloj a alta+1502 sin procesar el de alta+1200.
+   Con eso, su aserción `estado == "retrasado"` también pasaría con la base de la ronda 1
+   (retraso 902 > 900, por 2 s); lo que de verdad discrimina son `inicio_programacion == alta`
+   tras el disparo y `referencia == alta`, que sí fallarían con la ronda 1, así que la prueba no es
+   vacía y el criterio 3 se cumple. Para que el propio `retrasado` sea la evidencia, conviene
+   procesar cada vencimiento hasta el instante de la salud, como haría el hilo del scheduler (mi
+   sonda lo hace y pasa). No bloquea.
+2. (menor · cosmético) Docstring «se rechaza aquí misma» en
+   `tests/unit/test_catalogo_origenes.py` (era «aquí mismo»); en `docs/atlas/subsistemas/catalogo.md`
+   la edición a mano dejó un renglón de ~120 columnas («o `ValueError` … Así una reactivación»);
+   `CONTRATOS.md` CONTRACT-programacion-persistente, citado por el brief, no menciona en PROBADO-POR
+   que el reinicio también conserva el inicio de programación (lo dice INTF-nucleo-trabajos, así
+   que la información no falta en el atlas).
+Ronda 1, estado: 1 CERRADO (criterios 1-3 y sonda) · 2 CERRADO (`TrabajosFalsos.inicio_programacion`
+  y prueba ausente/alta/disparo/pausa/reactivación; rama pause_job y trigger `date` con el
+  adaptador real) · 3 CERRADO (degradación con log; prueba con OperationalError: salud `ok` por la
+  base de B53 y sin falso aviso) · 4 y 5 trasladados como notas a B61 y B62 (comprobadas en sus
+  tarjetas) · 6 CERRADO (§Cambios: «Corregido» y «generado actualizado», veraz).
+Comprobado sin hallazgo: scheduler de la composición y del montaje en `timezone=UTC` (y, en otra
+  zona, `now(tz)+interval` y `start_date−interval` son simétricos en hora de pared: sin desfase
+  DST); la pausa del programador retira el trabajo (None → `pausado` por catálogo) y la de
+  APScheduler no toca el trigger; frecuencia no canónica → sin cadencia aunque llegue un inicio;
+  límite estricto `> cadencia + umbral` intacto; un inicio posterior a `ahora` da retraso 0 (max);
+  tras una parada larga el inicio se conserva y el origen sale `retrasado` (verdadero, no falso
+  positivo); aviso `retraso` aislado de fallo/rotura_estructural y deduplicado como en la ronda 1;
+  sin migración ni SQL nuevo (las referencias restantes a `proxima_ejecucion` son la columna del
+  job store, no evidencia de salud); `almacenamiento` no importa `nucleo` (callable cableado en
+  composicion.py); el monkeypatch de `datetime` se restaura antes del apagado del fixture; sin
+  red, sin sleep, sin dependencias nuevas.
+Veredicto: VISTO BUENO
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
