@@ -1,6 +1,6 @@
 # B60 — Base temporal correcta del retraso
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 66
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3
 CREADA: 2026-10-14
 INICIO: 2026-10-26
-CIERRE: —
+CIERRE: 2026-11-07
 RAMA: feat/B60-base-retraso
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-11-07
 VERSION: —
 
 <!--
