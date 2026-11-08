@@ -74,3 +74,8 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   los hallazgos 3 y 4 de la ronda 1 de B58: orden persistido de transiciones y entrega
   concurrente cuando exista un canal real. Es técnica de F03, permanece en Backlog y no
   bloquea B61, B55 ni el cierre de F02.
+- 2026-10-26 · Nota trasladada del hallazgo 5 de la ronda 1 de B60, sin cambiar los
+  criterios: existe una instantánea obsoleta entre `salud()` y `vigilar_retrasos`; una
+  ejecución `ok_*` puede cerrar `retraso` en esa ventana y la vigilancia reabrirlo con
+  salud ya caducada hasta la consulta siguiente. Es un límite aceptado de F02 y B62 debe
+  ordenar también esta transición.

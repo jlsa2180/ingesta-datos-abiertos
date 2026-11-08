@@ -8,14 +8,26 @@
 import logging
 import threading
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 
-from ingesta.almacenamiento import AlmacenTrabajosSQLite, Repositorio
-from ingesta.nucleo import Programador, TrabajosApscheduler, id_trabajo
+from ingesta.almacenamiento import (
+    AlmacenTrabajosSQLite,
+    Repositorio,
+    RepositorioAvisos,
+    RepositorioOrigenes,
+)
+from ingesta.catalogo import calcular_salud
+from ingesta.nucleo import (
+    DependenciasEjecucion,
+    Programador,
+    TrabajosApscheduler,
+    id_trabajo,
+    registrar_dependencias,
+)
 
 CLAVE = "integracion-b22"
 
@@ -122,6 +134,11 @@ def montaje(tmp_path, reloj):
     repo.close()
 
 
+def _nada() -> None:
+    """Función importable (el job store serializa por ruta) para trabajos ajenos de prueba."""
+    return None
+
+
 def crear_activo(repo, nombre, frecuencia="600"):
     return repo.crear_origen(
         nombre,
@@ -159,6 +176,190 @@ def test_persistencia_unicidad_y_proxima_conservada_tras_reabrir(montaje):
     assert set(despues) == set(antes)  # sin duplicados
     assert despues == antes  # la próxima ejecución se conserva, no se reprograma
     assert resumen.altas == () and resumen.retiradas == ()
+
+
+def test_inicio_programacion_del_puerto_con_store_real(montaje):
+    """B60 ronda 2, criterios 1 y 3: ``inicio_programacion`` sale del ``IntervalTrigger``
+    persistido (``start_date - intervalo``) —sin SQL nuevo ni migración—, es ``None`` si
+    el trabajo no existe o no tiene trigger de intervalo, la pausa del trabajo ni lo
+    inventa ni lo adelanta y el reinicio sin reemplazarlo lo conserva."""
+    repo, fabricar = montaje
+    origen = crear_activo(repo, "a")
+    montado1 = fabricar()
+    assert montado1.trabajos.inicio_programacion(id_trabajo(origen.id)) is None  # ausente
+
+    antes = datetime.now(UTC)
+    montado1.gestor.iniciar()  # alta del trabajo: el trigger nace del reloj del scheduler
+    despues = datetime.now(UTC)
+    inicio1 = montado1.trabajos.inicio_programacion(id_trabajo(origen.id))
+    assert inicio1 is not None
+    assert inicio1.tzinfo is not None  # consciente: comparable con el reloj de la salud
+    assert antes <= inicio1 <= despues  # el instante de la programación, ni antes ni después
+
+    # pausa del TRABAJO (next_run_time a None, trigger intacto): la referencia no cambia
+    montado1.scheduler.pause_job(id_trabajo(origen.id))
+    assert montado1.trabajos.inicio_programacion(id_trabajo(origen.id)) == inicio1
+    montado1.scheduler.resume_job(id_trabajo(origen.id))
+    # un trabajo sin trigger de intervalo no acredita inicio alguno
+    montado1.scheduler.add_job(
+        _nada, "date", run_date=despues + timedelta(hours=1), id="ajeno:date"
+    )
+    assert montado1.trabajos.inicio_programacion("ajeno:date") is None
+
+    montado1.gestor.cerrar()
+    montado2 = fabricar()
+    montado2.gestor.iniciar()  # mismo intervalo: no reemplaza el trabajo
+
+    inicio2 = montado2.trabajos.inicio_programacion(id_trabajo(origen.id))
+    assert inicio2 == inicio1  # conservado: el trigger deserializado trae su start_date
+
+    # al mismo instante de reloj, la salud deriva lo mismo antes y después del reinicio
+    ahora = datetime.now(UTC) + timedelta(seconds=300)  # aún sin vencer la cadencia
+
+    def salud_de(inicio):
+        return calcular_salud(
+            origen_id=origen.id,
+            programacion_activa=True,
+            frecuencia="600",
+            creado_en=origen.creado_en,
+            inicio_programacion=inicio,
+            ahora=ahora,
+            umbral_retraso=300,
+        )
+
+    previa, posterior = salud_de(inicio1), salud_de(inicio2)
+    assert (posterior.referencia, posterior.retraso_segundos, posterior.estado) == (
+        previa.referencia,
+        previa.retraso_segundos,
+        previa.estado,
+    )
+
+
+def _anclar_reloj_del_scheduler(reloj, monkeypatch):
+    """El scheduler APScheduler real vive en el reloj del fixture (criterio 3): sus
+    ``datetime.now`` —scheduler, trigger y executor— se sustituyen por una subclase que
+    devuelve ``reloj.momento``, así el vencimiento y su procesamiento se controlan sin
+    esperar nada: la prueba mueve el reloj y llama a ``_process_jobs`` como su hilo."""
+
+    class DateTimeControlado(datetime):
+        """``now``/``fromtimestamp`` anclados al reloj del fixture; devuelven ``datetime``
+        base para que el pickle del job store serialice la clase estándar (los
+        constructores heredados de una clase local no se pueden deserializar)."""
+
+        @classmethod
+        def _base(cls, momento):
+            return datetime(
+                momento.year,
+                momento.month,
+                momento.day,
+                momento.hour,
+                momento.minute,
+                momento.second,
+                momento.microsecond,
+                momento.tzinfo,
+            )
+
+        @classmethod
+        def now(cls, tz=None):
+            momento = reloj.momento if tz is None else reloj.momento.astimezone(tz)
+            return cls._base(momento)
+
+        @classmethod
+        def fromtimestamp(cls, timestamp, tz=None):
+            # interval.py:91 deriva cada próxima ejecución así: que vuelva en base
+            return cls._base(datetime.fromtimestamp(timestamp, tz=tz))
+
+    for modulo in (
+        "apscheduler.schedulers.base",
+        "apscheduler.triggers.interval",
+        "apscheduler.executors.base",
+    ):
+        monkeypatch.setattr(f"{modulo}.datetime", DateTimeControlado)
+    return DateTimeControlado
+
+
+class NotificadorSilenciosoDePrueba:
+    """El canal de F02 en la integración: registra la disponibilidad y no hace nada."""
+
+    def entregar(self, aviso) -> None:
+        return None
+
+
+def test_un_disparo_sin_ejecucion_completada_no_mueve_el_inicio_y_acaba_retrasado(
+    montaje, tmp_path, reloj, monkeypatch
+):
+    """B60 ronda 2, criterio 3 con el scheduler REAL (reloj y procesamiento controlados,
+    sin sleep): un disparo que no produce una ejecución completada —la regresión de la
+    ronda 1: ``next_run_time`` avanza en cada vencimiento aunque nadie ejecute— no mueve
+    el inicio de la programación y el origen acaba ``retrasado`` tras ``cadencia +
+    umbral``; ``programar()``/``reactivar()`` que reemplazan renuevan el inicio y
+    reiniciar lo conserva."""
+    repo, fabricar = montaje
+    repo.poner_configuracion("umbral_retraso_segundos", "300")
+    origen = crear_activo(repo, "a", "600")
+    _anclar_reloj_del_scheduler(reloj, monkeypatch)
+
+    montado = fabricar()
+    alta = reloj.momento
+    montado.gestor.iniciar()  # el trigger nace del reloj anclado: start_date = alta + 600
+    trabajo = id_trabajo(origen.id)
+    assert montado.trabajos.inicio_programacion(trabajo) == alta
+
+    # el disparo NO producirá ejecución completada: el catálogo cae antes de abrirla
+    def catalogo_caido():
+        raise RuntimeError("catálogo caído antes de abrir la ejecución")
+
+    registrar_dependencias(
+        CLAVE,
+        DependenciasEjecucion(
+            repositorio_fabrica=catalogo_caido,
+            factoria_fuentes=lambda o, r: FuenteDeFilas([{"a": 1}]),
+        ),
+    )
+    reloj.avanzar(timedelta(seconds=601))  # vence la primera ejecución esperada
+    montado.scheduler._process_jobs()  # procesa el vencimiento como lo haría su hilo
+    assert repo.conexion.execute("SELECT COUNT(*) FROM ejecucion").fetchone()[0] == 0
+    job = montado.scheduler.get_job(trabajo)
+    assert job.next_run_time == alta + timedelta(seconds=1200)  # next_run_time SÍ avanzó
+    assert montado.trabajos.inicio_programacion(trabajo) == alta  # el inicio NO se movió
+
+    # la salud por el puerto real: el disparo sin ejecución acaba en retrasado (600+300+1)
+    reloj.avanzar(timedelta(seconds=600 + 300 + 1))
+    ruta_bd = tmp_path / "control.sqlite"
+    avisos = RepositorioAvisos(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
+    saludes = RepositorioOrigenes(
+        lambda: Repositorio(ruta_bd, reloj=reloj.ahora),
+        inicio_programacion=lambda oid: montado.trabajos.inicio_programacion(id_trabajo(oid)),
+        avisos=avisos,
+        notificador=NotificadorSilenciosoDePrueba(),
+    ).salud()
+    (salud,) = saludes
+    assert salud.estado == "retrasado"
+    assert salud.referencia == alta  # desde el alta, no desde el disparo consumido
+    assert salud.retraso_segundos == 601 + 600 + 300 + 1
+    (aviso,) = avisos.avisos(origen.id)  # la vigilancia (B60 criterio 5) lo abre una vez
+    assert (aviso.origen_id, aviso.categoria) == (origen.id, "retraso")
+    assert aviso.cerrado_en is None
+
+    # reactivar tras pausa reemplaza el trabajo: el inicio se renueva
+    montado.gestor.pausar(origen.id)
+    reloj.avanzar(timedelta(seconds=2000))
+    reactivacion = reloj.momento
+    montado.gestor.reactivar(origen.id)
+    assert montado.trabajos.inicio_programacion(trabajo) == reactivacion
+
+    # programar con otra frecuencia también reemplaza: vuelve a renovarse
+    reloj.avanzar(timedelta(seconds=100))
+    reprogramacion = reloj.momento
+    montado.gestor.programar(origen.id, "120")
+    assert montado.trabajos.inicio_programacion(trabajo) == reprogramacion
+
+    # reinicio sin reemplazar (mismo intervalo 120): el inicio persistido se conserva
+    montado.gestor.cerrar()
+    reloj.avanzar(timedelta(seconds=10))  # la próxima (reprogramacion+120) aún no vence
+    montado2 = fabricar()
+    montado2.gestor.iniciar()
+    assert montado2.trabajos.inicio_programacion(trabajo) == reprogramacion
 
 
 def test_reconciliacion_al_reiniciar_crea_actualiza_y_elimina(montaje):

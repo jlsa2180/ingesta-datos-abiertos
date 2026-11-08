@@ -108,6 +108,7 @@ def _salud(
     frecuencia=None,
     creado_en=T0,
     umbral_retraso=300,
+    inicio_programacion=None,
     iniciada=None,
     terminada=None,
     resultado=None,
@@ -120,6 +121,7 @@ def _salud(
         creado_en=creado_en,
         ahora=ahora,
         umbral_retraso=umbral_retraso,
+        inicio_programacion=inicio_programacion,
         iniciada=iniciada,
         terminada=terminada,
         resultado=resultado,
@@ -187,6 +189,130 @@ def test_el_retraso_se_mide_desde_el_inicio_de_la_ultima_completada():
     assert salud.estado == "ok"
     assert salud.referencia == T0 + timedelta(seconds=30)
     assert salud.retraso_segundos == 3870
+
+
+# -- base temporal correcta del retraso (B60, criterio 2): el intervalo vigente ----------
+
+
+def test_el_inicio_de_programacion_deriva_la_referencia_del_intervalo_vigente():
+    """La referencia es la evidencia más reciente: con el trabajo acreditando una
+    programación posterior, la base es su inicio de programación vigente y no retrocede
+    hasta la última ejecución completada ni ``creado_en`` (falso retrasado del hallazgo 1
+    de B53)."""
+    inicio = T0 + timedelta(seconds=100)  # el trigger arrancó su intervalo en T0+100
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        iniciada=T0,  # una ejecución vieja: sin B60, la base sería esta
+        terminada=T0 + timedelta(seconds=5),
+        resultado="ok_sin_cambios",
+        inicio_programacion=inicio,
+        ahora=T0 + timedelta(seconds=1000),  # desde el intervalo vigente: 900 ≤ 600+300
+    )
+    assert salud.referencia == T0 + timedelta(seconds=100)
+    assert salud.retraso_segundos == 900
+    assert salud.estado == "ok"  # igualar el límite de retraso no es retraso
+
+
+def test_reactivada_tras_pausa_larga_no_aparece_retrasada():
+    """Reactivar tras una pausa superior a ``cadencia + umbral`` reemplaza el trabajo
+    desde ahora: la referencia es el intervalo vigente, no la última ejecución."""
+    reactivacion = T0 + timedelta(seconds=100000)
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        creado_en=T0,
+        iniciada=T0,  # la última completada es anterior a la pausa entera
+        terminada=T0 + timedelta(seconds=5),
+        resultado="error",
+        inicio_programacion=reactivacion,
+        ahora=reactivacion + timedelta(seconds=10),
+    )
+    assert salud.referencia == reactivacion
+    assert salud.estado == "error"  # su resultado íntegro; sin falso retraso
+
+
+def test_activacion_tardia_de_origen_creado_en_pausa_sigue_nunca_ejecutado():
+    """Activar tarde un origen creado en pausa no hereda ``creado_en``: la base es el
+    intervalo vigente y el estado permanece ``nunca_ejecutado`` —no ``retrasado``—
+    hasta que venza la nueva ejecución esperada más el umbral."""
+    activacion = T0 + timedelta(seconds=100000)
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        creado_en=T0,
+        inicio_programacion=activacion,
+        ahora=activacion + timedelta(seconds=10),
+    )
+    assert salud.estado == "nunca_ejecutado"
+    assert salud.referencia == activacion
+    # venida la nueva ejecución esperada más el umbral, sí es retraso (un segundo más)
+    vencida = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        creado_en=T0,
+        inicio_programacion=activacion,
+        ahora=activacion + timedelta(seconds=600) + timedelta(seconds=600 + 300 + 1),
+    )
+    assert vencida.estado == "retrasado"
+
+
+def test_la_ejecucion_mas_reciente_que_el_intervalo_sigue_siendo_la_referencia():
+    """Si la última completada es más fresca que el arranque del intervalo, manda ella
+    (la evidencia más reciente), igual que en B53."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        iniciada=T0 + timedelta(seconds=400),
+        terminada=T0 + timedelta(seconds=410),
+        resultado="ok_sin_cambios",
+        inicio_programacion=T0 - timedelta(seconds=100),
+        ahora=T0 + timedelta(seconds=500),
+    )
+    assert salud.referencia == T0 + timedelta(seconds=400)
+    assert salud.retraso_segundos == 100
+
+
+def test_sin_inicio_de_programacion_la_referencia_es_la_de_b53():
+    """Trabajo ausente (``inicio_programacion`` None) o callable no inyectado: la base
+    sigue siendo la última completada o ``creado_en`` (criterio 3)."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="600",
+        iniciada=T0 + timedelta(seconds=30),
+        terminada=T0 + timedelta(seconds=35),
+        resultado="ok_sin_cambios",
+        inicio_programacion=None,
+        ahora=T0 + timedelta(seconds=1000),
+    )
+    assert salud.referencia == T0 + timedelta(seconds=30)
+    assert salud.retraso_segundos == 970
+
+
+def test_inicio_de_programacion_ingenua_es_error_de_contrato():
+    """Una fecha ingenua no produce una comparación ingenua: se rechaza aquí misma."""
+    with pytest.raises(ValueError, match="consciente"):
+        _salud(
+            programacion_activa=True,
+            frecuencia="600",
+            inicio_programacion=datetime(2026, 1, 1),  # sin tzinfo
+        )
+
+
+def test_inicio_de_programacion_sin_cadencia_derivada_no_cambia_la_base():
+    """Frecuencia no reconciliable: sin cadencia no hay intervalo que vigilar ni retraso
+    (el programador ya descarta programar ese origen), aunque llegue un inicio."""
+    salud = _salud(
+        programacion_activa=True,
+        frecuencia="6_0",  # no canónica: el programador la descarta
+        creado_en=T0,
+        inicio_programacion=T0 + timedelta(seconds=700),
+        ahora=T0 + timedelta(seconds=10_000),
+    )
+    assert salud.cadencia_segundos is None
+    assert salud.referencia == T0
+    assert salud.retraso_segundos is None
+    assert salud.estado == "nunca_ejecutado"
 
 
 def test_salud_traduce_el_resultado_de_la_ultima_completada():

@@ -104,15 +104,19 @@ def test_un_error_estructural_registra_rotura_estructural():
 
 
 @pytest.mark.parametrize("resultado", ["ok_sin_cambios", "ok_con_cambios"])
-def test_una_ejecucion_correcta_cierra_fallo_y_rotura_pero_nunca_retraso(resultado):
+def test_una_ejecucion_correcta_cierra_fallo_rotura_y_retraso(resultado):
     puerto = PuertoAvisosDoble()
 
     disparar_avisos(resumen(resultado), puerto, NotificadorDoble())
 
     # la recuperación cierra una sola vez cada categoría abierta de fallo (en B54
-    # `registrar_recuperacion` sin aviso abierto es no-op); `retraso` es B60
-    assert puerto.recuperaciones == [("orig-1", "fallo"), ("orig-1", "rotura_estructural")]
-    assert all(categoria != "retraso" for _, categoria in puerto.recuperaciones)
+    # `registrar_recuperacion` sin aviso abierto es no-op); desde B60 la ejecución a
+    # tiempo también cierra `retraso`: es la renovación de la evidencia de cadencia
+    assert puerto.recuperaciones == [
+        ("orig-1", "fallo"),
+        ("orig-1", "rotura_estructural"),
+        ("orig-1", "retraso"),
+    ]
     assert puerto.fallos == []
 
 

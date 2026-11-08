@@ -1,13 +1,19 @@
 # Núcleo persistente de avisos de fallo y recuperación (B54, INTF-catalogo-avisos): DTOs
 # inmutables, categorías cerradas, deduplicación por transición y entrega reintentable,
 # sin SQL ni HTTP. `almacenamiento` lo implementa sobre el plano de control; desde B58 el
-# disparo vive en `nucleo` (`disparar_avisos`); la presentación web es B61.
+# disparo vive en `nucleo` (`disparar_avisos`); desde B60 la vigilancia de cadencia
+# (`vigilar_retrasos`) traduce la salud YA calculada a transiciones de `retraso`; la
+# presentación web es B61.
 
+import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, runtime_checkable
 
-from .origenes import es_error_estructural
+from .origenes import SaludOrigen, es_error_estructural
+
+REGISTRO = logging.getLogger(__name__)
 
 # Categorías cerradas de aviso (criterio 1 de B54): la recuperación NO es una cuarta
 # categoría — cierra el aviso abierto y queda registrada en él.
@@ -144,3 +150,40 @@ def entregar_pendientes(
             entregado = True
         actualizados.append(puerto.registrar_intento_entrega(aviso.id, entregado=entregado))
     return tuple(actualizados)
+
+
+def vigilar_retrasos(
+    saludes: Iterable[SaludOrigen],
+    puerto_avisos: PuertoAvisos | None,
+    notificador: Notificador | None,
+) -> None:
+    """La regla de vigilancia de cadencia (B60, criterio 4): traduce la salud YA calculada
+    a transiciones del `PuertoAvisos` de B54, con el mismo aislamiento que la regla de
+    disparo de B58 (`disparar_avisos`): JAMÁS lanza ni altera la salud que el llamador
+    calculó, así que un fallo del puerto —SQLite bloqueada incluida— queda en el log y no
+    impide devolverla.
+
+    Por cada origen: ``retrasado`` registra ``retraso`` (``registrar_fallo`` abre un único
+    aviso por episodio y absorbe las repeticiones mientras persista: deduplicación de
+    B54, sin reaviso) y cualquier otro estado cierra una sola vez el episodio abierto
+    (``registrar_recuperacion`` sin aviso abierto es no-op): cubre la ejecución a tiempo,
+    la reprogramación y la pausa, que dejan de ser ``retrasado`` al momento. Sin
+    ejecución que enlazar, la evidencia del aviso es mínima (``detalle``/``ejecucion_id``
+    ausentes): el retraso se consulta donde ya vive la salud. Después entrega los
+    pendientes con ``entregar_pendientes``. Sin puerto o sin notificador inyectados no
+    hay vigilancia (composiciones mínimas y pruebas).
+    """
+    if puerto_avisos is None or notificador is None:
+        return
+    try:
+        for salud in saludes:
+            if salud.estado == "retrasado":
+                puerto_avisos.registrar_fallo(salud.origen_id, "retraso")
+            else:
+                puerto_avisos.registrar_recuperacion(salud.origen_id, "retraso")
+        entregar_pendientes(puerto_avisos, notificador)
+    except Exception:
+        REGISTRO.exception(
+            "La vigilancia de retrasos falló tras calcular la salud; la salud calculada "
+            "se devuelve igual",
+        )

@@ -79,3 +79,7 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   los hallazgos 1 y 2 detectaron combinaciones parametrizadas que podían pasar en vacío
   porque el hilo o el doble absorbían la excepción o el método roto no era alcanzado;
   B61/P18 debe afirmar explícitamente que cada método que se rompe fue invocado.
+- 2026-10-26 · Nota trasladada del hallazgo 4 de la ronda 1 de B60, sin cambiar los
+  criterios: la vigilancia solo corre al pedir `salud()`; por tanto, el aviso `retraso`
+  se abre al mirar el panel y no exactamente al cruzar el umbral. B61/P18 debe presentar
+  y acreditar esta semántica de la vista local.

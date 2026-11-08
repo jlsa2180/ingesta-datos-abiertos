@@ -3,13 +3,13 @@
 ID: SUB-nucleo
 RUTA: src/ingesta/nucleo/
 ESTADO: produccion
-RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar, despachar en segundo plano la primera ingesta de un alta manual (B23) y, desde B58, disparar tras cada disparo real (manual y programado) las transiciones persistentes de avisos de fallo y recuperación con una regla única
+RESPONSABILIDAD: ejecutar la ingesta de un origen y detectar cambios por hash (filas nuevas, cambiadas y eliminadas), programar la ingesta periódica por origen con trabajos persistidos y reconciliados al arrancar, despachar en segundo plano la primera ingesta de un alta manual (B23) y, desde B58, disparar tras cada disparo real (manual y programado) las transiciones persistentes de avisos de fallo y recuperación con una regla única —que desde B60 también cierra `retraso` tras una ejecución a tiempo—
 DEPENDE-DE: almacenamiento (API-almacenamiento-repositorio, API-almacenamiento-publicar-version, INTF-almacenamiento-destino, AlmacenTrabajosSQLite en la composición), catalogo (INTF-catalogo-avisos: `PuertoAvisos`, `Notificador`, `categoria_de_fallo`, `entregar_pendientes`), config (API-config-limites), DEP-apscheduler
 USADO-POR: web (B23, a través de la composición: `PuertoDespacho` dispara la primera ingesta de un alta; el programador y las ejecuciones siguen sin exponerse en la UI), fuentes (B09 implementa INTF-nucleo-fuente)
 PROBADO-POR: tests/unit/test_hash.py (P12), tests/unit/test_programador.py, tests/unit/test_despachador.py, tests/unit/test_disparo_avisos.py (B58), tests/e2e/test_cambio_detectado.py (P01 y conteos de P13), tests/e2e/test_web_origenes.py, tests/integracion/test_programador_persistente.py, tests/integracion/test_composicion.py (B36 y B58)
 DOCS: definicion-tecnica.md §Modelo de datos, D4, D5, D11, ADR-0005, plan-pruebas.md (P01, P05, P09, P12, P13)
 RIESGO: alto
-VERIFICADO: 2026-10-14
+VERIFICADO: 2026-10-26
 
 ## Objetivo y límites
 
@@ -42,7 +42,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Ejecutor | `ejecutor.py` (`ejecutar_ingesta`, protocolo `Fuente`, `ResumenIngesta`; desde B58, `disparar_avisos`) |
 | Detección de cambios | `cambios.py` (`hash_fila`, `clave_canonica`, `hash_archivo`, `Deteccion`, `detectar_cambios`) |
 | Programador (B22) | `programador.py` (`Programador`, `DependenciasEjecucion`, `ResumenSincronizacion`, `ejecutar_ingesta_programada`, `id_trabajo`) |
-| Puerto de trabajos (B22; cierre B36) | `trabajos.py` (`PuertoTrabajos`, `TrabajosApscheduler`) |
+| Puerto de trabajos (B22; cierre B36; inicio de programación B60) | `trabajos.py` (`PuertoTrabajos`, `TrabajosApscheduler`) |
 | Despacho no bloqueante (B23) | `despachador.py` (`Despachador`, `PuertoDespacho`) |
 
 ## Interfaces que expone
@@ -66,7 +66,7 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
 | Añadir parámetros de ejecución (salud, tipo) | `ejecutor.py` | test_cambio_detectado | — | valores de producto en duro (NFR6) |
 | Cambiar la sincronización o el disparo de trabajos | `programador.py` + `trabajos.py` (+ `almacenamiento/trabajos.py`) | test_programador + test_programador_persistente + test_composicion | CONTRACT-programacion-persistente | trabajos duplicados o perdidos, ejecuciones solapadas, objetos con conexiones serializados en el job store, acceso al store tras su cierre |
 | Cambiar el despacho no bloqueante | `despachador.py` | test_despachador + test_web_origenes (e2e) | FLOW-web-alta-origen | bloquear la petición HTTP, más de una ejecución simultánea por origen, conexión SQLite compartida entre hilos |
-| Disparo de avisos tras la ingesta (B58) | `ejecutor.py` (`disparar_avisos`) + `despachador.py` + `programador.py` + `composicion.py` (ensamblado) | test_disparo_avisos + test_despachador + test_programador + test_composicion | CONTRACT-error-estructura (vía `categoria_de_fallo`) | que un fallo del puerto altere el resultado cerrado, que la regla se duplique entre caminos o que se dispare `retraso` (B60) |
+| Disparo de avisos tras la ingesta (B58; cierre de `retraso` desde B60) | `ejecutor.py` (`disparar_avisos`) + `despachador.py` + `programador.py` + `composicion.py` (ensamblado) | test_disparo_avisos + test_despachador + test_programador + test_composicion | CONTRACT-error-estructura (vía `categoria_de_fallo`) | que un fallo del puerto altere el resultado cerrado, que la regla se duplique entre caminos o que se ABRA `retraso` aquí (la abre la vigilancia de `calcular_salud`/`vigilar_retrasos`, B60) |
 
 ## Reglas locales
 
@@ -134,7 +134,10 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
   de su red de seguridad y `ejecutar_ingesta_programada` tras cerrar la conexión de la
   ejecución (el puerto abre las suyas). Con `error` registra `fallo` o
   `rotura_estructural` según `categoria_de_fallo(detalle_error)`; con `ok_*` cierra
-  una sola vez esas categorías abiertas (`retraso` es B60); después entrega pendientes.
+  una sola vez esas categorías abiertas y, desde B60, también `retraso` (la ejecución
+  a tiempo ES la renovación de la cadencia); la APERTURA del `retraso` no está aquí,
+  la vigila la salud (`vigilar_retrasos` desde `RepositorioOrigenes.salud()`, B60),
+  porque entre ejecuciones no hay resultado que traducir. Después entrega pendientes.
   JAMÁS lanza: un fallo del `PuertoAvisos` —SQLite bloqueada al consultar pendientes o
   registrar el intento incluido— queda en el log sin alterar el resultado cerrado, sin
   segundo cierre y sin escapar como fallo de la ingesta manual o programada. La
@@ -143,6 +146,17 @@ Detalle completo: `awk -F '\t' '$2=="nucleo"' docs/atlas/generado/ARCHIVOS.tsv`
   CONFIRMADO EN CÓDIGO (`ejecutor.py`, `despachador.py`, `programador.py`,
   `composicion.py`), CONFIRMADO POR PRUEBA (`test_disparo_avisos.py`,
   `test_despachador.py`, `test_programador.py`, `test_composicion.py`).
+- Inicio de programación por el puerto (B60): `PuertoTrabajos.inicio_programacion(id)`
+  devuelve `start_date - intervalo` del `IntervalTrigger` persistido —fecha consciente;
+  `None` si el trabajo no existe o no tiene trigger de intervalo— sin SQL nuevo ni
+  migración. A diferencia de `Job.next_run_time`, que APScheduler avanza en cada
+  vencimiento aunque no haya ejecución completada, el trigger no cambia al disparar:
+  es la evidencia con la que `calcular_salud` (catalogo) mide el retraso, así la
+  referencia nunca es anterior al último `programar()`/`reactivar()` efectivos, un
+  disparo sin ejecución acaba en `retrasado` y el reinicio la conserva. La composición cablea
+  el callable con `id_trabajo` hacia `RepositorioOrigenes.salud()`. CONFIRMADO EN
+  CÓDIGO (`trabajos.py`, `composicion.py`, `almacenamiento/puerto_origenes.py`),
+  CONFIRMADO POR PRUEBA (`test_programador_persistente.py`, `test_puerto_avisos.py`).
 
 ## Limitaciones conocidas
 
