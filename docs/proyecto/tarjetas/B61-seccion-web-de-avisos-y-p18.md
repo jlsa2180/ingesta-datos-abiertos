@@ -1,6 +1,6 @@
 # B61 — Sección web de avisos y P18
 
-ESTADO: Backlog
+ESTADO: Listo
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 67
@@ -32,15 +32,15 @@ VERSION: la rellena `make release`
 ## Brief
 
 - **Objetivo:** Presentar los avisos persistidos de forma segura en la web local y acreditar P18 completo de extremo a extremo.
-- **Contexto:** depende de B58 y B60. Recoge los criterios 3 y 6 del B58 original. Adopta D3 de B14: el canal de F02 es la entidad persistida más su web local, sin red ni dependencias nuevas. SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente» y «Texto visible nuevo o cambiado»; SUB-catalogo §salud y saneado; SUB-config §CHANGE-MAP de i18n; INTF-catalogo-avisos, API-web-rutas-origenes, API-web-rutas-ejecuciones, CONTRACT-error-estructura y CONTRACT-sin-texto-claro-ni-telemetria. B57 ya aplica `detalle_error_seguro` al listado de orígenes y al historial/detalle de ejecuciones. B58 aporta las transiciones por resultado e aislamiento de fallos; B60 aporta la base temporal y las transiciones de `retraso`.
-- **Ficheros:** firma y rutas de `src/ingesta/web/app.py`; nueva plantilla de avisos y navegación correspondiente; textos de `src/ingesta/config/i18n/{es,en}.py`; composición con `PuertoAvisos` inyectado; `tests/integracion/test_{web,seguridad}.py`, `tests/unit/test_i18n.py` y pruebas e2e de P18 con fixture HTML alterada y reloj controlado; atlas web, catálogo, config e interfaces/contratos afectados.
+- **Contexto:** depende de B58 y B60, ya Hechas en `main`. Recoge los criterios 3 y 6 del B58 original. Adopta D3 de B14: el canal de F02 es la entidad persistida más su web local, sin red ni dependencias nuevas. SUB-web §CHANGE-MAP «Nueva ruta o cambio de una existente» y «Texto visible nuevo o cambiado»; SUB-catalogo §salud y saneado; SUB-config §CHANGE-MAP de i18n; INTF-catalogo-avisos, API-web-crear-app, API-web-rutas-origenes, API-web-rutas-ejecuciones, CONTRACT-error-estructura y CONTRACT-sin-texto-claro-ni-telemetria. La firma real de `crear_app` recibe hoy `origenes`, `ejecuciones`, `carpetas` y `despachador`, más los ganchos opcionales; B61 añade `avisos: PuertoAvisos` y la composición le pasa el mismo `RepositorioAvisos` ya compartido por el `Despachador`, el `Programador` y la vigilancia de `RepositorioOrigenes.salud()`. B57 ya aplica `detalle_error_seguro` al listado de orígenes y al historial/detalle de ejecuciones. B58 aporta las transiciones por resultado e aislamiento de fallos; B60 aporta la base temporal y las transiciones de `retraso`.
+- **Ficheros:** `src/ingesta/web/app.py` (firma de `crear_app` y `GET /avisos`); `src/ingesta/web/plantillas/{layout,avisos}.html`; `src/ingesta/composicion.py` (inyección del `RepositorioAvisos` existente); `src/ingesta/config/i18n/{es,en}.py`; `tests/integracion/test_web.py`, `tests/unit/test_i18n.py`, `tests/e2e/test_avisos.py` y la fixture sintética ya versionada `tests/fixtures/wikipedia_tabla/tabla.html` (la alteración se deriva en memoria como en P16); refuerzo de las pruebas parametrizadas de aislamiento en `tests/unit/test_{disparo_avisos,programador,despachador}.py`; corrección cosmética en `tests/unit/test_catalogo_origenes.py`; atlas web, catálogo, config e interfaces/contratos afectados. `tests/integracion/test_seguridad.py` y `tests/e2e/test_historial.py` son regresiones, no requieren cambio salvo que una prueba lo justifique.
 - **Criterios de aceptación:**
-  1. La sección web local, montada por `crear_app` con `PuertoAvisos` inyectado, ofrece rutas y plantilla para pendientes e historial persistido, incluida la ausencia de avisos, y sobrevive al reinicio.
-  2. Cada `ejecucion_id` existente enlaza al detalle de `GET /origenes/{origen_id}/ejecuciones/{ejecucion_id}`; una evidencia ausente o perteneciente a otro origen responde 404 sin revelar esa pertenencia.
-  3. Todo texto visible nuevo usa los catálogos i18n es/en y todo detalle pasa de nuevo por `detalle_error_seguro` al presentarse. HTML, DTO y enlaces no exponen credenciales, URL con secretos ni filas de datos; P08 y P10 siguen en verde.
-  4. P18, con fixture HTML alterada y reloj controlado, prueba de extremo a extremo `fallo`, `rotura_estructural` y `retraso`; deduplicación durante la misma transición; recuperación con cierre único; reactivación tras pausa larga; activación tardía; aislamiento ante persistencia de avisos bloqueada; y persistencia tras reiniciar.
+  1. `crear_app` recibe `avisos: PuertoAvisos` y la composición inyecta el mismo `RepositorioAvisos` que ya usan los disparos y la vigilancia. Una única ruta `GET /avisos`, enlazada desde `layout.html`, presenta por separado avisos abiertos e historial (incluidos los estados vacíos) y conserva el resultado al cerrar y reabrir la SQLite. No llama «visto por el usuario» ni usa como señal de lectura `estado_entrega`: `NotificadorSilencioso` puede dejarlo en `entregado` sin salida visible.
+  2. Cada aviso identifica su origen y, solo cuando tiene `ejecucion_id`, enlaza al detalle existente `GET /origenes/{origen_id}/ejecuciones/{ejecucion_id}`. La ruta de detalle mantiene el mismo 404 para evidencia inexistente o perteneciente a otro origen, sin revelar la pertenencia; `retraso`, cuya evidencia no tiene ejecución, no inventa enlace.
+  3. Todo texto visible nuevo usa claves de los catálogos i18n es/en y todo `detalle` se vuelve a pasar por `detalle_error_seguro` al construir la vista, aunque el puerto ya lo entregue saneado. HTML, DTO y enlaces no exponen credenciales, URL con secretos ni filas de datos; P08 y P10 siguen en verde.
+  4. P18 usa SQLite real, reloj controlado y la fixture sintética de tabla HTML alterada para recorrer `fallo`, `rotura_estructural` y `retraso`; acredita un aviso abierto por episodio, repetición absorbida, recuperación con cierre único y persistencia tras reinicio. Para `retraso`, procesa cada vencimiento del scheduler hasta el instante en que mide la salud, pide primero `salud()` mediante `GET /origenes` y solo entonces comprueba `GET /avisos`: deja explícito que el aviso se abre al MIRAR el panel, no exactamente al cruzar el umbral. Las regresiones de aislamiento de B58 parametrizadas por método y resultado afirman con un contador/espía que el método configurado como roto fue efectivamente invocado; no aceptan combinaciones que pasen en vacío. Las pruebas de reactivación tardía, alta en pausa, reinicio y base temporal de B60 permanecen en verde sin duplicarlas dentro del recorrido P18.
 - **No-objetivos:** no redefinir las reglas de disparo ni el aislamiento de B58; no redefinir la referencia temporal o vigilancia de B60; no cambiar la entidad, migración o semántica de B54; no añadir notificación de escritorio, webhook, correo, cola, proceso externo, red, dependencia, reaviso, purga, silenciamiento ni tope/cadencia de entrega; no sustituir el panel avanzado de F04 ni cerrar automáticamente un origen.
-- **Cómo probar:** integración web en es/en para pendientes, historial, ausencia, enlaces válidos y 404 cruzado; regresiones de saneado y reinicio; P18 e2e con fixture alterada, reloj controlado, SQLite real y dobles que bloqueen persistencia; `uv run pytest tests/integracion/test_web.py tests/integracion/test_seguridad.py tests/unit/test_i18n.py tests/e2e/test_ingesta_tabla_html.py tests/e2e/test_historial.py`; `make verificar test`, con P08 y P10 en verde.
+- **Cómo probar:** integración web en es/en para abiertos, historial, ausencia, navegación, enlaces válidos y 404 cruzado; regresiones de saneado y reinicio; P18 e2e con la fixture HTML alterada, reloj controlado y SQLite real; aislamiento con espías que prueben la invocación de cada método roto; `uv run pytest tests/integracion/test_web.py tests/unit/test_i18n.py tests/unit/test_disparo_avisos.py tests/unit/test_programador.py tests/unit/test_despachador.py tests/e2e/test_avisos.py tests/e2e/test_ingesta_tabla_html.py tests/e2e/test_historial.py tests/integracion/test_seguridad.py tests/integracion/test_programador_persistente.py`; `make verificar test`, con P08 y P10 en verde.
 
 ## Revisión
 
@@ -83,3 +83,15 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   criterios: la vigilancia solo corre al pedir `salud()`; por tanto, el aviso `retraso`
   se abre al mirar el panel y no exactamente al cruzar el umbral. B61/P18 debe presentar
   y acreditar esta semántica de la vista local.
+- 2026-11-07 · Contrastada tras fusionar B60 y puesta en Listo. Estimación para GLM 5.3
+  en modo grande: cabe, con margen ajustado, en una sesión de hasta 45 min al conservar
+  una sola ruta/plantilla de avisos y reutilizar la ruta de detalle, la fixture de P16 y
+  las reglas ya implementadas por B58/B60. P18 prueba el recorrido conjunto mínimo; no
+  repite todas las variantes temporales ya cubiertas por B60. El siguiente ID libre es
+  B63 (`make ids`), pero no hace falta corte. Se incorporan al criterio 4 el procesamiento
+  de todos los vencimientos y la prueba de invocación efectiva de cada método roto.
+- 2026-11-07 · Menores de la ronda 2 de B60: se completa ahora el PROBADO-POR de
+  CONTRACT-programacion-persistente y se ajusta el renglón largo del atlas de catálogo.
+  La errata «se rechaza aquí misma» queda incluida en Ficheros para que la corrija el
+  Desarrollador: el Coordinador no edita pruebas. Ninguno de esos ficheros está gestionado
+  por el kit.
