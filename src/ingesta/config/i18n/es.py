@@ -4,6 +4,7 @@
 TEXTOS: dict[str, str] = {
     "app_titulo": "Ingesta de datos abiertos",
     "nav_origenes": "Orígenes",
+    "nav_avisos": "Avisos",
     # -- listado de orígenes
     "origenes_titulo": "Orígenes",
     "origenes_vacio": "Todavía no hay orígenes registrados.",
@@ -140,4 +141,23 @@ TEXTOS: dict[str, str] = {
         "Falta la confirmación explícita: marca la casilla para eliminar la carpeta."
     ),
     "carpetas_error_interno": "Se produjo un error inesperado al operar con las carpetas.",
+    # -- sección de avisos (B61): abiertos e historial, con sus categorías cerradas.
+    #    El estado de entrega no se presenta: el canal silencioso de F02 no es lectura.
+    "avisos_titulo": "Avisos",
+    "avisos_abiertos": "Avisos abiertos",
+    "avisos_abiertos_vacio": "No hay avisos abiertos.",
+    "avisos_historial": "Historial de avisos",
+    "avisos_historial_vacio": "Todavía no hay avisos registrados.",
+    "avisos_columna_origen": "Origen",
+    "avisos_columna_categoria": "Categoría",
+    "avisos_columna_detalle": "Detalle",
+    "avisos_columna_ocurrencias": "Ocurrencias",
+    "avisos_columna_primera": "Primera ocurrencia",
+    "avisos_columna_ultima": "Última ocurrencia",
+    "avisos_columna_cerrado": "Cerrado",
+    "avisos_columna_evidencia": "Evidencia",
+    "avisos_enlace_evidencia": "Ver ejecución",
+    "categoria_fallo": "Fallo",
+    "categoria_rotura_estructural": "Rotura estructural",
+    "categoria_retraso": "Retraso",
 }

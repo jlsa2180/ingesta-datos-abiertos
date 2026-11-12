@@ -7,15 +7,15 @@
 
 —
 
-## En revisión (0/2)
-
-—
-
-## Listo (1/5)
+## En revisión (1/2)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [B61](tarjetas/B61-seccion-web-de-avisos-y-p18.md) | Sección web de avisos y P18 | funcionalidad | F02 | CE2, NFR2, NFR5, NFR7, R1, R8 | P18, P08, P10 | — | 2026-10-14 | — | — |  |
+| [B61](tarjetas/B61-seccion-web-de-avisos-y-p18.md) | Sección web de avisos y P18 | funcionalidad | F02 | CE2, NFR2, NFR5, NFR7, R1, R8 | P18, P08, P10 | GLM 5.3 | 2026-10-14 | 2026-11-08 | — |  |
+
+## Listo (0/5)
+
+—
 
 ## Backlog (20)
 

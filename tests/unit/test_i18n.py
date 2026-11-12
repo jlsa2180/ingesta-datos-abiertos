@@ -21,7 +21,7 @@ _PLANTILLAS = Path(__file__).parents[2] / "src" / "ingesta" / "web" / "plantilla
 # el catálogo estáticamente, así que solo se exige que la clave use un prefijo conocido.
 _LLAMADA_T_LITERAL = re.compile(r't\(\s*"([a-z_]+)"\s*\)')
 _LLAMADA_T_CONCATENADA = re.compile(r't\(\s*"([a-z_]+_)"\s*\+')
-_PREFIJOS_DINAMICOS_VALIDOS = ("tipo_", "destino_", "estado_")
+_PREFIJOS_DINAMICOS_VALIDOS = ("tipo_", "destino_", "estado_", "categoria_")
 
 
 def test_es_y_en_tienen_exactamente_las_mismas_claves():

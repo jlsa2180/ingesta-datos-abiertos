@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from ingesta.almacenamiento import (
     Repositorio,
+    RepositorioAvisos,
     RepositorioCarpetas,
     RepositorioEjecuciones,
     RepositorioOrigenes,
@@ -80,6 +81,7 @@ def test_el_historial_consulta_las_ejecuciones_que_el_ejecutor_persistio(tmp_pat
             ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
             carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd)),
             despachador=DespachadorFalso(),
+            avisos=RepositorioAvisos(lambda: Repositorio(ruta_bd)),
         )
     ) as client:
         # el listado de orígenes enlaza al historial de cada uno
@@ -186,6 +188,7 @@ def test_la_salud_p17_cubre_fallo_estructural_retraso_recuperacion_pausa_y_reini
                 ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
                 carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
                 despachador=DespachadorFalso(),
+                avisos=RepositorioAvisos(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
             )
         )
 

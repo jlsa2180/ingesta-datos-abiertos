@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from ingesta.almacenamiento import (
     Repositorio,
+    RepositorioAvisos,
     RepositorioCarpetas,
     RepositorioEjecuciones,
     RepositorioOrigenes,
@@ -37,6 +38,7 @@ def cliente(tmp_path, reloj):
         ejecuciones=RepositorioEjecuciones(fabrica),
         carpetas=carpetas,
         despachador=DespachadorFalso(),
+        avisos=RepositorioAvisos(fabrica),
     )
     with TestClient(app) as client:
         yield client, carpetas, ruta_bd, reloj
@@ -318,6 +320,7 @@ def test_un_valueerror_no_previsto_sale_como_error_interno_traducido(tmp_path, r
         ejecuciones=RepositorioEjecuciones(fabrica),
         carpetas=PuertoRoto(),
         despachador=DespachadorFalso(),
+        avisos=RepositorioAvisos(fabrica),
     )
     with TestClient(app) as client:
         r_es = client.post("/carpetas", data={"nombre": "X", "idioma": "es"})

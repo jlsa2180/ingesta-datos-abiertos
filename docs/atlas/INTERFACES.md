@@ -31,6 +31,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 | API-web-rutas-origenes | `GET/POST /origenes`, `GET /origenes/nuevo` | endpoints | web | experimental | [↓](#api-web-rutas-origenes) |
 | INTF-catalogo-ejecuciones | `PuertoEjecuciones` | protocolo | catalogo | experimental | [↓](#intf-catalogo-ejecuciones) |
 | API-web-rutas-ejecuciones | `GET /origenes/{id}/ejecuciones…` | endpoints | web | experimental | [↓](#api-web-rutas-ejecuciones) |
+| API-web-rutas-avisos | `GET /avisos` (B61) | endpoints | web | experimental | [↓](#api-web-rutas-avisos) |
 | INTF-catalogo-carpetas | `PuertoCarpetas` | protocolo | catalogo | experimental | [↓](#intf-catalogo-carpetas) |
 | API-web-rutas-carpetas | `POST /carpetas…`, `GET/POST /carpetas/{id}/eliminar`, `POST /origenes/{id}/mover` (B16) | endpoints | web | experimental | [↓](#api-web-rutas-carpetas) |
 | INTF-catalogo-bundle | `PuertoBundle` (B15) | protocolo | catalogo | experimental | [↓](#intf-catalogo-bundle) |
@@ -293,7 +294,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - ID: API-web-crear-app
 - RUTA: src/ingesta/web/app.py:59
 - ESTADO: experimental
-- FIRMA: `crear_app(*, origenes: PuertoOrigenes, ejecuciones: PuertoEjecuciones, carpetas: PuertoCarpetas, despachador: PuertoDespacho, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI` (B24 añadió `ejecuciones` y B16 añadió `carpetas`, ambos requeridos)
+- FIRMA: `crear_app(*, origenes: PuertoOrigenes, ejecuciones: PuertoEjecuciones, carpetas: PuertoCarpetas, despachador: PuertoDespacho, avisos: PuertoAvisos, al_iniciar: Callable[[], None] | None = None, al_apagar: Callable[[], None] | None = None) -> FastAPI` (B24 añadió `ejecuciones`, B16 `carpetas` y B61 `avisos`, todos requeridos)
 - PROPOSITO: montar la aplicación FastAPI de B23/B24/B16 con inyección de dependencias total: ni la factoría ni importar el módulo abren la base, arrancan hilos o hacen HTTP (criterio 9 de B23).
 - ENTRADAS / SALIDAS: los puertos ya construidos y, opcionalmente, ganchos de ciclo de vida ASGI; devuelve la `FastAPI` lista para montar con uvicorn o `TestClient`.
 - ERRORES: ninguno propio; los de las rutas se documentan en API-web-rutas-origenes, API-web-rutas-ejecuciones y API-web-rutas-carpetas.
@@ -301,7 +302,7 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - USADO-POR: `ingesta.composicion` (real: inyecta `RepositorioOrigenes`, `RepositorioEjecuciones`, `RepositorioCarpetas`, `Despachador` y los ganchos de `Programador`/cierre); tests (dobles de los puertos).
 - PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_web_carpetas.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py, tests/e2e/test_carpetas.py, tests/unit/test_importacion_web.py (sonda de importación).
 - CONTRATOS: FLOW-web-alta-origen
-- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama. B24 añadió `ejecuciones` y B16 añadió `carpetas` requeridos: cambios de firma deliberados de la misma rama que actualizó a todos los llamadores (estabilidad experimental).
+- COMPATIBILIDAD: parámetros con nombre y valor por defecto; añadir uno nuevo opcional no rompe a quien ya la llama. B24 añadió `ejecuciones`, B16 `carpetas` y B61 `avisos` requeridos: cambios de firma deliberados de la misma rama que actualizó a todos los llamadores (estabilidad experimental). La composición inyecta por `avisos` el MISMO `RepositorioAvisos` que ya comparten el disparo manual, el programado y la vigilancia de `salud()` (B58/B60).
 - NO-DEBE: construir sus propias dependencias reales; importar `almacenamiento`, `fuentes`, `sqlite3` ni `httpx`.
 - RIESGO: medio
 - VERIFICADO: 2026-09-28
@@ -360,6 +361,24 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - NO-DEBE: importar `almacenamiento`, `sqlite3` ni `httpx`; paginar, buscar, exportar o borrar; mostrar textos en duro (usa `config.i18n`); maquillar lo que B20 persistió (una abierta no tiene fin ni conteos; la única excepción es presentar el `detalle_error` por `detalle_error_seguro`, que no altera lo guardado).
 - RIESGO: medio
 - VERIFICADO: 2026-09-28
+
+### API-web-rutas-avisos
+
+- ID: API-web-rutas-avisos
+- RUTA: src/ingesta/web/app.py:344
+- ESTADO: experimental
+- FIRMA: `GET /avisos?idioma=` → HTML (avisos abiertos e historial por separado, con sus estados vacíos)
+- PROPOSITO: la sección de avisos de B61 (criterios 1-2): presentar los avisos persistidos por el `PuertoAvisos` de B54 —abiertos (episodio en curso) e historial (cerrados, con su cierre registrado)— enlazada desde la navegación de `layout.html`. Cada aviso identifica su origen por nombre y SOLO enlaza al detalle existente `GET /origenes/{origen_id}/ejecuciones/{ejecucion_id}` cuando tiene `ejecucion_id`: el retraso, sin ejecución, no inventa enlace (la columna de evidencia muestra «—»). El aviso de `retraso` se abre al MIRAR el panel (`GET /origenes` mide la salud y vigila la cadencia), no exactamente al cruzar el umbral.
+- ENTRADAS / SALIDAS: ver FIRMA; consume `PuertoAvisos.avisos()` (inyectado en `crear_app`: el mismo `RepositorioAvisos` del disparo y la vigilancia) y `PuertoOrigenes.listar()` para los nombres; el `detalle` de cada aviso vuelve a pasar por `catalogo.detalle_error_seguro` AL CONSTRUIR LA VISTA, aunque el puerto ya lo entregue saneado (criterio 3 de B61).
+- ERRORES: ninguno propio; el enlace del aviso lleva al detalle de ejecución existente, que mantiene su 404 uniforme para evidencia inexistente o de otro origen (API-web-rutas-ejecuciones), sin revelar la pertenencia.
+- EFECTOS: ninguno: solo lectura; la ruta NO llama a `salud()`, así que no dispara la vigilancia (eso lo hace `GET /origenes`).
+- USADO-POR: navegador o cualquier cliente HTTP local (uso personal, sin autenticación — F01 no la exige); es el canal de F02 decidido en B58: consultar la entidad persistida en la web local.
+- PROBADO-POR: tests/integracion/test_web.py (vacío es/en, separación abiertos/historial, navegación, enlace válido y 404 cruzado, retraso sin enlace, persistencia tras reabrir y re-saneado del detalle), tests/e2e/test_avisos.py (P18 completo: fallo, rotura estructural y retraso con la fixture HTML alterada).
+- CONTRATOS: CONTRACT-error-estructura (la categoría `rotura_estructural` solo por el prefijo exacto, ya persistido por B54), CONTRACT-sin-texto-claro-ni-telemetria
+- COMPATIBILIDAD: primera versión (B61); las categorías presentadas son las cerradas de `CATEGORIAS_AVISO` con claves i18n `categoria_*`.
+- NO-DEBE: presentar `estado_entrega` ni nada como «visto por el usuario» (`NotificadorSilencioso` deja `entregado` sin salida visible: no es señal de lectura); enlazar evidencia inexistente; purgar, silenciar, reavisar o cerrar avisos desde la web; añadir red, canales o dependencias; mostrar textos en duro (usa `config.i18n`).
+- RIESGO: medio
+- VERIFICADO: 2026-11-08
 
 ### INTF-catalogo-carpetas
 
@@ -441,15 +460,15 @@ Si este fichero supera ~250 líneas, se parte por subsistema en `interfaces/<sub
 - RUTA: src/ingesta/catalogo/avisos.py:67
 - ESTADO: experimental
 - FIRMA: `PuertoAvisos` (Protocol, runtime-checkable): `registrar_fallo(origen_id, categoria, *, detalle=None, ejecucion_id=None) -> AvisoConsulta`, `registrar_recuperacion(origen_id, categoria) -> AvisoConsulta | None`, `avisos(origen_id=None) -> list[AvisoConsulta]`, `pendientes_de_entrega() -> list[AvisoConsulta]`, `registrar_intento_entrega(aviso_id, *, entregado) -> AvisoConsulta`; DTO congelado `AvisoConsulta` (id, origen_id, categoria, detalle, ejecucion_id, primera/ultima_ocurrencia, ocurrencias, cerrado_en, estado_entrega, intentos_entrega, ultimo_intento_entrega); protocolo `Notificador.entregar(aviso)`; funciones puras `validar_categoria`, `categoria_de_fallo(detalle_error)`, `entregar_pendientes(puerto, notificador)` y, desde B60, `vigilar_retrasos(saludes, puerto_avisos, notificador)`; `ErrorAviso(ValueError)` con `codigo` i18n; constantes `CATEGORIAS_AVISO = ("fallo","rotura_estructural","retraso")`, `ESTADOS_ENTREGA = ("pendiente","entregado","fallida")`
-- PROPOSITO: el núcleo persistente de avisos de fallo y recuperación (B54, criterios 1-3): registrar y deduplicar por transición, cerrar una sola vez la recuperación y modelar una entrega reintentable, sin disparos (B58) ni presentación web (B58). Cumple CE2/NFR7 consultando el aviso sin logs y NFR5 sin red nueva. Desde B60 posee también la regla de vigilancia de cadencia: `vigilar_retrasos` traduce la salud YA calculada a transiciones de `retraso` con el mismo aislamiento que el disparo de B58 (jamás lanza ni altera la salud que el llamador devuelve).
+- PROPOSITO: el núcleo persistente de avisos de fallo y recuperación (B54, criterios 1-3): registrar y deduplicar por transición, cerrar una sola vez la recuperación y modelar una entrega reintentable, sin disparos (B58) ni presentación web (B61, `GET /avisos`). Cumple CE2/NFR7 consultando el aviso sin logs y NFR5 sin red nueva. Desde B60 posee también la regla de vigilancia de cadencia: `vigilar_retrasos` traduce la salud YA calculada a transiciones de `retraso` con el mismo aislamiento que el disparo de B58 (jamás lanza ni altera la salud que el llamador devuelve).
 - IMPLEMENTACION: `RepositorioAvisos` (almacenamiento, `puerto_avisos.py`) sobre la migración 4 (tabla `aviso` con índice único parcial `(origen_id, categoria) WHERE cerrado_en IS NULL`); conexión nueva por llamada (`repositorio_fabrica`), igual que los puertos de B23/B24/B16.
 - ENTRADAS / SALIDAS: ids de origen/aviso, categoría cerrada y el detalle del fallo (se sanea con `detalle_error_seguro` ANTES de persistir: sin credenciales, URLs con secretos ni filas de datos); salen DTO congelados. `ejecucion_id` enlaza la evidencia de la ocurrencia más reciente.
 - ERRORES: `ErrorAviso` (codigo `avisos_error_categoria`) para una categoría fuera del conjunto cerrado — siempre antes de escribir—; `KeyError` estable para origen o aviso inexistente.
 - EFECTOS: `registrar_fallo` abre un aviso por episodio de (origen, categoría) o absorbe la repetición en el abierto (ultima ocurrencia, contador y evidencia reciente; SIN reaviso: el estado de entrega no se toca); `registrar_recuperacion` cierra UNA vez (sin aviso abierto devuelve `None`: sin recuperaciones fantasma) y el cierre queda registrado en `cerrado_en` (la recuperación no es una cuarta categoría); `entregar_pendientes` registra cada intento en la misma fila del aviso y NO propaga el fallo del notificador (queda `fallida` = pendiente de reintento: nunca convierte una ingesta correcta en `error`). `vigilar_retrasos` (B60): por cada `SaludOrigen`, `retrasado` registra `retraso` (abre un único aviso por episodio y absorbe las repeticiones mientras persista; evidencia mínima, sin ejecución que enlazar) y cualquier otro estado cierra una sola vez el episodio abierto — ejecución a tiempo, reprogramación y pausa incluidas —; después entrega los pendientes. Sin purga propia en F02.
-- USADO-POR: B58 lo disparará desde `ejecutar_ingesta`/`ejecutar_ingesta_programada` y lo presentará en la web; implementado por almacenamiento (`puerto_avisos.py`).
-- PROBADO-POR: tests/unit/test_catalogo_avisos.py (categorías cerradas, prefijo exacto, DTO inmutable, entrega y reintento con notificador falso), tests/integracion/test_puerto_avisos.py (SQLite real: creación, absorción, cierre único, historial, saneado al persistir, entrega atómica, índice del esquema, migración 4 sobre BD existente y persistencia tras reabrir; desde B60, la vigilancia de `RepositorioOrigenes.salud()` con cruce, repetición, recuperación, pausa, reactivación tardía, reinicio y fallo del puerto sin perder la salud).
+- USADO-POR: nucleo lo dispara desde `ejecutar_ingesta`/`ejecutar_ingesta_programada` (B58) y `RepositorioOrigenes.salud()` lo vigila (B60); web lo presenta desde B61 (`GET /avisos`, API-web-rutas-avisos, con el mismo `RepositorioAvisos` que inyecta la composición); implementado por almacenamiento (`puerto_avisos.py`).
+- PROBADO-POR: tests/unit/test_catalogo_avisos.py (categorías cerradas, prefijo exacto, DTO inmutable, entrega y reintento con notificador falso), tests/integracion/test_puerto_avisos.py (SQLite real: creación, absorción, cierre único, historial, saneado al persistir, entrega atómica, índice del esquema, migración 4 sobre BD existente y persistencia tras reabrir; desde B60, la vigilancia de `RepositorioOrigenes.salud()` con cruce, repetición, recuperación, pausa, reactivación tardía, reinicio y fallo del puerto sin perder la salud), tests/integracion/test_web.py y tests/e2e/test_avisos.py (presentación web de B61: separación, enlaces y P18 completo).
 - CONTRATOS: CONTRACT-esquema-versionado (migración 4), CONTRACT-error-estructura (la rotura estructural solo la marca el prefijo exacto `ErrorEstructura:`, vía `es_error_estructural`)
 - COMPATIBILIDAD: primera versión (B54); añadir campos opcionales al DTO no rompe, quitar uno sí.
 - NO-DEBE: aceptar categorías o estados de entrega fuera de los conjuntos cerrados; persistir detalle sin pasar por `detalle_error_seguro`; crear un aviso de "recuperación" o reabrir la entrega al absorber repeticiones; añadir red, procesos, canales (escritorio/webhook/correo) o dependencias; disparar desde el ejecutor o el programador (eso es B58).
 - RIESGO: medio
-- VERIFICADO: 2026-10-26
+- VERIFICADO: 2026-11-08

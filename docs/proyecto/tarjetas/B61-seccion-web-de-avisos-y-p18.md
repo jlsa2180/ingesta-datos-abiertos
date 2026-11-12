@@ -1,17 +1,17 @@
 # B61 — Sección web de avisos y P18
 
-ESTADO: Listo
+ESTADO: En revisión
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 67
 CUBRE: CE2, NFR2, NFR5, NFR7, R1, R8
 PRUEBAS: P18, P08, P10
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-14
-INICIO: —
+INICIO: 2026-11-08
 CIERRE: —
-RAMA: —
+RAMA: feat/B61-seccion-web-avisos
 BLOQUEO: —
 APROBADO: —
 VERSION: —
@@ -63,9 +63,20 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: sección «Avisos» en la web local (`GET /avisos`, enlazada desde el menú, es/en):
+  avisos abiertos e historial por separado, con su categoría (fallo, rotura estructural,
+  retraso), origen, ocurrencias y fechas, y estados vacíos. Cada aviso con ejecución
+  enlaza a su detalle; el retraso, que no tiene ejecución, no enlaza. No se muestra el
+  estado de entrega, porque el canal silencioso de F02 no equivale a «visto».
+- Añadido: P18 de extremo a extremo con el scheduler real, SQLite real y reloj controlado:
+  un aviso por episodio de fallo, rotura estructural y retraso, recuperación con cierre
+  único y persistencia tras reiniciar. El aviso de retraso se abre al mirar el panel
+  (al pedir la salud), no exactamente al cruzar el umbral.
+- Cambiado: las pruebas de aislamiento de avisos de B58 afirman ahora que el método roto
+  fue invocado y solo recorren combinaciones alcanzables.
+- Impacto en comportamiento: `crear_app` recibe `avisos` (obligatorio); la composición le
+  pasa el mismo repositorio de avisos que ya usan los disparos.
+- Atlas actualizado: subsistemas/web.md · subsistemas/catalogo.md · INTERFACES · generado
 
 ## Notas
 
@@ -95,3 +106,11 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   La errata «se rechaza aquí misma» queda incluida en Ficheros para que la corrija el
   Desarrollador: el Coordinador no edita pruebas. Ninguno de esos ficheros está gestionado
   por el kit.
+- 2026-11-08 · Implementación por GLM 5.3 (sesión cortada por límite de uso de Z.AI, 429,
+  con casi todo hecho y sin commitear): ruta, plantilla, i18n, P18 en
+  `tests/e2e/test_avisos.py`, espías de aislamiento y errata de
+  `test_catalogo_origenes.py`. La suite completa pasaba (1201).
+- 2026-11-11 · Remate por el Asistente del PO (no es trabajo de GLM): `ruff format` (3
+  ficheros), `make atlas`, `§Cambios` y `§Notas`, tarjeta a En revisión y commit. El
+  Validador debe revisar el diff completo contra los 4 criterios; en particular que
+  P18 no pase en vacío y que ningún texto o detalle salte `detalle_error_seguro`.

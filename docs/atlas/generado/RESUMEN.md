@@ -12,10 +12,10 @@
 | fuentes | 15 | 0 |
 | nucleo | 6 | 0 |
 | paquete | 2 | 0 |
-| pruebas | 0 | 68 |
-| web | 12 | 0 |
+| pruebas | 0 | 69 |
+| web | 13 | 0 |
 
-Símbolos públicos: 227 · Dependencias internas: 2 · Relaciones prueba→código: 17
+Símbolos públicos: 228 · Dependencias internas: 2 · Relaciones prueba→código: 17
 
 ## Dependencias entre subsistemas
 

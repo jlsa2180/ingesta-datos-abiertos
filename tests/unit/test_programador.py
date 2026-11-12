@@ -454,29 +454,44 @@ class NotificadorNulo:
 
 class PuertoAvisosBloqueado:
     """El ``RepositorioAvisos`` real envuelto para romper UN método, como con la base
-    bloqueada (criterio 2 de B58): el fallo se inyecta sobre el adaptador real."""
+    bloqueada (criterio 2 de B58): el fallo se inyecta sobre el adaptador real.
+    ``llamadas`` cuenta cada invocación ANTES de romper (espía de B61), para afirmar
+    que el método configurado como roto fue efectivamente invocado."""
 
     def __init__(self, base: RepositorioAvisos, metodo_roto: str) -> None:
         self._base = base
         self._metodo_roto = metodo_roto
+        self.llamadas: dict[str, int] = dict.fromkeys(
+            (
+                "registrar_fallo",
+                "registrar_recuperacion",
+                "pendientes_de_entrega",
+                "registrar_intento_entrega",
+            ),
+            0,
+        )
 
     def _romper_si_toca(self, metodo: str) -> None:
         if metodo == self._metodo_roto:
             raise sqlite3.OperationalError("database is locked")
 
     def registrar_fallo(self, *args, **kwargs):
+        self.llamadas["registrar_fallo"] += 1
         self._romper_si_toca("registrar_fallo")
         return self._base.registrar_fallo(*args, **kwargs)
 
     def registrar_recuperacion(self, *args, **kwargs):
+        self.llamadas["registrar_recuperacion"] += 1
         self._romper_si_toca("registrar_recuperacion")
         return self._base.registrar_recuperacion(*args, **kwargs)
 
     def pendientes_de_entrega(self):
+        self.llamadas["pendientes_de_entrega"] += 1
         self._romper_si_toca("pendientes_de_entrega")
         return self._base.pendientes_de_entrega()
 
     def registrar_intento_entrega(self, *args, **kwargs):
+        self.llamadas["registrar_intento_entrega"] += 1
         self._romper_si_toca("registrar_intento_entrega")
         return self._base.registrar_intento_entrega(*args, **kwargs)
 
@@ -536,16 +551,22 @@ def test_la_ingesta_programada_fallida_abre_el_aviso_con_la_ejecucion_enlazada(
     assert (aviso.ejecucion_id, ejecucion["resultado"]) == (ejecucion["id"], "error")
 
 
-@pytest.mark.parametrize(
-    "metodo",
-    [
-        "registrar_fallo",
-        "registrar_recuperacion",
-        "pendientes_de_entrega",
-        "registrar_intento_entrega",
-    ],
-)
-@pytest.mark.parametrize("correcta", [True, False], ids=["ok_con_cambios", "error"])
+# Solo combinaciones ALCANZABLES (refuerzo de B61 sobre los hallazgos 1-2 de la ronda 1
+# de B58): con ejecución fallida la regla registra el fallo y jamás llama a
+# `registrar_recuperacion`; con ejecución correcta cierra recuperaciones y jamás llama a
+# `registrar_fallo`. Antes de disparar se siembra un aviso abierto, para que la entrega
+# pendiente haga alcanzables `pendientes_de_entrega` y `registrar_intento_entrega`.
+COMBINACIONES_ALCANZABLES = [
+    pytest.param("registrar_fallo", False, id="fallo-error"),
+    pytest.param("pendientes_de_entrega", False, id="pendientes-error"),
+    pytest.param("registrar_intento_entrega", False, id="intento-error"),
+    pytest.param("registrar_recuperacion", True, id="recuperacion-ok"),
+    pytest.param("pendientes_de_entrega", True, id="pendientes-ok"),
+    pytest.param("registrar_intento_entrega", True, id="intento-ok"),
+]
+
+
+@pytest.mark.parametrize(("metodo", "correcta"), COMBINACIONES_ALCANZABLES)
 def test_un_fallo_del_puerto_al_disparar_conserva_el_resultado_cerrado(
     repo, fabrica_repo, trabajos, metodo, correcta
 ):
@@ -560,12 +581,15 @@ def test_un_fallo_del_puerto_al_disparar_conserva_el_resultado_cerrado(
         return FuenteDeFilas([{"a": 1}])
 
     esperado = "ok_con_cambios" if correcta else "error"
+    base = RepositorioAvisos(fabrica_repo)
+    base.registrar_fallo(origen.id, "fallo", detalle="timeout")  # pendiente que entregar
+    puerto = PuertoAvisosBloqueado(base, metodo)
     programador(
         repo,
         fabrica_repo,
         trabajos,
         factoria=factoria,
-        avisos=PuertoAvisosBloqueado(RepositorioAvisos(fabrica_repo), metodo),
+        avisos=puerto,
         notificador=NotificadorNulo(),
     ).iniciar()
 
@@ -575,3 +599,4 @@ def test_un_fallo_del_puerto_al_disparar_conserva_el_resultado_cerrado(
         "SELECT resultado FROM ejecucion WHERE origen_id = ?", (origen.id,)
     ).fetchall()
     assert [fila["resultado"] for fila in filas] == [esperado]  # una ejecución, intacta
+    assert puerto.llamadas[metodo] >= 1  # el método roto fue invocado: nada pasa en vacío

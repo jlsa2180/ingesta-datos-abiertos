@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from ingesta.almacenamiento import (
     Repositorio,
+    RepositorioAvisos,
     RepositorioCarpetas,
     RepositorioEjecuciones,
     RepositorioOrigenes,
@@ -74,7 +75,13 @@ def ruta_bd(tmp_path, reloj) -> Path:
 
 
 @pytest.fixture
-def cliente(ruta_bd, reloj, despachador):
+def avisos(ruta_bd, reloj) -> RepositorioAvisos:
+    """El puerto de avisos real sobre la BD de la sección web (B61)."""
+    return RepositorioAvisos(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
+
+
+@pytest.fixture
+def cliente(ruta_bd, reloj, despachador, avisos):
     origenes = RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
     ejecuciones = RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora))
     app = crear_app(
@@ -82,6 +89,7 @@ def cliente(ruta_bd, reloj, despachador):
         ejecuciones=ejecuciones,
         carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
         despachador=despachador,
+        avisos=avisos,
     )
     with TestClient(app) as client:
         yield client, origenes, despachador
@@ -659,6 +667,7 @@ def cliente_salud(ruta_salud, reloj, despachador):
         ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
         carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
         despachador=despachador,
+        avisos=RepositorioAvisos(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
     )
     with TestClient(app) as client:
         yield client, RepositorioOrigenes(lambda: Repositorio(ruta_salud, reloj=reloj.ahora))
@@ -831,6 +840,7 @@ def test_un_origen_sin_fila_de_salud_se_presenta_sin_evidencia_y_sin_500(
         ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
         carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
         despachador=despachador,
+        avisos=RepositorioAvisos(lambda: Repositorio(ruta_salud, reloj=reloj.ahora)),
     )
     with TestClient(app) as client:
         r = client.get("/origenes")
@@ -872,3 +882,182 @@ def test_el_detalle_de_ejecucion_tambien_presenta_el_error_saneado(
     assert ejecuciones.detalle(origen.id, ejecucion.id).detalle_error == detalle
     (salud,) = [s for s in origenes.salud() if s.origen_id == origen.id]
     assert salud.detalle_error == detalle
+
+
+# --------------------------------------------------------------- avisos (B61)
+
+
+def _filas_del_aviso(html, origen_nombre):
+    """Las filas de avisos del origen llamado `origen_nombre` (puede tener abiertos E
+    historial), para aserciones acotadas a ellas (mismo criterio que `_fila_del_listado`
+    de B57)."""
+    return [
+        trozo.split("</tr>")[0]
+        for trozo in html.split("<tr>")
+        if f"<td>{origen_nombre}</td>" in trozo
+    ]
+
+
+def test_la_seccion_de_avisos_vacia_no_es_un_error_en_ambos_idiomas(cliente):
+    client, _, _ = cliente
+    r_es = client.get("/avisos")
+    r_en = client.get("/avisos?idioma=en")
+    assert r_es.status_code == r_en.status_code == 200
+    assert "No hay avisos abiertos." in r_es.text
+    assert "Todavía no hay avisos registrados." in r_es.text
+    assert "There are no open alerts." in r_en.text
+    assert "No alerts have been recorded yet." in r_en.text
+    assert "Avisos abiertos" not in r_en.text and "Open alerts" not in r_es.text
+
+
+def test_el_layout_enlaza_la_seccion_de_avisos(cliente):
+    client, _, _ = cliente
+    for ruta in ("/origenes", "/avisos"):
+        r = client.get(ruta)
+        assert r.status_code == 200
+        assert 'href="/avisos?idioma=es"' in r.text
+
+
+def test_avisos_abiertos_e_historial_se_presentan_por_separado(cliente, ruta_bd, reloj, avisos):
+    """Criterio 1 de B61: abiertos e historial por separado, con la categoría traducida
+    y el origen identificado por su nombre; el estado de entrega no se presenta: no es
+    señal de lectura del usuario (`NotificadorSilencioso` deja `entregado` sin salida)."""
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente, "ConAvisos")
+    avisos.registrar_fallo(origen_id, "fallo", detalle="RuntimeError: boom")
+    reloj.avanzar(timedelta(minutes=10))
+    avisos.registrar_recuperacion(origen_id, "fallo")
+    reloj.avanzar(timedelta(minutes=10))
+    avisos.registrar_fallo(origen_id, "retraso")
+
+    r_es = client.get("/avisos")
+    assert r_es.status_code == 200
+    # un episodio abierto (`retraso`) y uno cerrado (`fallo`): cada fila en su tabla,
+    # el abierto antes del encabezado del historial y el cerrado después
+    assert r_es.text.index("Retraso") < r_es.text.index("Historial de avisos")
+    assert r_es.text.index("Fallo") > r_es.text.index("Historial de avisos")
+    assert r_es.text.count("<td>Fallo</td>") == 1
+    assert r_es.text.count("<td>Retraso</td>") == 1
+    r_en = client.get("/avisos?idioma=en")
+    assert "Failure" in r_en.text and "Delay" in r_en.text
+    # el estado de entrega jamás se presenta como «visto» o pendiente del usuario
+    for r in (r_es, r_en):
+        assert "entregado" not in r.text.lower()
+        assert "pendiente" not in r.text.lower()
+        assert "delivered" not in r.text.lower()
+        assert "pending" not in r.text.lower()
+        assert "visto" not in r.text.lower()
+
+
+def test_el_aviso_con_ejecucion_enlaza_al_detalle_y_el_404_cruzado_no_revela(
+    cliente, ruta_bd, reloj, avisos
+):
+    """Criterio 2 de B61: el enlace al detalle existe solo con `ejecucion_id` y funciona;
+    la misma evidencia bajo el origen equivocado es el mismo 404 de B24, sin revelarla."""
+    client, _, _ = cliente
+    origen_a = _dar_de_alta(cliente, "Uno")
+    origen_b = _dar_de_alta(cliente, "Dos")
+    ajena = _sembrar_ejecucion(
+        ruta_bd, reloj, origen_a, resultado="error", detalle_error="RuntimeError: boom"
+    )
+    avisos.registrar_fallo(origen_a, "fallo", detalle="RuntimeError: boom", ejecucion_id=ajena.id)
+    avisos.registrar_fallo(origen_b, "retraso")
+
+    r = client.get("/avisos")
+    assert r.status_code == 200
+    enlace = f"/origenes/{origen_a}/ejecuciones/{ajena.id}"
+    assert f'{enlace}?idioma=es"' in r.text  # el aviso de fallo enlaza su evidencia
+    assert client.get(enlace).status_code == 200  # y el detalle responde
+
+    # la ejecución ajena bajo el origen B: mismo 404, sin revelar el error de A
+    r_cruzado = client.get(f"/origenes/{origen_b}/ejecuciones/{ajena.id}")
+    assert r_cruzado.status_code == 404
+    assert "RuntimeError" not in r_cruzado.text
+    assert ajena.id not in r_cruzado.text
+
+    # el retraso, sin ejecución que enlazar, no inventa enlace: «—» en su fila
+    (fila_retraso,) = _filas_del_aviso(r.text, "Dos")
+    assert "/ejecuciones/" not in fila_retraso
+    assert "<td>—</td>" in fila_retraso
+
+
+def test_los_avisos_conservan_tras_cerrar_y_reabrir_la_sqlite(cliente, ruta_bd, reloj, avisos):
+    """Criterio 1 de B61: la sección se construye siempre desde el catálogo persistido;
+    cerrar y reabrir la SQLite conserva abiertos e historial."""
+    client, _, _ = cliente
+    origen_id = _dar_de_alta(cliente, "Persistente")
+    avisos.registrar_fallo(origen_id, "rotura_estructural", detalle="ErrorEstructura: boom")
+    reloj.avanzar(timedelta(minutes=10))
+    avisos.registrar_recuperacion(origen_id, "rotura_estructural")
+    reloj.avanzar(timedelta(minutes=10))
+    avisos.registrar_fallo(origen_id, "fallo", detalle="RuntimeError: boom")
+    antes = client.get("/avisos").text
+
+    with Repositorio(ruta_bd, reloj=reloj.ahora):
+        pass  # cerrar y reabrir el plano de control: solo persiste la SQLite
+    despues = crear_app(
+        origenes=RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        despachador=DespachadorFalso(),
+        avisos=RepositorioAvisos(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+    )
+    with TestClient(despues) as cliente_reabierto:
+        r = cliente_reabierto.get("/avisos")
+    assert r.status_code == 200
+    assert "Rotura estructural" in r.text and "Fallo" in r.text
+    # el episodio cerrado sigue en el historial y el abierto sigue abierto
+    filas = _filas_del_aviso(r.text, "Persistente")
+    (fila_cerrada,) = [fila for fila in filas if "Rotura estructural" in fila]
+    assert "Rotura estructural" in fila_cerrada
+    assert r.text.count("<td>Fallo</td>") == antes.count("<td>Fallo</td>")
+
+
+def test_el_detalle_del_aviso_se_sanea_al_construir_la_vista(ruta_bd, reloj, despachador):
+    """Criterio 3 de B61: el `detalle` vuelve a pasar por `detalle_error_seguro` AL
+    CONSTRUIR LA VISTA, aunque el puerto ya lo entregue saneado — aquí el doble lo
+    entrega sucio a propósito: ni credenciales ni query aparecen en el HTML."""
+    from ingesta.catalogo import AvisoConsulta
+
+    momento = reloj.momento
+
+    class PuertoAvisosSucio:
+        """Entrega un aviso cuyo `detalle` NO pasó por el saneado del puerto."""
+
+        def avisos(self, origen_id=None):
+            return [
+                AvisoConsulta(
+                    id="aviso-1",
+                    origen_id="o-1",
+                    categoria="fallo",
+                    detalle=(
+                        "ErrorHttp: la API respondió 500 para "
+                        "https://uscriptor:palabra_secreta@datos.ejemplo.es/api"
+                        "?token=secreto&pagina=2"
+                    ),
+                    ejecucion_id=None,
+                    primera_ocurrencia=momento,
+                    ultima_ocurrencia=momento,
+                    ocurrencias=1,
+                    cerrado_en=None,
+                    estado_entrega="entregado",
+                    intentos_entrega=1,
+                    ultimo_intento_entrega=momento,
+                )
+            ]
+
+    app = crear_app(
+        origenes=RepositorioOrigenes(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd, reloj=reloj.ahora)),
+        despachador=despachador,
+        avisos=PuertoAvisosSucio(),
+    )
+    with TestClient(app) as client:
+        for idioma in ("es", "en"):
+            r = client.get(f"/avisos?idioma={idioma}")
+            assert r.status_code == 200
+            assert "token" not in r.text
+            assert "secreto" not in r.text
+            assert "uscriptor" not in r.text and "palabra_secreta" not in r.text
+            assert "https://datos.ejemplo.es/api" in r.text  # la causa sigue legible

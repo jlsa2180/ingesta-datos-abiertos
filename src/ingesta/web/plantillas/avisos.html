@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+{% block contenido %}
+<h2>{{ t("avisos_titulo") }}</h2>
+<h3>{{ t("avisos_abiertos") }}</h3>
+{% if abiertos %}
+<table>
+  <thead>
+    <tr>
+      <th>{{ t("avisos_columna_origen") }}</th>
+      <th>{{ t("avisos_columna_categoria") }}</th>
+      <th>{{ t("avisos_columna_detalle") }}</th>
+      <th>{{ t("avisos_columna_ocurrencias") }}</th>
+      <th>{{ t("avisos_columna_ultima") }}</th>
+      <th>{{ t("avisos_columna_evidencia") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for aviso in abiertos %}
+    <tr>
+      <td>{{ aviso.origen_nombre }}</td>
+      <td>{{ t("categoria_" + aviso.categoria) }}</td>
+      <td>{% if aviso.detalle %}{{ aviso.detalle }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{{ aviso.ocurrencias }}</td>
+      <td>{{ aviso.ultima_ocurrencia }}</td>
+      <td>{% if aviso.ejecucion_id %}<a href="/origenes/{{ aviso.origen_id }}/ejecuciones/{{ aviso.ejecucion_id }}?idioma={{ idioma }}">{{ t("avisos_enlace_evidencia") }}</a>{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ t("avisos_abiertos_vacio") }}</p>
+{% endif %}
+<h3>{{ t("avisos_historial") }}</h3>
+{% if historial %}
+<table>
+  <thead>
+    <tr>
+      <th>{{ t("avisos_columna_origen") }}</th>
+      <th>{{ t("avisos_columna_categoria") }}</th>
+      <th>{{ t("avisos_columna_detalle") }}</th>
+      <th>{{ t("avisos_columna_ocurrencias") }}</th>
+      <th>{{ t("avisos_columna_primera") }}</th>
+      <th>{{ t("avisos_columna_cerrado") }}</th>
+      <th>{{ t("avisos_columna_evidencia") }}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for aviso in historial %}
+    <tr>
+      <td>{{ aviso.origen_nombre }}</td>
+      <td>{{ t("categoria_" + aviso.categoria) }}</td>
+      <td>{% if aviso.detalle %}{{ aviso.detalle }}{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+      <td>{{ aviso.ocurrencias }}</td>
+      <td>{{ aviso.primera_ocurrencia }}</td>
+      <td>{{ aviso.cerrado_en }}</td>
+      <td>{% if aviso.ejecucion_id %}<a href="/origenes/{{ aviso.origen_id }}/ejecuciones/{{ aviso.ejecucion_id }}?idioma={{ idioma }}">{{ t("avisos_enlace_evidencia") }}</a>{% else %}{{ t("valor_no_aplica") }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{{ t("avisos_historial_vacio") }}</p>
+{% endif %}
+{% endblock %}

@@ -290,7 +290,7 @@ def test_sin_inicio_de_programacion_la_referencia_es_la_de_b53():
 
 
 def test_inicio_de_programacion_ingenua_es_error_de_contrato():
-    """Una fecha ingenua no produce una comparación ingenua: se rechaza aquí misma."""
+    """Una fecha ingenua no produce una comparación ingenua: se rechaza aquí mismo."""
     with pytest.raises(ValueError, match="consciente"):
         _salud(
             programacion_activa=True,

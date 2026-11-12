@@ -1,7 +1,8 @@
 simbolo	tipo	ruta	linea	subsistema
 _Plan	clase	src/ingesta/almacenamiento/_bundle_plan.py	32	almacenamiento
 _VistaArchivo	clase	src/ingesta/fuentes/ckan.py	301	fuentes
-_VistaOrigen	clase	src/ingesta/web/app.py	65	web
+_VistaAviso	clase	src/ingesta/web/app.py	123	web
+_VistaOrigen	clase	src/ingesta/web/app.py	67	web
 abrir_destino	funcion	src/ingesta/almacenamiento/destino.py	186	almacenamiento
 AlmacenTrabajosSQLite	clase	src/ingesta/almacenamiento/trabajos.py	19	almacenamiento
 AltaPrevista	clase	src/ingesta/catalogo/bundle.py	121	catalogo
@@ -49,7 +50,7 @@ contexto_base	funcion	src/ingesta/web/ayudas.py	13	web
 contiene_tabla	funcion	src/ingesta/fuentes/_tabla_sencilla.py	151	fuentes
 cortesia_exportable	funcion	src/ingesta/catalogo/bundle.py	257	catalogo
 CortesiaPorDominio	clase	src/ingesta/fuentes/_cortesia.py	29	fuentes
-crear_app	funcion	src/ingesta/web/app.py	120	web
+crear_app	funcion	src/ingesta/web/app.py	166	web
 DatasetDescubierto	clase	src/ingesta/fuentes/_sobre_ckan.py	65	fuentes
 datasets_de	funcion	src/ingesta/fuentes/_sobre_ckan.py	75	fuentes
 dependencias_registradas	funcion	src/ingesta/nucleo/programador.py	71	nucleo

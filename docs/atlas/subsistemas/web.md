@@ -3,18 +3,25 @@
 ID: SUB-web
 RUTA: src/ingesta/web/
 ESTADO: produccion
-RESPONSABILIDAD: interfaz web local mínima (B23): registrar orígenes manualmente, lanzar su primera ingesta sin bloquear la interfaz, listar los orígenes con destino, estado y — desde B57 — su salud persistida de B53 (última ejecución, resultado, último error saneado, frecuencia y cadencia), consultar desde B24 el historial de ejecuciones de cada origen (listado con filtro y detalle) y organizar desde B16 los orígenes en carpetas y subcarpetas, en español e inglés
-DEPENDE-DE: catalogo (INTF-catalogo-origenes: `PuertoOrigenes`; INTF-catalogo-ejecuciones: `PuertoEjecuciones`; INTF-catalogo-carpetas: `PuertoCarpetas`, B16), nucleo (INTF-nucleo-despacho: `PuertoDespacho`), config (API-config-i18n), DEP-fastapi, DEP-jinja2
-USADO-POR: ingesta.composicion (raíz de composición fuera de este subsistema: monta `RepositorioOrigenes`/`RepositorioEjecuciones`/`RepositorioCarpetas`/`Despachador`/`Programador` reales y llama a `crear_app`)
-PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_web_carpetas.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py (P10), tests/e2e/test_carpetas.py (B16), tests/unit/test_i18n.py (P05), tests/unit/test_importacion_web.py (sonda de importación)
-DOCS: definicion-tecnica.md §Arquitectura e Interfaz MVP, D4, D7, D11, NFR2, NFR3, NFR7, tarjetas B23, B24 y B16
+RESPONSABILIDAD: interfaz web local mínima (B23): registrar orígenes manualmente, lanzar su primera ingesta sin bloquear la interfaz, listar los orígenes con destino, estado y — desde B57 — su salud persistida de B53 (última ejecución, resultado, último error saneado, frecuencia y cadencia), consultar desde B24 el historial de ejecuciones de cada origen (listado con filtro y detalle), organizar desde B16 los orígenes en carpetas y subcarpetas y presentar desde B61 los avisos persistidos de B54 (abiertos e historial), en español e inglés
+DEPENDE-DE: catalogo (INTF-catalogo-origenes: `PuertoOrigenes`; INTF-catalogo-ejecuciones: `PuertoEjecuciones`; INTF-catalogo-carpetas: `PuertoCarpetas`, B16; INTF-catalogo-avisos: `PuertoAvisos`, B61), nucleo (INTF-nucleo-despacho: `PuertoDespacho`), config (API-config-i18n), DEP-fastapi, DEP-jinja2
+USADO-POR: ingesta.composicion (raíz de composición fuera de este subsistema: monta `RepositorioOrigenes`/`RepositorioEjecuciones`/`RepositorioCarpetas`/`Despachador`/`Programador` reales y llama a `crear_app`, que desde B61 recibe también el `RepositorioAvisos` compartido)
+PROBADO-POR: tests/integracion/test_web.py, tests/integracion/test_web_carpetas.py, tests/integracion/test_puerto_ejecuciones.py, tests/e2e/test_web_origenes.py, tests/e2e/test_historial.py (P10), tests/e2e/test_carpetas.py (B16), tests/e2e/test_avisos.py (P18, B61), tests/unit/test_i18n.py (P05), tests/unit/test_importacion_web.py (sonda de importación)
+DOCS: definicion-tecnica.md §Arquitectura e Interfaz MVP, D4, D7, D11, NFR2, NFR3, NFR7, tarjetas B23, B24, B16 y B61
 RIESGO: medio
-VERIFICADO: 2026-10-13
+VERIFICADO: 2026-11-08
 
 ## Objetivo y límites
 
-FastAPI + Jinja2, sin JavaScript ni build de frontend (D4). Expone exactamente cinco rutas:
+FastAPI + Jinja2, sin JavaScript ni build de frontend (D4). Expone las rutas siguientes:
 
+- `GET /avisos` (B61): la sección de avisos —abiertos e historial por separado, con sus
+  estados vacíos— de la entidad persistida por B54, enlazada desde la navegación del
+  `layout`. Cada aviso identifica su origen por nombre, presenta su categoría traducida
+  (`categoria_*`), las ocurrencias del episodio y el `detalle` re-saneado
+  (`catalogo.detalle_error_seguro` al construir la vista), y solo enlaza al detalle de
+  ejecución existente cuando tiene `ejecucion_id`: el retraso, sin ejecución, no inventa
+  enlace. El estado de entrega no se presenta: no es señal de lectura del usuario.
 - `GET /origenes`: la vista de orígenes (B16; salud desde B57): la raíz y el árbol de
   carpetas navegable siempre visibles, camino de navegación (breadcrumb), y en la
   carpeta pedida (`?carpeta=`; la raíz si falta) sus subcarpetas y sus orígenes directos
@@ -70,7 +77,7 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
 | Rutas de carpetas (B16) | `rutas_carpetas.py` (`registrar_rutas_carpetas`: crear, renombrar, mover, eliminar con confirmación y mover origen) |
 | Ayudas compartidas de rutas | `ayudas.py` (contexto de idioma, páginas de error 400/404, mensajes por código i18n, URLs de retorno) |
 | Traducción formulario → solicitud | `formularios.py` (`ValoresFormularioOrigen`, `construir_solicitud`) |
-| Plantillas Jinja2 | `plantillas/layout.html`, `plantillas/origenes_lista.html` (árbol y carpetas desde B16), `plantillas/origenes_nuevo.html`, `plantillas/carpeta_eliminar.html` (B16), `plantillas/ejecuciones_lista.html` y `plantillas/ejecucion_detalle.html` (B24), `plantillas/error.html` (400/404 legibles) |
+| Plantillas Jinja2 | `plantillas/layout.html`, `plantillas/origenes_lista.html` (árbol y carpetas desde B16), `plantillas/origenes_nuevo.html`, `plantillas/carpeta_eliminar.html` (B16), `plantillas/ejecuciones_lista.html` y `plantillas/ejecucion_detalle.html` (B24), `plantillas/avisos.html` (B61), `plantillas/error.html` (400/404 legibles) |
 
 ## Interfaces que expone
 
@@ -80,6 +87,7 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
 | API-web-rutas-origenes | `GET/POST /origenes`, `GET /origenes/nuevo` | [INTERFACES.md](../INTERFACES.md) |
 | API-web-rutas-ejecuciones | `GET /origenes/{id}/ejecuciones`, `GET /origenes/{id}/ejecuciones/{ejecucion_id}` (B24) | [INTERFACES.md](../INTERFACES.md) |
 | API-web-rutas-carpetas | rutas de carpetas y mover origen (B16) | [INTERFACES.md](../INTERFACES.md) |
+| API-web-rutas-avisos | `GET /avisos` (B61) | [INTERFACES.md](../INTERFACES.md) |
 
 ## CHANGE-MAP
 
@@ -179,6 +187,18 @@ Detalle completo: `awk -F '\t' '$2=="web"' docs/atlas/generado/ARCHIVOS.tsv`
   ausente es `404` aunque no se confirme. La reubicación (nunca borrado de orígenes) la
   garantiza el puerto (CONTRACT-carpetas-eliminacion-conserva). CONFIRMADO POR PRUEBA
   (test_web_carpetas.py::test_eliminar_sin_confirmacion…, ::test_eliminar_con_confirmacion…).
+- **La sección de avisos solo lee el puerto compartido (B61):** `GET /avisos` consume
+  `PuertoAvisos.avisos()` —el MISMO `RepositorioAvisos` del disparo y la vigilancia que
+  inyecta la composición— y separa abiertos (`cerrado_en` nulo) de historial, con estados
+  vacíos en ambos idiomas; NO llama a `salud()`: el aviso de `retraso` se abre al MIRAR
+  el panel de orígenes (ahí vive la vigilancia), no exactamente al cruzar el umbral. El
+  `estado_entrega` no se presenta en ninguna forma (`NotificadorSilencioso` puede dejar
+  `entregado` sin salida visible: no es señal de lectura), el enlace al detalle existe
+  SOLO con `ejecucion_id` (el retraso no lo tiene) y mantiene el 404 uniforme de B24
+  para evidencia ajena, y el `detalle` vuelve a pasar por `detalle_error_seguro` al
+  construir la vista aunque el puerto ya lo entregue saneado. CONFIRMADO EN CÓDIGO
+  (`app.py` `avisos_abiertos_y_historial`, `_vista_de_aviso`), CONFIRMADO POR PRUEBA
+  (test_web.py sección avisos; P18 en tests/e2e/test_avisos.py).
 
 ## Limitaciones conocidas
 

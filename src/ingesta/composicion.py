@@ -288,7 +288,8 @@ def construir_app(ruta_bd: Path) -> FastAPI:
     return crear_app(
         # B60: la salud consulta el inicio de la programación vigente SOLO por el puerto
         # de trabajos (sin SQL nuevo) y vigila el retraso con el MISMO RepositorioAvisos
-        # y Notificador de B58, así la regla es una sola también para `retraso`.
+        # y Notificador de B58, así la regla es una sola también para `retraso`. B61: la
+        # web presenta los avisos por ese MISMO puerto, sin canal nuevo.
         origenes=RepositorioOrigenes(
             lambda: Repositorio(ruta_bd),
             inicio_programacion=lambda origen_id: trabajos.inicio_programacion(
@@ -300,6 +301,7 @@ def construir_app(ruta_bd: Path) -> FastAPI:
         ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
         carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd)),
         despachador=despachador,
+        avisos=avisos,
         al_iniciar=_iniciar,
         al_apagar=_apagar,
     )

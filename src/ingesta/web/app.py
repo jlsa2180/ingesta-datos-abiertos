@@ -21,7 +21,9 @@ from ingesta.catalogo import (
     FILTROS_EJECUCION,
     TIPOS_DESTINO_DISPONIBLES,
     TIPOS_ORIGEN_DISPONIBLES,
+    AvisoConsulta,
     ErrorFiltroEjecucion,
+    PuertoAvisos,
     PuertoCarpetas,
     PuertoEjecuciones,
     PuertoOrigenes,
@@ -117,12 +119,57 @@ def _vista_de_origen(origen: ResumenOrigen, salud: SaludOrigen | None) -> _Vista
     )
 
 
+@dataclass(frozen=True)
+class _VistaAviso:
+    """Un aviso listo para presentar (B61): identidad, categoría y evidencia mínima.
+
+    El ``detalle`` vuelve a pasar por ``detalle_error_seguro`` al construir la vista
+    aunque el puerto ya lo entregue saneado (criterio 3): la vista no confía. Sin
+    ``ejecucion_id`` no hay enlace que construir: la evidencia del retraso no tiene
+    ejecución (criterio 2). El estado de entrega NO viaja: el canal silencioso de F02
+    puede dejar el aviso ``entregado`` sin salida visible, así que nada aquí se presenta
+    como «visto por el usuario» (criterio 1).
+    """
+
+    id: str
+    origen_id: str
+    origen_nombre: str
+    categoria: str
+    detalle: str | None  # re-saneado al construir la vista
+    ejecucion_id: str | None
+    primera_ocurrencia: datetime
+    ultima_ocurrencia: datetime
+    ocurrencias: int
+    cerrado_en: datetime | None
+
+
+def _vista_de_aviso(aviso: AvisoConsulta, nombre_de_origen: dict[str, str]) -> _VistaAviso:
+    """La fila del aviso: el nombre visible de su origen y el detalle ya re-saneado.
+
+    Si el origen ya no está en el catálogo (no hay borrado de orígenes en F02, pero la
+    vista no debe fiarse), la fila identifica el origen por su id: nunca un 500.
+    """
+    return _VistaAviso(
+        id=aviso.id,
+        origen_id=aviso.origen_id,
+        origen_nombre=nombre_de_origen.get(aviso.origen_id, aviso.origen_id),
+        categoria=aviso.categoria,
+        detalle=detalle_error_seguro(aviso.detalle),
+        ejecucion_id=aviso.ejecucion_id,
+        primera_ocurrencia=aviso.primera_ocurrencia,
+        ultima_ocurrencia=aviso.ultima_ocurrencia,
+        ocurrencias=aviso.ocurrencias,
+        cerrado_en=aviso.cerrado_en,
+    )
+
+
 def crear_app(
     *,
     origenes: PuertoOrigenes,
     ejecuciones: PuertoEjecuciones,
     carpetas: PuertoCarpetas,
     despachador: PuertoDespacho,
+    avisos: PuertoAvisos,
     al_iniciar: Callable[[], None] | None = None,
     al_apagar: Callable[[], None] | None = None,
 ) -> FastAPI:
@@ -130,9 +177,11 @@ def crear_app(
 
     ``al_iniciar``/``al_apagar`` son ganchos opcionales del ciclo de vida ASGI (p. ej.
     arrancar y cerrar el programador real): la composición los inyecta; construir la app
-    nunca los ejecuta por sí sola (criterio 9 de B23). B16 añadió ``carpetas``
-    (requerido): cambio de firma deliberado de la misma rama que actualizó a todos los
-    llamadores (estabilidad experimental, como `ejecuciones` en B24).
+    nunca los ejecuta por sí sola (criterio 9 de B23). B16 añadió ``carpetas`` y B61
+    ``avisos`` (ambos requeridos): cambios de firma deliberados de la misma rama que
+    actualizó a todos los llamadores (estabilidad experimental, como `ejecuciones` en
+    B24). La composición inyecta el MISMO ``RepositorioAvisos`` que ya comparten el
+    disparo manual, el programado y la vigilancia de ``salud()``.
     """
 
     @asynccontextmanager
@@ -291,5 +340,22 @@ def crear_app(
             detalle_error=detalle_error_seguro(ejecucion.detalle_error),
         )
         return plantillas.TemplateResponse(request, "ejecucion_detalle.html", contexto)
+
+    @app.get("/avisos", response_class=HTMLResponse)
+    async def avisos_abiertos_y_historial(
+        request: Request, idioma: str | None = None
+    ) -> HTMLResponse:
+        """La sección de avisos (B61): abiertos e historial por separado, con sus estados
+        vacíos. Cada aviso identifica su origen y solo enlaza al detalle de ejecución
+        cuando tiene ``ejecucion_id``; el retraso, sin ejecución, no inventa enlace. El
+        estado de entrega no se presenta: no es señal de lectura del usuario."""
+        contexto = contexto_base(request, idioma)
+        nombre_de_origen = {origen.id: origen.nombre for origen in origenes.listar()}
+        vistas = [_vista_de_aviso(aviso, nombre_de_origen) for aviso in avisos.avisos()]
+        contexto.update(
+            abiertos=[vista for vista in vistas if vista.cerrado_en is None],
+            historial=[vista for vista in vistas if vista.cerrado_en is not None],
+        )
+        return plantillas.TemplateResponse(request, "avisos.html", contexto)
 
     return app
