@@ -7,11 +7,9 @@
 
 —
 
-## En revisión (1/2)
+## En revisión (0/2)
 
-| ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
-|---|---|---|---|---|---|---|---|---|---|---|
-| [B61](tarjetas/B61-seccion-web-de-avisos-y-p18.md) | Sección web de avisos y P18 | funcionalidad | F02 | CE2, NFR2, NFR5, NFR7, R1, R8 | P18, P08, P10 | GLM 5.3 | 2026-10-14 | 2026-11-08 | — |  |
+—
 
 ## Listo (0/5)
 
@@ -42,7 +40,7 @@
 | [B62](tarjetas/B62-ordenar-transiciones-concurrentes-de-avisos.md) | Ordenar transiciones concurrentes de avisos | tecnica | F03 | — | — | — | 2026-10-26 | — | — |  |
 | [B17](tarjetas/B17-edicion-empresarial-usuarios-roles-y-permisos.md) | Edición empresarial: usuarios, roles y permisos | funcionalidad | F06 | — | — | — | 2026-09-18 | — | — |  |
 
-## Hecho (10)
+## Hecho (11)
 
 | ID | Tarjeta | Tipo | Fase | Cubre | Pruebas | Modelo | Creada | Inicio | Cierre | Aprobado |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -56,6 +54,7 @@
 | [B54](tarjetas/B54-alertas-de-fallo-y-recuperacion-sin-revisar-logs.md) | Núcleo persistente de avisos de fallo y recuperación | funcionalidad | F02 | CE2, NFR5, NFR7, R1, R8 | P08 | GLM 5.3 | 2026-10-03 | 2026-10-14 | 2026-10-14 | ✓ |
 | [B58](tarjetas/B58-disparo-y-presentacion-de-avisos.md) | Disparo robusto de avisos | funcionalidad | F02 | CE2, NFR5, R1 | P08 | GLM 5.3 | 2026-10-14 | 2026-10-14 | 2026-10-14 | ✓ |
 | [B60](tarjetas/B60-base-temporal-correcta-del-retraso.md) | Base temporal correcta del retraso | funcionalidad | F02 | CE2, NFR7, R8 | — | GLM 5.3 | 2026-10-14 | 2026-10-26 | 2026-11-07 | ✓ |
+| [B61](tarjetas/B61-seccion-web-de-avisos-y-p18.md) | Sección web de avisos y P18 | funcionalidad | F02 | CE2, NFR2, NFR5, NFR7, R1, R8 | P18, P08, P10 | GLM 5.3 | 2026-10-14 | 2026-11-08 | 2026-11-14 | ✓ |
 
 ## Histórico
 

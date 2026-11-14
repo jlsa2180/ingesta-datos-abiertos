@@ -1,6 +1,6 @@
 # B61 — Sección web de avisos y P18
 
-ESTADO: En revisión
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 67
@@ -10,10 +10,10 @@ RESPONSABLE: Desarrollador
 MODELO: GLM 5.3
 CREADA: 2026-10-14
 INICIO: 2026-11-08
-CIERRE: —
+CIERRE: 2026-11-14
 RAMA: feat/B61-seccion-web-avisos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-11-14
 VERSION: —
 
 <!--
