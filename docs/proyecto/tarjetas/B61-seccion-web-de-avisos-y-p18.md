@@ -1,19 +1,19 @@
 # B61 — Sección web de avisos y P18
 
-ESTADO: Listo
+ESTADO: Hecho
 TIPO: funcionalidad
 FASE: F02
 PRIORIDAD: 67
 CUBRE: CE2, NFR2, NFR5, NFR7, R1, R8
 PRUEBAS: P18, P08, P10
 RESPONSABLE: Desarrollador
-MODELO: —
+MODELO: GLM 5.3
 CREADA: 2026-10-14
-INICIO: —
-CIERRE: —
-RAMA: —
+INICIO: 2026-11-08
+CIERRE: 2026-11-14
+RAMA: feat/B61-seccion-web-avisos
 BLOQUEO: —
-APROBADO: —
+APROBADO: PO · 2026-11-14
 VERSION: —
 
 <!--
@@ -56,6 +56,89 @@ Hallazgos: 1. (BLOQUEANTE|menor) … | Ninguno
 Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROBADO: eso es del PO)
 ```
 
+```text
+Ronda 1 · Revisor: Validador · Claude Opus 5.5   Modo: completa   Commit/rama revisada: cdf9e09 (feat/B61-seccion-web-avisos, diff contra main)
+Verificación: make verificar test → verde (1201 passed, cobertura 98 %, app.py 100 %, ATLAS OK,
+  gitleaks sin secretos; avisos conocidos origenes.py 430 y archivo.py 437 líneas, de B59);
+  make lint → verde (ruff check y format). P18 ejecutada 4 veces sola y una junto a tests/e2e y
+  test_programador_persistente.py: verde siempre, ~0,2 s, sin sleep (la espera es un
+  threading.Event con timeout de 5 s como red de seguridad). El sandbox no me dejó lanzar un
+  bucle de repeticiones. Sonda propia fuera del repo (scratchpad, no versionada): (a) nombre
+  de origen `<script>…`, detalle con `<b>` y un `ejecucion_id` con `"><img onerror>` salen
+  escapados (autoescape de Jinja2Templates, también dentro del href); (b) mutante: si
+  `_vista_de_aviso` no re-saneara, el secreto aparecería en el HTML; por tanto
+  test_el_detalle_del_aviso_se_sanea_al_construir_la_vista no pasa en vacío.
+Criterios de la tarjeta:
+  1 cumplido: `crear_app(..., avisos: PuertoAvisos)` obligatorio; composicion.py pasa la
+    MISMA variable `avisos` que ya reciben Despachador, Programador y RepositorioOrigenes;
+    una sola ruta GET /avisos enlazada desde layout.html; abiertos (`cerrado_en` nulo) e
+    historial separados, con estados vacíos es/en; `_VistaAviso` no lleva `estado_entrega`
+    y la prueba comprueba que no aparecen «entregado/pendiente/visto/delivered/pending»;
+    web solo importa de catalogo (AvisoConsulta, PuertoAvisos) y atlas-check pasa.
+  2 cumplido: el enlace solo existe con `ejecucion_id` (retraso muestra «—»); reutiliza la
+    ruta de detalle de B24, y el 404 cruzado sin revelar el error ni el id está probado.
+  3 cumplido: 20 claves nuevas por idioma (test_i18n acepta el prefijo dinámico
+    `categoria_` y sigue exigiendo las mismas claves en es/en); `detalle` siempre pasa por
+    `detalle_error_seguro` al construir la vista (mutante detectado); P08/P10
+    (test_seguridad.py, test_historial.py) en verde.
+  4 cumplido: P18 recorre fallo → repetición (ocurrencias 2) → recuperación → rotura
+    estructural (fixture alterada en memoria, prefijo ErrorEstructura:) → recuperación →
+    retraso, con scheduler APScheduler real, SQLite real y reloj anclado. Procesa cada
+    vencimiento (los vencidos fuera de la gracia de misfire, en bucle hasta que
+    next_run_time supera el reloj, comprobando que no se ejecutó nada), afirma que
+    /avisos NO muestra el retraso antes de pedir /origenes y sí después, sin enlace;
+    cierra el retraso con la siguiente ejecución a tiempo y reinicia sobre la misma SQLite
+    (sin abiertos, una fila por categoría en el historial, ocurrencias [1, 1, 2]). Las
+    combinaciones de aislamiento quedan con espía `>= 1` sobre el método roto.
+Checklist de lineamientos: ✓ 1-8 (sin red, dependencias, canales ni sleep reales; textos en
+  i18n; reglas de arquitectura respetadas; atlas e INTERFACES actualizados).
+Aislamiento (pregunta 5): la restricción a combinaciones «alcanzables» es correcta según
+  `disparar_avisos` (ejecutor.py:168-178): con `error` solo se llama a `registrar_fallo` y
+  con `ok_*` solo a `registrar_recuperacion`, y después siempre a `entregar_pendientes`. Las
+  parejas eliminadas (recuperación+error, fallo+ok) nunca invocaban el método roto: pasaban
+  en vacío, así que no se pierde cobertura legítima. Las 6 restantes de test_disparo_avisos y
+  test_programador cubren los 4 métodos, y la siembra de un pendiente hace alcanzables
+  `pendientes_de_entrega` y `registrar_intento_entrega`. Ninguna pasa en vacío: el espía lo
+  impide. Solo el camino manual (test_despachador) no prueba `registrar_recuperacion` roto
+  con ok (antes tampoco: pasaba en vacío); usa la misma función que ya cubren las otras
+  dos pruebas (ver menor 4).
+Hallazgos:
+  1. (menor) Texto del historial vacío engañoso: «Todavía no hay avisos registrados.» / «No
+     alerts have been recorded yet.» sale bajo «Historial de avisos» también cuando HAY
+     avisos abiertos en la misma página (el historial solo lista los cerrados). Mejor «No hay
+     avisos cerrados.» / «There are no closed alerts.» (cambiar es/en, test_web.py y
+     test_avisos.py).
+  2. (menor) test_los_avisos_conservan_tras_cerrar_y_reabrir_la_sqlite es débil: la
+     aserción sobre `fila_cerrada` es tautológica (filtra por «Rotura estructural» y
+     vuelve a comprobarlo); no afirma que la rotura quede después de «Historial de avisos»
+     ni que el fallo siga entre los abiertos, como dice su comentario; y el `with
+     Repositorio(...): pass` no cierra nada que estuviera abierto. P18 cubre la
+     persistencia tras reiniciar, así que no bloquea. Basta con comparar posiciones por
+     encabezado, como en test_avisos_abiertos_e_historial_se_presentan_por_separado.
+  3. (menor) P18 afirma el cierre único del fallo solo al cerrarlo (`cerrado_en ==
+     cierre_fallo`). Las ejecuciones correctas posteriores (recuperación de la rotura y del
+     retraso) y el reinicio no vuelven a comprobar que su `cerrado_en` y el de la rotura no
+     cambian; al final solo se comprueba `ocurrencias`. La idempotencia ya la prueba B54
+     (test_puerto_avisos.py), pero conviene un `assert` final de los `cerrado_en`
+     guardados.
+  4. (menor, opcional) test_despachador.py: falta una variante con ingesta correcta y
+     `registrar_recuperacion` roto para el camino manual. Lo cubre la misma
+     `disparar_avisos` en test_disparo_avisos (recuperacion-ok) y en test_programador; si
+     no se añade, conviene un comentario más preciso en METODOS_ALCANZABLES.
+  5. (menor, atlas) API-web-crear-app sigue con `RUTA: src/ingesta/web/app.py:59` (ya era
+     incorrecta en main, 120; ahora la función está en la línea 166). B61 tocó esa ficha
+     (FIRMA y COMPATIBILIDAD) sin corregirla. Las otras RUTA de app.py (153, 238) también
+     están desfasadas; la nueva API-web-rutas-avisos (344) es correcta.
+  Observación (no es hallazgo): P18 usa `scheduler._process_jobs()`, una API privada de
+  APScheduler, y el hilo del BackgroundScheduler está vivo a la vez. Es el mismo método ya
+  aceptado en test_programador_persistente.py, protegido por el lock de jobstores de
+  APScheduler y por la señal; no he visto inestabilidad. Si se actualiza APScheduler, es el
+  primer sitio que hay que mirar.
+Veredicto: VISTO BUENO (técnico; los menores 1-3 pueden ir en esta rama o en una tarjeta
+  aparte, a decisión del PO; el 4 y el 5 son opcionales). Aprobar, fusionar y cerrar F02
+  corresponde al PO.
+```
+
 ## Cambios
 
 <!-- Lo que irá al CHANGELOG al publicar (make release). Tipos: Añadido, Cambiado, Corregido, Eliminado, Seguridad.
@@ -63,9 +146,20 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
      Una entrada puede ocupar varios renglones: sangra los de continuación; terminan en la siguiente viñeta,
      encabezado o línea en blanco (make release y make fe-erratas los leen completos). -->
 
-- Añadido: …
-- Impacto en comportamiento: …
-- Atlas actualizado: generado · subsistemas/… · INTERFACES API-… · CONTRATOS … · ninguno
+- Añadido: sección «Avisos» en la web local (`GET /avisos`, enlazada desde el menú, es/en):
+  avisos abiertos e historial por separado, con su categoría (fallo, rotura estructural,
+  retraso), origen, ocurrencias y fechas, y estados vacíos. Cada aviso con ejecución
+  enlaza a su detalle; el retraso, que no tiene ejecución, no enlaza. No se muestra el
+  estado de entrega, porque el canal silencioso de F02 no equivale a «visto».
+- Añadido: P18 de extremo a extremo con el scheduler real, SQLite real y reloj controlado:
+  un aviso por episodio de fallo, rotura estructural y retraso, recuperación con cierre
+  único y persistencia tras reiniciar. El aviso de retraso se abre al mirar el panel
+  (al pedir la salud), no exactamente al cruzar el umbral.
+- Cambiado: las pruebas de aislamiento de avisos de B58 afirman ahora que el método roto
+  fue invocado y solo recorren combinaciones alcanzables.
+- Impacto en comportamiento: `crear_app` recibe `avisos` (obligatorio); la composición le
+  pasa el mismo repositorio de avisos que ya usan los disparos.
+- Atlas actualizado: subsistemas/web.md · subsistemas/catalogo.md · INTERFACES · generado
 
 ## Notas
 
@@ -95,3 +189,11 @@ Veredicto: pendiente | VISTO BUENO | CAMBIOS   (el Validador nunca escribe APROB
   La errata «se rechaza aquí misma» queda incluida en Ficheros para que la corrija el
   Desarrollador: el Coordinador no edita pruebas. Ninguno de esos ficheros está gestionado
   por el kit.
+- 2026-11-08 · Implementación por GLM 5.3 (sesión cortada por límite de uso de Z.AI, 429,
+  con casi todo hecho y sin commitear): ruta, plantilla, i18n, P18 en
+  `tests/e2e/test_avisos.py`, espías de aislamiento y errata de
+  `test_catalogo_origenes.py`. La suite completa pasaba (1201).
+- 2026-11-11 · Remate por el Asistente del PO (no es trabajo de GLM): `ruff format` (3
+  ficheros), `make atlas`, `§Cambios` y `§Notas`, tarjeta a En revisión y commit. El
+  Validador debe revisar el diff completo contra los 4 criterios; en particular que
+  P18 no pase en vacío y que ningún texto o detalle salte `detalle_error_seguro`.

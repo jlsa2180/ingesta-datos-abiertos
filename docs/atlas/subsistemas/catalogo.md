@@ -5,7 +5,7 @@ RUTA: src/ingesta/catalogo/
 ESTADO: produccion
 RESPONSABILIDAD: puertos y tipos públicos del catálogo (el historial de rutas de extracción, el alta/listado de orígenes de B23 y, desde B53, el cálculo puro de su salud persistente —con la base temporal correcta del retraso desde B60—, la consulta del historial de ejecuciones de B24, la organización de orígenes en carpetas de B16, desde B15 el modelo, la validación y la serialización del bundle de exportación/importación de configuración y, desde B54, el DTO, las categorías cerradas y el puerto del núcleo persistente de avisos de fallo y recuperación, cuya vigilancia de cadencia vive aquí desde B60) que `fuentes` y `web` consumen sin conocer SQL ni persistencia
 DEPENDE-DE: stdlib `dataclasses`/`datetime`/`decimal`/`json`/`typing`/`unicodedata`/`urllib.parse`; en anotaciones (solo TYPE_CHECKING) los registros de `almacenamiento.modelos`
-USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas`, desde B15 `PuertoBundle` y desde B54 `PuertoAvisos` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16 (consume `PuertoOrigenes`, `PuertoEjecuciones` y `PuertoCarpetas` con sus DTO/constantes; nunca `almacenamiento`)
+USADO-POR: almacenamiento (implementa `PuertoRutasExtraccion`, `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas`, desde B15 `PuertoBundle` y desde B54 `PuertoAvisos` sobre el plano de control), fuentes/B09 (consume `PuertoRutasExtraccion`), web/B23-B24-B16-B61 (consume `PuertoOrigenes`, `PuertoEjecuciones`, `PuertoCarpetas` y desde B61 `PuertoAvisos` con sus DTO/constantes; nunca `almacenamiento`)
 PROBADO-POR: tests/integracion/test_historial_rutas.py (puerto e historial), tests/integracion/test_puerto_ejecuciones.py (puerto de ejecuciones, B24), tests/unit/test_catalogo_carpetas.py e tests/integracion/test_puerto_carpetas.py (puerto de carpetas, B16), tests/unit/test_catalogo_bundle.py (reglas puras del bundle, B15) e tests/integracion/test_bundle.py (exportar/previsualizar/importar, B15), tests/unit/test_fachada_repositorio.py (superficie de la implementación), tests/unit/test_catalogo_origenes.py (reglas puras de `origenes.py`), tests/unit/test_catalogo_avisos.py (reglas puras de avisos, B54) e tests/integracion/test_puerto_avisos.py (B54, SQLite real), tests/integracion/test_web.py
 DOCS: definicion-tecnica.md §Arquitectura y §Modelo de datos (`Campo`, `Carpeta`, `Origen`, regla del bundle), ADR-0003, D3, D7, D11, estudio-changedetection.md §5-6 (D2), CONTRACT-historial-rutas-atomico, CONTRACT-carpetas-eliminacion-conserva, CONTRACT-bundle-traslado-configuracion, CONTRACT-error-estructura
 RIESGO: medio
@@ -204,8 +204,10 @@ Detalle completo: `awk -F '\t' '$2=="catalogo"' docs/atlas/generado/ARCHIVOS.tsv
   cierra una vez al dejar de serlo: ejecución a tiempo, reprogramación y pausa
   incluidas— y entrega pendientes, con el mismo aislamiento de B58 (jamás lanza ni
   impide devolver la salud); la invoca `RepositorioOrigenes.salud()` tras cerrar su
-  conexión. La presentación web es B61. CONFIRMADO EN CÓDIGO (`avisos.py`),
-  CONFIRMADO POR PRUEBA (test_catalogo_avisos.py; test_puerto_avisos.py con SQLite real).
+  conexión. Desde B61 la web presenta la entidad (`GET /avisos`, API-web-rutas-avisos)
+  con el MISMO `RepositorioAvisos` que inyecta la composición. CONFIRMADO EN CÓDIGO
+  (`avisos.py`), CONFIRMADO POR PRUEBA (test_catalogo_avisos.py; test_puerto_avisos.py
+  con SQLite real; test_web.py y test_avisos.py en la presentación de B61).
 
 ## Limitaciones conocidas
 

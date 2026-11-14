@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from ingesta.almacenamiento import (
     Repositorio,
+    RepositorioAvisos,
     RepositorioCarpetas,
     RepositorioEjecuciones,
     RepositorioOrigenes,
@@ -67,6 +68,7 @@ def test_alta_no_bloquea_la_respuesta_y_el_listado_ve_el_estado_tras_liberar(tmp
         ejecuciones=RepositorioEjecuciones(lambda: Repositorio(ruta_bd)),
         carpetas=RepositorioCarpetas(lambda: Repositorio(ruta_bd)),
         despachador=despachador,
+        avisos=RepositorioAvisos(lambda: Repositorio(ruta_bd)),
     )
 
     try:

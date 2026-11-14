@@ -155,28 +155,44 @@ def test_un_fallo_al_abrir_el_repositorio_no_deja_el_origen_marcado_como_en_curs
 
 class PuertoAvisosDoble:
     """Doble de ``PuertoAvisos`` que registra las transiciones; puede fallar en un método
-    como con SQLite bloqueada (criterio 2 de B58)."""
+    como con SQLite bloqueada (criterio 2 de B58). ``invocaciones`` cuenta cada llamada
+    ANTES de romper (espía de B61) y ``pendientes`` lleva uno, para que la entrega haga
+    alcanzable `registrar_intento_entrega`."""
 
     def __init__(self, fallo_en: str | None = None) -> None:
         self.fallo_en = fallo_en
+        self.invocaciones: dict[str, int] = dict.fromkeys(
+            (
+                "registrar_fallo",
+                "registrar_recuperacion",
+                "pendientes_de_entrega",
+                "registrar_intento_entrega",
+            ),
+            0,
+        )
         self.fallos: list[tuple[str, str, str | None, str]] = []
+        self.pendientes = [SimpleNamespace(id="aviso-pendiente")]
 
     def _romper_si_toca(self, metodo: str) -> None:
         if metodo == self.fallo_en:
             raise sqlite3.OperationalError("database is locked")
 
     def registrar_fallo(self, origen_id, categoria, *, detalle=None, ejecucion_id=None):
+        self.invocaciones["registrar_fallo"] += 1
         self._romper_si_toca("registrar_fallo")
         self.fallos.append((origen_id, categoria, detalle, ejecucion_id))
 
     def registrar_recuperacion(self, origen_id, categoria):
+        self.invocaciones["registrar_recuperacion"] += 1
         self._romper_si_toca("registrar_recuperacion")
 
     def pendientes_de_entrega(self):
+        self.invocaciones["pendientes_de_entrega"] += 1
         self._romper_si_toca("pendientes_de_entrega")
-        return []
+        return list(self.pendientes)
 
     def registrar_intento_entrega(self, aviso_id, *, entregado):
+        self.invocaciones["registrar_intento_entrega"] += 1
         self._romper_si_toca("registrar_intento_entrega")
 
 
@@ -207,25 +223,29 @@ def test_el_disparo_manual_registra_el_aviso_del_fallo_de_la_ingesta(origen):
     assert fallo[3] == "ejecucion-1"  # la evidencia enlaza la ejecución que falló
 
 
-@pytest.mark.parametrize(
-    "metodo",
-    [
-        "registrar_fallo",
-        "registrar_recuperacion",
-        "pendientes_de_entrega",
-        "registrar_intento_entrega",
-    ],
-)
+# Solo métodos ALCANZABLES en el disparo manual (refuerzo de B61 sobre los hallazgos 1-2
+# de la ronda 1 de B58): la ingesta de estas pruebas siempre cierra en ``error`` y la
+# regla jamás llama a `registrar_recuperacion` por ese camino. Con un pendiente en el
+# doble, `pendientes_de_entrega` y `registrar_intento_entrega` sí son alcanzables.
+METODOS_ALCANZABLES = [
+    "registrar_fallo",
+    "pendientes_de_entrega",
+    "registrar_intento_entrega",
+]
+
+
+@pytest.mark.parametrize("metodo", METODOS_ALCANZABLES)
 def test_un_fallo_del_puerto_al_disparar_conserva_el_error_y_no_cierra_dos_veces(origen, metodo):
     """Criterio 2 de B58 en el disparo manual: SQLite bloqueada en el puerto no cambia el
     ``error`` ya persistido, no provoca un segundo cierre ni escapa como fallo."""
     evento = threading.Event()
     evento.set()
     repositorio = RepositorioFalso(origen)
+    puerto = PuertoAvisosDoble(fallo_en=metodo)
     despachador = Despachador(
         repositorio_fabrica=lambda: repositorio,
         factoria_fuentes=lambda o, repo: FuenteBloqueante(evento),
-        avisos=PuertoAvisosDoble(fallo_en=metodo),
+        avisos=puerto,
         notificador=NotificadorNulo(),
     )
 
@@ -236,3 +256,4 @@ def test_un_fallo_del_puerto_al_disparar_conserva_el_error_y_no_cierra_dos_veces
     (identidad, resultado, detalle) = repositorio.cierres[0]
     assert (identidad, resultado) == ("ejecucion-1", "error")  # el error original se conserva
     assert detalle is not None and detalle.startswith("entrada vacía")
+    assert puerto.invocaciones[metodo] >= 1  # el método roto fue invocado: nada pasa en vacío

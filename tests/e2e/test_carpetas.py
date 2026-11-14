@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from ingesta.almacenamiento import (
     Repositorio,
+    RepositorioAvisos,
     RepositorioCarpetas,
     RepositorioEjecuciones,
     RepositorioOrigenes,
@@ -40,6 +41,7 @@ def cliente(tmp_path, reloj):
         ejecuciones=RepositorioEjecuciones(fabrica),
         carpetas=RepositorioCarpetas(fabrica),
         despachador=DespachadorFalso(),
+        avisos=RepositorioAvisos(fabrica),
     )
     with TestClient(app) as client:
         yield client, ruta_bd, reloj

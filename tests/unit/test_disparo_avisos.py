@@ -4,6 +4,7 @@
 # Doble del puerto con fallo inyectable por método: aquí no hace falta SQLite real.
 
 import sqlite3
+from collections import Counter
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -12,19 +13,16 @@ import pytest
 from ingesta.almacenamiento import EjecucionRegistro
 from ingesta.nucleo import disparar_avisos
 
-METODOS_DEL_PUERTO = (
-    "registrar_fallo",
-    "registrar_recuperacion",
-    "pendientes_de_entrega",
-    "registrar_intento_entrega",
-)
-
 
 class PuertoAvisosDoble:
-    """Registra las transiciones y puede fallar en UN método como con SQLite bloqueada."""
+    """Registra las transiciones y puede fallar en UN método como con SQLite bloqueada.
+
+    ``invocaciones`` cuenta cada llamada ANTES de romper (espía de B61): la prueba de
+    aislamiento afirma que el método configurado como roto fue efectivamente invocado."""
 
     def __init__(self, fallo_en: str | None = None) -> None:
         self.fallo_en = fallo_en
+        self.invocaciones: Counter[str] = Counter()
         self.fallos: list[tuple[str, str, str | None, str | None]] = []
         self.recuperaciones: list[tuple[str, str]] = []
         self.intentos: list[tuple[str, bool]] = []
@@ -35,18 +33,22 @@ class PuertoAvisosDoble:
             raise sqlite3.OperationalError("database is locked")
 
     def registrar_fallo(self, origen_id, categoria, *, detalle=None, ejecucion_id=None):
+        self.invocaciones["registrar_fallo"] += 1
         self._romper_si_toca("registrar_fallo")
         self.fallos.append((origen_id, categoria, detalle, ejecucion_id))
 
     def registrar_recuperacion(self, origen_id, categoria):
+        self.invocaciones["registrar_recuperacion"] += 1
         self._romper_si_toca("registrar_recuperacion")
         self.recuperaciones.append((origen_id, categoria))
 
     def pendientes_de_entrega(self):
+        self.invocaciones["pendientes_de_entrega"] += 1
         self._romper_si_toca("pendientes_de_entrega")
         return list(self.pendientes)
 
     def registrar_intento_entrega(self, aviso_id, *, entregado):
+        self.invocaciones["registrar_intento_entrega"] += 1
         self._romper_si_toca("registrar_intento_entrega")
         self.intentos.append((aviso_id, entregado))
 
@@ -140,8 +142,21 @@ def test_el_fallo_del_notificador_no_propaga_y_deja_el_intento_registrado():
     assert puerto.intentos == [("aviso-1", False)]  # `entregar_pendientes` lo absorbe (B54)
 
 
-@pytest.mark.parametrize("metodo", METODOS_DEL_PUERTO)
-@pytest.mark.parametrize("resultado", ["ok_con_cambios", "error"])
+# Solo combinaciones ALCANZABLES (refuerzo de B61 sobre los hallazgos 1-2 de la ronda 1
+# de B58): con `error` la regla registra el fallo y jamás llama a `registrar_recuperacion`;
+# con `ok_*` cierra recuperaciones y jamás llama a `registrar_fallo`. El espía de
+# invocaciones además no deja pasar ninguna pareja con el método roto sin ser llamado.
+COMBINACIONES_ALCANZABLES = [
+    pytest.param("registrar_fallo", "error", id="fallo-error"),
+    pytest.param("pendientes_de_entrega", "error", id="pendientes-error"),
+    pytest.param("registrar_intento_entrega", "error", id="intento-error"),
+    pytest.param("registrar_recuperacion", "ok_con_cambios", id="recuperacion-ok"),
+    pytest.param("pendientes_de_entrega", "ok_con_cambios", id="pendientes-ok"),
+    pytest.param("registrar_intento_entrega", "ok_con_cambios", id="intento-ok"),
+]
+
+
+@pytest.mark.parametrize(("metodo", "resultado"), COMBINACIONES_ALCANZABLES)
 def test_un_fallo_del_puerto_no_altera_el_resultado_ni_escapa(metodo, resultado):
     """Criterio 2 de B58: SQLite bloqueada en cualquier método del puerto —consulta de
     pendientes o registro del intento incluidos— deja la ejecución como estaba."""
@@ -152,6 +167,7 @@ def test_un_fallo_del_puerto_no_altera_el_resultado_ni_escapa(metodo, resultado)
     disparar_avisos(cierre, puerto, NotificadorDoble())  # no lanza
 
     assert cierre.ejecucion.resultado == resultado  # el resultado cerrado se conserva
+    assert puerto.invocaciones[metodo] >= 1  # el método roto fue invocado: nada pasa en vacío
 
 
 def test_sin_puerto_o_sin_notificador_no_hay_disparo():

@@ -4,6 +4,7 @@
 TEXTOS: dict[str, str] = {
     "app_titulo": "Open data ingestion",
     "nav_origenes": "Sources",
+    "nav_avisos": "Alerts",
     # -- source listing
     "origenes_titulo": "Sources",
     "origenes_vacio": "No sources registered yet.",
@@ -140,4 +141,23 @@ TEXTOS: dict[str, str] = {
         "Explicit confirmation is missing: tick the checkbox to delete the folder."
     ),
     "carpetas_error_interno": "An unexpected error occurred while operating on folders.",
+    # -- alerts section (B61): open and history, with their closed categories.
+    #    Delivery state is never shown: F02's silent channel is not a read signal.
+    "avisos_titulo": "Alerts",
+    "avisos_abiertos": "Open alerts",
+    "avisos_abiertos_vacio": "There are no open alerts.",
+    "avisos_historial": "Alert history",
+    "avisos_historial_vacio": "No alerts have been recorded yet.",
+    "avisos_columna_origen": "Source",
+    "avisos_columna_categoria": "Category",
+    "avisos_columna_detalle": "Detail",
+    "avisos_columna_ocurrencias": "Occurrences",
+    "avisos_columna_primera": "First occurrence",
+    "avisos_columna_ultima": "Last occurrence",
+    "avisos_columna_cerrado": "Closed",
+    "avisos_columna_evidencia": "Evidence",
+    "avisos_enlace_evidencia": "View execution",
+    "categoria_fallo": "Failure",
+    "categoria_rotura_estructural": "Structural break",
+    "categoria_retraso": "Delay",
 }
