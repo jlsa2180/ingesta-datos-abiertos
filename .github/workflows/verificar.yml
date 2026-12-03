@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
       - name: uv (si el proyecto usa pyproject.toml)
         if: hashFiles('pyproject.toml') != ''
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@v7
       - name: Dependencias del proyecto
         if: hashFiles('pyproject.toml') != ''
         run: uv sync
